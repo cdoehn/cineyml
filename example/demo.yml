@@ -1,0 +1,124 @@
+project:
+  output: example/output/demo_animatic.mp4
+  width: 1920
+  height: 1080
+  fps: 25
+  audio_fps: 44100
+  strict: false
+
+timeline:
+
+  # 1 – Bild, Zoom, L-Cut, Ambience, SFX, Fade from black
+  - scene: 1
+    source: example/assets/images/scene_01.png
+    duration: 6
+
+    l_cut:
+      duration: 6
+
+    motion:
+      keyframes:
+        - time: 0
+          zoom: 1.25
+          anchor_x: 0.50
+          anchor_y: 0.50
+          x: 0
+          y: 40
+        - time: 6
+          zoom: 1.00
+          anchor_x: 0.50
+          anchor_y: 0.50
+          x: 0
+          y: 0
+
+    ambience:
+      - file: example/assets/audio/ambience.wav
+        volume: 0.7
+        loop: true
+        fade_in: 1.5
+        fade_out: 1.5
+
+    sfx:
+      - file: example/assets/audio/step.wav
+        at: 1.0
+        volume: 0.5
+        fade_in: 0.1
+        fade_out: 0.3
+
+    transition:
+      type: fade_from_black
+      duration: 1.0
+
+
+  # 2 – Videoquelle, Ausschnitt, Shake, Crossfade
+  - scene: 2
+    source: example/assets/videos/demo_video.mp4
+    start: 2
+    end: 8
+    duration: 6
+
+    shake:
+      start: 2.0
+      duration: 1.5
+      strength: 6
+      fps: 25
+      seed: 1234
+
+    sfx:
+      - file: example/assets/audio/hit.wav
+        at: 2.1
+        volume: 0.8
+        fade_in: 0.05
+        fade_out: 0.4
+
+    transition:
+      type: crossfade
+      duration: 1.0
+
+
+  # 3 – Bild, alte Motion-Syntax, Audio-Transition, Dip to black
+  - scene: 3
+    source: example/assets/images/scene_03.png
+    duration: 5
+
+    motion:
+      zoom_start: 1.0
+      zoom_speed: -0.04
+      zoom_min: 1.0
+      zoom_max: 1.3
+      anchor_x: 0.5
+      anchor_y: 0.5
+      move_x_start: 0
+      move_x_speed: -12
+      move_y_start: 0
+      move_y_speed: 0
+
+    audio_transition:
+      type: crossfade
+      duration: 1.0
+
+    ambience:
+      - file: example/assets/audio/wind.wav
+        volume: 0.4
+        loop: true
+
+    transition:
+      type: dip_to_black
+      duration: 0.8
+
+
+  # 4 – J-Cut, Fade to white
+  - scene: 4
+    source: example/assets/images/scene_04.png
+    duration: 5
+
+    j_cut:
+      file: example/assets/audio/next_scene_sound.wav
+      before: 1.0
+      volume: 0.5
+      fade_in: 0.5
+      fade_out: 0.5
+
+    transition:
+      type: fade_to_white
+      duration: 1.0

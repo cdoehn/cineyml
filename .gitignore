@@ -1,0 +1,16 @@
+# User projects
+projects/
+# Allow example project
+!example/ !example/**
+example/assets/
+example/output/
+# Python
+pycache/ *.pyc *.pyo *.pyd
+# Virtual environments
+venv/ .venv/ env/
+# IDEs
+.vscode/ .idea/
+# OS files
+.DS_Store Thumbs.db
+# Temporary
+tmp/ temp/ *.log
