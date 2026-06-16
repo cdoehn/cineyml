@@ -229,7 +229,7 @@ def make_base_clip(item, width, height, fps):
 
         else:
             warn(f"Unknown media format: {source}. Using black placeholder.")
-            return placeholder_clip(width, height, duration).with_fps(fps)
+            return placeholder_clip(width, height, fallback_duration).with_fps(fps)
 
         clip = fit_clip_to_frame(clip, width, height)
         clip = apply_motion(clip, item, width, height)
