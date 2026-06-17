@@ -204,15 +204,17 @@ def apply_shake(clip, item, width, height):
 def make_base_clip(item, width, height, fps):
     source = item["source"]
     ext = Path(source).suffix.lower()
-    duration = float(item.get("duration", 5))
+    duration_value = item.get("duration")
+    requested_duration = float(duration_value) if duration_value is not None else None
+    fallback_duration = requested_duration if requested_duration is not None else 5.0
 
     if not file_exists(source):
         warn(f"Source file missing: {source}. Using black placeholder.")
-        return placeholder_clip(width, height, duration).with_fps(fps)
+        return placeholder_clip(width, height, fallback_duration).with_fps(fps)
 
     try:
         if ext in IMAGE_EXTS:
-            clip = ImageClip(source).with_duration(duration).with_fps(fps)
+            clip = ImageClip(source).with_duration(requested_duration or fallback_duration).with_fps(fps)
 
         elif ext in VIDEO_EXTS:
             clip = VideoFileClip(source)
@@ -222,7 +224,8 @@ def make_base_clip(item, width, height, fps):
                 end = item.get("end")
                 clip = clip.subclipped(start, float(end) if end else None)
 
-            clip = clip.with_duration(min(duration, clip.duration))
+            if requested_duration is not None:
+                clip = clip.with_duration(min(requested_duration, clip.duration))
 
         else:
             warn(f"Unknown media format: {source}. Using black placeholder.")
@@ -236,7 +239,7 @@ def make_base_clip(item, width, height, fps):
 
     except Exception as e:
         warn(f"Error loading {source}: {e}. Using black placeholder.")
-        return placeholder_clip(width, height, duration).with_fps(fps)
+        return placeholder_clip(width, height, fallback_duration).with_fps(fps)
 
 
 def audio_clip(
