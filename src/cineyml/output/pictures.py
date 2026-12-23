@@ -53,6 +53,10 @@ def _card(graph, frames, color, label):
 
 
 def _effect(graph, item, i):
+    if item.end_frame <= graph.window.first_frame or item.first_frame >= graph.window.end_frame:
+        # Zeitraster und Zustand der nachgelagerten Körnung erhalten, ohne
+        # nicht sichtbare Bildquellen, LUTs oder Masken erneut zu dekodieren.
+        return _card(graph, item.end_frame - item.first_frame, "black", f"skip{i}")
     video = graph.picture(item, i)
     frames = item.end_frame - item.first_frame
     fps = graph.cut.fps

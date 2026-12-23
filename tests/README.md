@@ -1,4 +1,8 @@
-# Die Abnahme von CineYML 2.1 wiederholen
+# Die Abnahme von CineYML 2.2 wiederholen
+
+## Abschnittsausgabe in 2.2
+
+[AK-45 und AK-46](test_sections.py) prüfen die Wiederverwendung nach Bildwechsel, Hall, geänderter Schrift und Werkzeugwechsel. Sie brechen einen Lauf ab, beschädigen zwei Ergebnisse und erzwingen beim Fortsetzen eine andere Fertigstellungsreihenfolge. Pixel und Stereo-PCM werden vor dem Kodieren byteweise verglichen.
 
 ## Bildgestaltung und Sprache in 2.1
 

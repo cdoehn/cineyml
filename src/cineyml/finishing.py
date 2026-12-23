@@ -129,6 +129,9 @@ def look(project, ref):
                 lut[key].fail("LUT passt nicht zum Arbeitsfarbraum bt709.")
         result.update(
             cube=cube(project, lut["file"]),
+            sha256=project.bindings[
+                project.media_path(lut["file"]).relative_to(project.root).as_posix()
+            ],
             file=lut["file"].text(),
             intensity=param(lut, "intensity", 1, 0, 1),
         )

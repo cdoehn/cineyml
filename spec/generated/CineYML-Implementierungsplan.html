@@ -2,7 +2,7 @@
 <html lang="de-DE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lXp3AggMl4mRsmn+5beH6PJ2H7Wtv4GegRMHV3uqRhk='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="generator" content="SpecRoad 1.2.0 · CineYML">
-<meta name="specroad-model-sha256" content="92af91873ec41dfd2a56eb7bea1683775515cf128b9935aadde05dd7b306d9a4">
+<meta name="specroad-model-sha256" content="3fd39113fd911178f73a6dc229df6a50d105cf85f171c783bd59b4ca458817a2">
 <title>CineYML 1.0 bis 2.3 – Implementierungsplan · Entwurf</title><style>:root{
   --paper:#fdfdfb;--ink:#172a2c;--text:#2c4144;--sub:#576c6d;--rule:#d8e2df;--sea:#00695e;--pale:#e5f3ed;--aqua:#9de4cf;--orange:#ac5216;
   --mono:"JetBrains Mono","Cascadia Mono",ui-monospace,monospace;--bar:4rem;--width:77rem;
@@ -213,8 +213,8 @@ nav a{padding:.68rem}
 <p>Zuerst entsteht ein lokal nutzbarer Filmschnitt. Die Bahnhofsszene begleitet die Entwicklung vom leeren Projekt über das Storyboard bis zur fertigen MP4. Spätere Versionen verwenden denselben Film als Vergleich und erweitern ihn bis zur Übergabe an die Postproduktion.</p>
 <div class="totals"><span><b>56</b> Schritte</span><span><b>4</b> davon optional</span>
 <span><b>161</b> Anforderungen</span><span><b>57</b> Prüffälle</span></div>
-<div class="meter"><progress value="44" max="52" aria-label="Fortschritt"></progress>
-44 von 52 regulären Schritten erledigt</div></div>
+<div class="meter"><progress value="48" max="52" aria-label="Fortschritt"></progress>
+48 von 52 regulären Schritten erledigt</div></div>
 <div id="weg"><h2>Zwischenstände für 1.0</h2>
 <ol><li><a href="#p-1-0-04" title="Medien auch vor dem ersten Git-Commit ausschließen">1.0-04</a> <span>Ein neues Filmprojekt lässt sich anlegen, prüfen und ohne Medien versionieren.</span></li><li><a href="#p-1-0-09" title="Auswahl, Freigabe und Integrität absichern">1.0-09</a> <span>Das Team kann Material importieren, sichten und mit nachvollziehbaren Entscheidungen freigeben.</span></li><li><a href="#p-1-0-10" title="Das Storyboard mit den wirksamen Quellen anzeigen">1.0-10</a> <span>Der Schnitt ist als Text prüfbar, auch bevor alle Bilder fertig sind.</span></li><li><a href="#p-1-0-12" title="Den ersten lokalen Film sicher als MP4 ausgeben">1.0-12</a> <span>Erste abspielbare MP4 aus lokalen Quellen mit harten Schnitten und stiller Tonspur.</span></li><li><a href="#p-1-0-15" title="Die Bahnhofsszene als Animatic und Film ausgeben">1.0-15</a> <span>Der erste vollständige Animatic kann mit extern erstellten Bildern über Codex oder von Hand geschnitten werden.</span></li><li><a href="#p-1-0-17" title="Den ersten Film offline abnehmen">1.0-17</a> <span>Abnahme 1.0</span></li></ol>
 <details class="example"><summary>Arbeitsweise und Abnahme</summary>
@@ -681,40 +681,40 @@ nav a{padding:.68rem}
         </article><a class="toplink" href="#anfang">Zur Übersicht ↑</a></section><section id="p-2-2"><div class="opening">
         <h2><span>2.2</span>Lange Filme berechnen und fortsetzen</h2><p>Nur gültige Abschnitte werden wiederverwendet. Eine vollständige serielle Ausgabe liefert die Referenz für Zwischenspeicher, Abbruch und parallele Berechnung.</p>
         <p class="goal"><strong>Versionsziel</strong> Die fertige Bild- und Samplefolge vor Kompression stimmt mit der seriellen Referenz ohne Toleranz überein.</p>
-        <p class="modules">0 von 4 regulären Schritten erledigt · 0 optional</p></div>
+        <p class="modules">4 von 4 regulären Schritten erledigt · 0 optional</p></div>
         <article class="entry must" id="p-2-2-01" data-terms="Berechnete Abschnitte wiederverwenden Nur betroffene Bereiche neu berechnen Nach einem Bildwechsel nur den betroffenen Bereich erneuern Nach einem Abbruch parallel fertig rendern">
         <div class="entryline"><a href="#p-2-2-01">2.2-01</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Abschnitte an ihre tatsächlichen Eingaben binden</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-2-1-05" title="Bildfolge, Tempo und Sprachvarianten abnehmen">2.1-05</a></div>
         <p>Ein Zwischenformat im Projekt und die Gültigkeitsmerkmale je Zeitbereich festlegen. Medieninhalte, Freigaben, Filter, verwendete Werkzeuge, Schriften, Masken, LUTs, Zeitkontext und Profil einbeziehen. Nachläufe, überlappende Blenden und andere betroffene Nachbarn mitführen.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Ein Bildwechsel entwertet den sichtbaren Bereich und seine beiden Blenden. Eine Hallfahne wirkt bis in den nächsten Abschnitt. Der Bericht erklärt Wiederverwendung und Neuberechnung.</li><li>Eine geänderte verwendete Schrift oder Werkzeugversion entwertet abhängige Abschnitte. Unbenutzte Dateien bleiben ohne Wirkung. Vorschauabschnitte ersetzen kein Master.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Ein Bildwechsel entwertet den sichtbaren Bereich und seine beiden Blenden. Eine Hallfahne wirkt bis in den nächsten Abschnitt. Der Bericht erklärt Wiederverwendung und Neuberechnung.</li><li>Eine geänderte verwendete Schrift oder Werkzeugversion entwertet abhängige Abschnitte. Unbenutzte Dateien bleiben ohne Wirkung. Vorschauabschnitte ersetzen kein Master.</li></ul></div><p class="note">Nachweis für 2.2-01 · output/dependencies.py ermittelt zeitliche Abhängigkeiten und Nachläufe. test_sections.py prüft Medienwechsel, beide Blenden, Hall, genutzte und unbenutzte Dateien sowie Werkzeugversionen.</p>
         <p class="modules">Vorgesehene Bereiche · <code>render.segments · cache.dependencies · cache.storage</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-19-01" title="Berechnete Abschnitte wiederverwenden">CY-19.01</a> <a href="CineYML.html#cy-19-02" title="Nur betroffene Bereiche neu berechnen">CY-19.02</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-45" title="Nach einem Bildwechsel nur den betroffenen Bereich erneuern">AK-45</a> <a href="CineYML.html#ak-46" title="Nach einem Abbruch parallel fertig rendern">AK-46</a></div>
         </article><article class="entry must" id="p-2-2-02" data-terms="Berechnete Abschnitte wiederverwenden Einen unterbrochenen Renderlauf fortsetzen Nach einem Bildwechsel nur den betroffenen Bereich erneuern Nach einem Abbruch parallel fertig rendern">
         <div class="entryline"><a href="#p-2-2-02">2.2-02</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Abgebrochene Ausgaben kontrolliert fortführen</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-2-2-01" title="Abschnitte an ihre tatsächlichen Eingaben binden">2.2-01</a></div>
         <p>Nur vollständig geschriebene und geprüfte Abschnitte zur Wiederverwendung freigeben. Beim Fortsetzen Aktualität und Integrität prüfen, fehlende oder beschädigte Teile neu berechnen und am Ende atomar ausgeben.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Ein Abbruch erhält die vorherige Filmdatei. Nach dem Neustart werden ein unvollständiger und ein beschädigter Teil neu erzeugt.</li><li>Auch ohne Zwischenspeicher gelingt die Ausgabe aus den Quellen. Das Fortsetzen löst keine Bestellung aus.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Ein Abbruch erhält die vorherige Filmdatei. Nach dem Neustart werden ein unvollständiger und ein beschädigter Teil neu erzeugt.</li><li>Auch ohne Zwischenspeicher gelingt die Ausgabe aus den Quellen. Das Fortsetzen löst keine Bestellung aus.</li></ul></div><p class="note">Nachweis für 2.2-02 · output/sections.py prüft FFV1 und PCM vor der gemeinsamen Veröffentlichung mit dem Nachweis. test_sections.py unterbricht einen Lauf, beschädigt Teile und prüft das unveränderte Ziel sowie die Wiederherstellung.</p>
         <p class="modules">Vorgesehene Bereiche · <code>render.resume · cache.integrity · render.targets</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-19-01" title="Berechnete Abschnitte wiederverwenden">CY-19.01</a> <a href="CineYML.html#cy-19-03" title="Einen unterbrochenen Renderlauf fortsetzen">CY-19.03</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-45" title="Nach einem Bildwechsel nur den betroffenen Bereich erneuern">AK-45</a> <a href="CineYML.html#ak-46" title="Nach einem Abbruch parallel fertig rendern">AK-46</a></div>
         </article><article class="entry must" id="p-2-2-03" data-terms="Unabhängige Abschnitte parallel rendern Nach einem Abbruch parallel fertig rendern">
         <div class="entryline"><a href="#p-2-2-03">2.2-03</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Unabhängige Abschnitte parallel berechnen</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-2-2-02" title="Abgebrochene Ausgaben kontrolliert fortführen">2.2-02</a></div>
         <p>Unabhängige Bereiche mit einstellbarer Parallelität berechnen und in Filmreihenfolge zusammenführen. Benötigten Kontext und zeitgebundene Zufallswerte über Abschnittsgrenzen erhalten.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Eine absichtlich veränderte Fertigstellungsreihenfolge ändert weder Bildfolge noch Tonlänge.</li><li>An Übergängen, Shake, Körnung und nachklingenden Effekten stimmen die unkomprimierten Werte mit der seriellen Ausgabe überein.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Eine absichtlich veränderte Fertigstellungsreihenfolge ändert weder Bildfolge noch Tonlänge.</li><li>An Übergängen, Shake, Körnung und nachklingenden Effekten stimmen die unkomprimierten Werte mit der seriellen Ausgabe überein.</li></ul></div><p class="note">Nachweis für 2.2-03 · output/sections.py begrenzt die gleichzeitig eingereichten Berechnungen und verbindet die Ergebnisse in Filmreihenfolge. test_sections.py ändert die Fertigstellungsreihenfolge absichtlich.</p>
         <p class="modules">Vorgesehene Bereiche · <code>render.scheduler · render.segments · tests.determinism</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-19-04" title="Unabhängige Abschnitte parallel rendern">CY-19.04</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-46" title="Nach einem Abbruch parallel fertig rendern">AK-46</a></div>
         </article><article class="entry must" id="p-2-2-04" data-terms="Nur betroffene Bereiche neu berechnen Unabhängige Abschnitte parallel rendern Nach einem Bildwechsel nur den betroffenen Bereich erneuern Nach einem Abbruch parallel fertig rendern">
         <div class="entryline"><a href="#p-2-2-04">2.2-04</a>
-        <span class="force">Abnahme</span><span class="status">Offen</span></div>
+        <span class="force">Abnahme</span><span class="status">Erledigt</span></div>
         <h3>Wiederholung gegen eine Vollausgabe prüfen</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-2-2-03" title="Unabhängige Abschnitte parallel berechnen">2.2-03</a></div>
         <p>Den gleichen Film vollständig, nach lokaler Änderung, nach Abbruch und mit unterschiedlicher Parallelität ausgeben. Die Pixel und PCM-Werte im gemeinsamen Ausgabeformat vor der Kompression vergleichen.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Die Folgen haben identische Grenzen, Werte und Längen. Eine Abweichung nennt den ersten betroffenen Frame oder das erste betroffene Sample.</li><li>Die Abschnittsprotokolle erklären jede Neuberechnung. Kein früherer Film oder Ursprung wurde durch einen fehlgeschlagenen Lauf verändert.</li></ul></div><p class="note">Zwischenstand · Abnahme 2.2</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Die Folgen haben identische Grenzen, Werte und Längen. Eine Abweichung nennt den ersten betroffenen Frame oder das erste betroffene Sample.</li><li>Die Abschnittsprotokolle erklären jede Neuberechnung. Kein früherer Film oder Ursprung wurde durch einen fehlgeschlagenen Lauf verändert.</li></ul></div><p class="note">Zwischenstand · Abnahme 2.2</p><p class="note">Nachweis für 2.2-04 · test_sections.py vergleicht die Pixel- und Samplefolgen bei Körnung und Kamerawackeln mit der seriellen Ausgabe, prüft die erste Abweichung und wiederholt die Ausgabe ohne vorhandenen Speicher.</p>
         <p class="modules">Vorgesehene Bereiche · <code>tests.acceptance · tests.regression · docs</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-19-02" title="Nur betroffene Bereiche neu berechnen">CY-19.02</a> <a href="CineYML.html#cy-19-04" title="Unabhängige Abschnitte parallel rendern">CY-19.04</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-45" title="Nach einem Bildwechsel nur den betroffenen Bereich erneuern">AK-45</a> <a href="CineYML.html#ak-46" title="Nach einem Abbruch parallel fertig rendern">AK-46</a></div>
@@ -762,7 +762,7 @@ nav a{padding:.68rem}
 <footer id="stand"><h2>Planstand</h2>
 <p>Der Fortschritt stammt aus dem SpecRoad-Projekt. Die Kennungen öffnen die zugehörigen Regeln und Prüffälle in der <a href="CineYML.html">Produktspezifikation</a>.</p>
 <dl><dt>Quelle · SpecRoad 1.2.0</dt><dd>spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md</dd>
-<dt>Plan · SHA-256</dt><dd>152b3a6e4b693199ee0ffed25a443766162bcea00d6fb85f5c1780918306a3a8</dd><dt>Modell · SHA-256</dt><dd>92af91873ec41dfd2a56eb7bea1683775515cf128b9935aadde05dd7b306d9a4</dd></dl>
+<dt>Plan · SHA-256</dt><dd>554419ace1f9b3eab8ff5a1ba16e190ed43489fcf33f06f43b66ad5e56132738</dd><dt>Modell · SHA-256</dt><dd>3fd39113fd911178f73a6dc229df6a50d105cf85f171c783bd59b4ca458817a2</dd></dl>
 <a class="toplink" href="#anfang">Zur Übersicht ↑</a></footer>
 </main></div><script>(() => {
   const menu = document.getElementById('menue');

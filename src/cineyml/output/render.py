@@ -20,10 +20,18 @@ def render(
     solo=(),
     mute=(),
     subtitles=None,
+    cache=False,
+    jobs=None,
+    chunk_frames=None,
+    verify_cache=False,
     **selection,
 ):
     if (solo or mute) and not animatic:
         raise ProjectError("Solo und Stumm sind nur beim Abhören mit --animatic möglich.")
+    if jobs is not None and not 1 <= jobs <= 32:
+        raise ProjectError("--jobs muss zwischen 1 und 32 liegen.")
+    if chunk_frames is not None and chunk_frames < 1:
+        raise ProjectError("--chunk-frames benötigt eine positive Bildanzahl.")
     if approval and animatic:
         raise ProjectError("Eine abgenommene Fassung erlaubt keine Entwürfe.")
     project = (
@@ -55,5 +63,45 @@ def render(
         window={key: value for key, value in vars(window).items() if key != "fps"},
     )
     with destination(project, kind=kind, report=report) as (temporary, target):
-        graph.encode(temporary)
+        if cache or jobs or chunk_frames or verify_cache:
+            from .sections import sections
+
+            rows = sections(
+                project,
+                graph,
+                temporary,
+                kind,
+                report,
+                chunk_frames or 250,
+                jobs or 1,
+                verify_cache,
+            )
+            for row in rows:
+                status = "wiederverwendet" if row["reused"] else "neu berechnet"
+                print(
+                    f"Bilder [{row['first_frame']}, {row['end_frame']}) · {status} · {reason_text(row['reason'])}"
+                )
+            if verify_cache:
+                print("Bild- und Samplefolge stimmen exakt mit der seriellen Ausgabe überein.")
+        else:
+            graph.encode(temporary)
     return target, window, notes
+
+
+def reason_text(reason):
+    labels = {
+        "missing": "fehlt",
+        "incomplete": "unvollständig",
+        "damaged": "beschädigt",
+        "verified": "geprüft",
+        "profile": "Ausgabeprofil",
+        "pictures": "Bilder",
+        "layers": "Ebenen",
+        "look": "Farbe",
+        "texts": "Texte",
+        "sound": "Ton",
+        "tools": "Werkzeuge",
+    }
+    return labels.get(reason) or "geändert · " + ", ".join(
+        labels.get(k, k) for k in reason.removeprefix("changed ").split(", ")
+    )

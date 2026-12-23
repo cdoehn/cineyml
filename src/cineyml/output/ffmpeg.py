@@ -161,43 +161,43 @@ class Graph:
                 (folder / name).write_bytes(data)
             _command(command, fds=fds, cwd=folder)
 
-    def encode(self, target: Path):
+    def mp4(self, target):
         pix_fmt = "yuv444p" if self.window.width % 2 or self.window.height % 2 else "yuv420p"
-        self.run_graph(
-            target.parent,
-            [
-                "-map",
-                "[video]",
-                "-map",
-                "[audio]",
-                "-map_metadata",
-                "-1",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "18",
-                *color_flags(self.cut),
-                "-pix_fmt",
-                pix_fmt,
-                "-r",
-                str(self.cut.fps),
-                "-threads",
-                "4",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "192k",
-                "-ar",
-                str(self.cut.audio_fps),
-                "-movflags",
-                "+faststart",
-                "-movie_timescale",
-                str(self.cut.audio_fps),
-                str(target),
-            ],
-        )
+        return [
+            "-map",
+            "[video]",
+            "-map",
+            "[audio]",
+            "-map_metadata",
+            "-1",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "18",
+            *color_flags(self.cut),
+            "-pix_fmt",
+            pix_fmt,
+            "-r",
+            str(self.cut.fps),
+            "-threads",
+            "4",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-ar",
+            str(self.cut.audio_fps),
+            "-movflags",
+            "+faststart",
+            "-movie_timescale",
+            str(self.cut.audio_fps),
+            str(target),
+        ]
+
+    def encode(self, target: Path):
+        self.run_graph(target.parent, self.mp4(target))
         self.verify(target)
 
     def verify(self, target: Path):

@@ -111,6 +111,10 @@ def export_film(args):
         solo=args.solo,
         mute=args.mute,
         subtitles=args.subtitles,
+        cache=args.cache,
+        jobs=args.jobs,
+        chunk_frames=args.chunk_frames,
+        verify_cache=args.verify_cache,
         shot=args.shot,
         scene=args.scene,
         sequence=args.sequence,
@@ -358,7 +362,7 @@ def build_parser():
     movie = commands.add_parser(
         "render",
         prog="cineyml render",
-        syntax="[--cut FASSUNG | --approved FASSUNG] [--animatic] [--shot ID | --scene ID | --sequence ID | --range VON BIS] [--passage N] [--scale FAKTOR] [--solo NAME] [--mute NAME] [--subtitles SPRACHE]",
+        syntax="[--cut FASSUNG | --approved FASSUNG] [--animatic] [--shot ID | --scene ID | --sequence ID | --range VON BIS] [--passage N] [--scale FAKTOR] [--solo NAME] [--mute NAME] [--subtitles SPRACHE] [--cache] [--chunk-frames N] [--jobs N] [--verify-cache]",
         description="Erstellt eine MP4 mit H.264-Bild und AAC-Ton. Im Film gelten die Freigaben.",
         help="Lokale MP4-Datei erstellen.",
     )
@@ -368,6 +372,28 @@ def build_parser():
         help="Eigene Vorschau mit gewählten Bildentwürfen und provisorischem Ton erstellen.",
     )
     area = movie.options.add_mutually_exclusive_group()
+    movie.options.add_argument(
+        "--cache",
+        action="store_true",
+        help="Abschnitte im Ausgabeordner speichern und gültige Teile beim Wiederholen oder Fortsetzen verwenden.",
+    )
+    movie.options.add_argument(
+        "--chunk-frames",
+        type=int,
+        metavar="N",
+        help="Abschnittslänge in Bildern. Aktiviert den Speicher, Standard 250.",
+    )
+    movie.options.add_argument(
+        "--jobs",
+        type=int,
+        metavar="N",
+        help="1 bis 32 Abschnitte parallel berechnen. Aktiviert den Speicher, Standard 1.",
+    )
+    movie.options.add_argument(
+        "--verify-cache",
+        action="store_true",
+        help="Abschnitte verwenden und Pixel sowie Samples mit einer neuen seriellen Ausgabe vor der Kompression vergleichen. Benötigt zusätzlichen Platz.",
+    )
     movie.options.add_argument(
         "--subtitles",
         metavar="SPRACHE",

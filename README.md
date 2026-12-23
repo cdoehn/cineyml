@@ -1,6 +1,6 @@
 # ![CineYML](docs/branding/cineyml-lichtband.jpg)
 
-[![Version 2.1.0](https://img.shields.io/badge/Release-2.1.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.1.0)
+[![Version 2.2.0](https://img.shields.io/badge/Release-2.2.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.2.0)
 [![Checks on main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Checks on dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
@@ -12,7 +12,7 @@
 
 CineYML keeps the screenplay, shot order and production decisions in text files. Start with a few stills, add temporary dialogue, then replace a shot or move a scene without renaming media. A person or a coding assistant such as Codex can edit the files. CineYML resolves the edit and renders locally. It does not call ChatGPT image generation.
 
-**New in 2.1** · Grade a sequence, mask a layer, retime video with its sound and deliver subtitles in multiple languages.
+**New in 2.2** · Resume a long render, reuse unchanged sections and check the result against a full serial render before compression.
 
 [Installation](#installation) · [First film](#first-film) · [Command reference](#command-reference) · [Cuts and approvals](#cuts-and-approvals) · [Production](#production) · [Development](#development)
 
@@ -23,7 +23,7 @@ The supported environment is Ubuntu 26.04 LTS with its Python 3.14.x and FFmpeg 
 ```bash
 sudo apt update
 sudo apt install git python3.14-venv ffmpeg
-git clone --branch v2.1.0 --depth 1 https://github.com/cdoehn/cineyml.git
+git clone --branch v2.2.0 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -32,15 +32,15 @@ cineyml --version
 cineyml doctor
 ```
 
-In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.1.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
+In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.2.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
-python -m pip install ./cineyml-2.1.0-py3-none-any.whl
+python -m pip install ./cineyml-2.2.0-py3-none-any.whl
 cineyml doctor --json
 ```
 
-The source distribution `cineyml-2.1.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
+The source distribution `cineyml-2.2.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
 
 <a id="bahnhof"></a>
 <a id="regie"></a>
@@ -355,6 +355,23 @@ cineyml subtitles export <language> [--cut <cut-id> | --approved <cut-id>]
 ```
 
 For example, `cineyml render --subtitles de` burns German captions into the selected render. Omit the option for a clean picture. `cineyml subtitles export en --approved cinema` writes a new UTF-8 SRT file in the output folder with times measured from the beginning of the approved film. Without either selector the command uses the working `main` cut. A missing language, missing required font or invalid time range fails before export.
+
+## Resuming a render
+
+```text
+cineyml render [--cache] [--chunk-frames <frames>] [--jobs <workers>] [--verify-cache]
+```
+
+You can combine these flags with the other `render` options. For example, run `cineyml render --cut cinema --chunk-frames 250 --jobs 3`. Repeat the command after interruption or after an edit. No media generation is triggered. A completed output stays in place until the new film passes its checks.
+
+| Option | Behavior |
+| --- | --- |
+| `--cache` | Store checked sections under `.cineyml-sections-v1` inside the output directory. Without any of these four flags, render directly. |
+| `--chunk-frames <frames>` | Use this many frames per section, except for a shorter final section. Positive integer, default 250. Enables caching. |
+| `--jobs <workers>` | Render up to 1–32 sections concurrently. Default 1. Each job runs FFmpeg and needs its own memory. Enables caching. |
+| `--verify-cache` | Enable caching and compare the joined picture and sound with a new serial render, byte for byte before final encoding. An error reports the first affected frame or sample. Allow temporary disk space for **two uncompressed copies**. |
+
+The render report lists the frame and sample ranges, reuse decisions and reasons. A section uses lossless FFV1 and floating-point stereo PCM. Cache keys cover effective sources, timing, overlaps, active fonts and LUTs, sound tails, profile, monitoring and tool versions. Finite echoes affect later sections up to the last tap. Filters with indefinite state can invalidate the remainder of the film. Each worker preserves the time history needed by those effects. A short preview cannot substitute for a full-resolution section. Removing the cache while CineYML is idle only discards reusable results.
 
 ## Production
 
