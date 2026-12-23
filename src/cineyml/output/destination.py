@@ -68,6 +68,10 @@ def destination(project: Project, *, kind: str, report: dict):
         "kind": kind,
         "target": target.relative_to(project.root).as_posix(),
     }
+    if project.cut_id != "main":
+        owner["cut"] = project.cut_id
+    if project.frozen:
+        owner["approval"] = project.frozen["digest"]
     previous = _proof(target, receipt, owner)
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=target.parent, prefix=".cineyml-") as directory:

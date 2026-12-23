@@ -86,6 +86,7 @@ class Bible:
             if name not in self.verified:
                 candidate = self.catalog.get_candidate(name, asset["approval"]["candidate"])
                 candidate.verify()
+                self.catalog.project.bind(candidate.path, candidate.record.value["sha256"])
                 self.verified[name] = {
                     "asset": name,
                     "kind": kind,

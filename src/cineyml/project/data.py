@@ -4,6 +4,7 @@ import math
 import os
 from dataclasses import dataclass
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -52,7 +53,7 @@ class Field:
 
     def positive(self, *, integer=False) -> int | float:
         if (
-            type(self.value) not in (int, float, Decimal)
+            type(self.value) not in (int, float, Decimal, Fraction)
             or self.value <= 0
             or (integer and not isinstance(self.value, int))
         ):
@@ -69,7 +70,7 @@ class Field:
         return self.value
 
 
-def load_yaml(path: Path, name: str, *, exact: bool = False) -> Field:
+def load_yaml(path: Path, name: str, *, exact: bool = False, text=None) -> Field:
     """Nur Datenknoten verarbeiten. Keine Konstruktoren für fremde Tags aufrufen."""
     yaml = YAML(typ="safe", pure=True)
     yaml.version = (1, 2)
@@ -119,7 +120,8 @@ def load_yaml(path: Path, name: str, *, exact: bool = False) -> Field:
         error("Unzulässiger YAML-Typ. Nur Daten sind erlaubt.")
 
     try:
-        text = path.read_text(encoding="utf-8")
+        if text is None:
+            text = path.read_text(encoding="utf-8")
         node = yaml.compose(text)
         if node is None:
             raise ProjectError(f"{name} — Ein YAML-Dokument wird erwartet.")

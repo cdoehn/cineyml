@@ -1,4 +1,8 @@
-# Die Abnahme von CineYML 1.2 wiederholen
+# Die Abnahme von CineYML 1.3 wiederholen
+
+## Schnittfassungen und Abnahme in 1.3
+
+[AK-39 und AK-40](test_editions.py) vergleichen ein 50 Bilder langes Kino und einen unabhängig geschnittenen Trailer. Die Tests tauschen die Gongfreigabe aus, ändern die Bildrate und löschen aktive Teildateien. Die gespeicherte Abnahme muss weiterhin eine bytegleiche Datei ergeben. Defekte Medien und uneindeutige Vorkommen müssen scheitern. Anmerkungen folgen dem Vorkommen oder bleiben am Filmframe. [Die Hilfetests](test_help_pages.py) durchlaufen für jeden Befehl und Unterbefehl beide Hilfeoptionen und prüfen die englische Referenz.
 
 ## Regie und Vorproduktion in 1.2
 

@@ -8,6 +8,7 @@ from .project.data import Field
 from .project.loader import Project
 from .project.paths import resolve
 from .screenplay import Screenplay
+from .timecode import normalize
 
 
 @dataclass(frozen=True)
@@ -17,6 +18,10 @@ class Shot:
 
     @property
     def id(self) -> str:
+        return self.source.value.get("occurrence", self.definition)
+
+    @property
+    def definition(self) -> str:
         return self.source.value["id"]
 
     @property
@@ -40,13 +45,36 @@ def _expand(project: Project):
                 reference.fail(f"Zyklus bei include „{reference.value}“.")
             active.add(path)
             doc = project.document(reference, exact=True)
-            doc.fields(("timeline",))
+            doc.fields(("timeline",), () if chain else ("review",))
+            if not chain and "review" in doc.value:
+                project.review = doc["review"]
             iterator = iter(doc["timeline"].items())
         for entry in iterator:
             if not isinstance(entry.value, dict):
                 entry.fail("Erwarte einen Shot oder eine Einbindung.")
+            if "use" in entry.value:
+                entry.fields(("use",), ("occurrence", "duration", "start", "end"))
+                definition = project.document(entry["use"], exact=True)
+                definition.fields(("timeline",))
+                items = definition["timeline"].items()
+                if (
+                    len(items) != 1
+                    or not isinstance(items[0].value, dict)
+                    or "id" not in items[0].value
+                ):
+                    entry.fail("use benötigt eine Datei mit genau einer Shot-Definition.")
+                data = dict(items[0].value)
+                if set(entry.value) & {"start", "end", "duration"}:
+                    for k in ("start", "end", "duration"):
+                        data.pop(k, None)
+                data.update({k: v for k, v in entry.value.items() if k != "use"})
+                yield Shot(
+                    normalize(Field(data, entry.file, entry.key), project.fps),
+                    (*chain, entry["use"]),
+                )
+                continue
             if "include" not in entry.value:
-                yield Shot(entry, chain)
+                yield Shot(normalize(entry, project.fps), chain)
                 continue
             entry.fields(("include",))
             ref = entry["include"]
@@ -61,7 +89,7 @@ def _source(project: Project, assets: dict[str, Field], ref: Field, *, picture: 
     if isinstance(ref.value, str):
         path = project.media_path(ref)
         project.direct[path] = ref
-        if not path.is_file():
+        if not path.is_file() and not project.reporting:
             ref.fail(f"Medienquelle „{ref.value}“ fehlt.")
         return
     if picture:
@@ -82,6 +110,7 @@ def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot:
         ("id", "scene", "source"),
         (
             "duration",
+            "occurrence",
             "start",
             "end",
             "beats",
@@ -103,6 +132,8 @@ def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot:
         ),
     )
     row["id"].text()
+    if "occurrence" in row.value:
+        row["occurrence"].text()
     if row["scene"].text() not in script.scenes:
         row["scene"].fail(f"Unbekannte Szene „{shot.scene}“.")
     if "beats" in row.value:
@@ -189,6 +220,7 @@ def _settings(row: Field):
 
 def load_shots(project: Project, script: Screenplay, catalog: Catalog) -> list[Shot]:
     seen = {}
+    definitions = {}
     shots = []
     for shot in _expand(project):
         _links(project, script, catalog.assets, shot)
@@ -199,6 +231,18 @@ def load_shots(project: Project, script: Screenplay, catalog: Catalog) -> list[S
                 f"Doppelte Shot-ID „{shot.id}“, zuerst in {first.file} · {first.key}."
             )
         seen[shot.id] = shot.source
+        signature = {
+            k: v
+            for k, v in shot.source.value.items()
+            if k not in ("start", "end", "duration", "occurrence")
+        }
+        if shot.definition in definitions:
+            previous, original = definitions[shot.definition]
+            if "occurrence" not in shot.source.value or "occurrence" not in previous.value:
+                shot.source.fail("Mehrfache Verwendung erfordert eindeutige occurrence-IDs.")
+            if signature != original:
+                shot.source.fail("Abweichende Definition für dieselbe Shot-ID.")
+        definitions[shot.definition] = shot.source, signature
         shots.append(shot)
     for path, ref in project.direct.items():
         if candidate := catalog.registered(path):

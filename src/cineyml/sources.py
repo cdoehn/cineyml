@@ -50,7 +50,7 @@ def number(row: Field, key: str, default=0, *, negative=False) -> Fraction:
     if key not in row.value:
         return Fraction(default)
     value = row[key].value
-    if type(value) not in (int, float, Decimal):
+    if type(value) not in (int, float, Decimal, Fraction):
         row[key].fail("Erwarte eine Zahl.")
     result = Fraction(str(value))
     if not negative and result < 0:
@@ -80,6 +80,8 @@ def _range(shot: Shot, source: Source, purpose: Purpose):
     if end is not None:
         if start >= end:
             row["end"].fail("Das Videoende muss nach start liegen.")
+        if "end" in row.value and duration and duration != end - start:
+            row.fail("Widersprüchliche Dauer und Schnittgrenzen.")
         if duration and duration > end - start:
             row["duration"].fail("Dauer überschreitet den gewählten Videobereich.")
         duration = duration or end - start
@@ -103,6 +105,18 @@ class Resolver:
             if preview:
                 preview.fail("Die Vorschau benötigt ein Bild-Asset.")
             path = self.project.media_path(ref)
+            if self.project.reporting and not path.is_file():
+                return Source(
+                    (
+                        "image"
+                        if path.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+                        else "video"
+                    )
+                    if picture
+                    else "sound",
+                    "missing",
+                    path=path,
+                )
             if path not in self.cache:
                 try:
                     media = probe(path)
@@ -112,6 +126,7 @@ class Resolver:
                 except (ProjectError, OSError) as exc:
                     ref.fail(f"„{ref.value}“ ist keine lesbare Mediendatei. {exc}")
             source = self.cache[path]
+            self.project.bind(path, source.sha256)
             if (source.kind in ("image", "video")) != picture:
                 ref.fail(f"„{ref.value}“ hat die falsche Medienart.")
             return source
@@ -138,6 +153,8 @@ class Resolver:
                 )
             return Source(kind, status, asset=name)
         status = "preview" if preview else "approved"
+        if self.project.reporting and not candidate.path.is_file():
+            return Source(kind, "missing", name, candidate.id, candidate.path)
         key = (candidate.id, status)
         if key not in self.cache:
             media = candidate.verify(full=preview is not None or self.purpose != "validate")
@@ -150,12 +167,17 @@ class Resolver:
                 candidate.record.value["sha256"],
                 media,
             )
+        self.project.bind(candidate.path, self.cache[key].sha256)
         return self.cache[key]
 
     def clip(self, shot: Shot, direction: Direction) -> Clip:
         row = shot.source
         preview = None
-        if self.purpose != "film" and "preview_candidate" in row.value:
+        if (
+            self.purpose != "film"
+            and not self.project.reporting
+            and "preview_candidate" in row.value
+        ):
             preview = row["preview_candidate"]
         picture = self.resolve(row["source"], picture=True, preview=preview)
         description = row.value.get("description")
@@ -177,7 +199,11 @@ class Resolver:
                 if "loop" in track.value:
                     track["loop"].boolean()
                 draft = None
-                if "preview_candidate" in track.value and self.purpose != "film":
+                if (
+                    "preview_candidate" in track.value
+                    and self.purpose != "film"
+                    and not self.project.reporting
+                ):
                     draft = track["preview_candidate"]
                     if self.purpose == "animatic":
                         self.warnings.append(
@@ -191,12 +217,12 @@ class Resolver:
         return Clip(shot, picture, description, start, duration, tuple(sounds), direction)
 
 
-def resolve_clips(project: Project, purpose: Purpose, *, full=False):
+def resolve_clips(project: Project, purpose: Purpose, *, full=False, inspect_only=False):
     script = read_screenplay(project)
     catalog = Catalog(project)
     resolver = Resolver(catalog, purpose)
     shots = load_shots(project, script, catalog)
-    if purpose == "validate":
+    if purpose == "validate" and not inspect_only:
         resolver.warnings.extend(catalog.validate(full=full))
     if not shots and purpose in {"film", "animatic"}:
         raise ProjectError(

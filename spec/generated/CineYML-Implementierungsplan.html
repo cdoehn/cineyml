@@ -2,7 +2,7 @@
 <html lang="de-DE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lXp3AggMl4mRsmn+5beH6PJ2H7Wtv4GegRMHV3uqRhk='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="generator" content="SpecRoad 1.2.0 · CineYML">
-<meta name="specroad-model-sha256" content="bb02b65f1c8901b408b09f9cca6652578b2634f12c19dc080fe25fea518ddee8">
+<meta name="specroad-model-sha256" content="462b2471365c8736c23f59552b70ce7422db5076f621cb80a0f04aac60004389">
 <title>CineYML 1.0 bis 2.3 – Implementierungsplan · Entwurf</title><style>:root{
   --paper:#fdfdfb;--ink:#172a2c;--text:#2c4144;--sub:#576c6d;--rule:#d8e2df;--sea:#00695e;--pale:#e5f3ed;--aqua:#9de4cf;--orange:#ac5216;
   --mono:"JetBrains Mono","Cascadia Mono",ui-monospace,monospace;--bar:4rem;--width:77rem;
@@ -213,8 +213,8 @@ nav a{padding:.68rem}
 <p>Zuerst entsteht ein lokal nutzbarer Filmschnitt. Die Bahnhofsszene begleitet die Entwicklung vom leeren Projekt über das Storyboard bis zur fertigen MP4. Spätere Versionen verwenden denselben Film als Vergleich und erweitern ihn bis zur Übergabe an die Postproduktion.</p>
 <div class="totals"><span><b>56</b> Schritte</span><span><b>4</b> davon optional</span>
 <span><b>161</b> Anforderungen</span><span><b>57</b> Prüffälle</span></div>
-<div class="meter"><progress value="30" max="52" aria-label="Fortschritt"></progress>
-30 von 52 regulären Schritten erledigt</div></div>
+<div class="meter"><progress value="34" max="52" aria-label="Fortschritt"></progress>
+34 von 52 regulären Schritten erledigt</div></div>
 <div id="weg"><h2>Zwischenstände für 1.0</h2>
 <ol><li><a href="#p-1-0-04" title="Medien auch vor dem ersten Git-Commit ausschließen">1.0-04</a> <span>Ein neues Filmprojekt lässt sich anlegen, prüfen und ohne Medien versionieren.</span></li><li><a href="#p-1-0-09" title="Auswahl, Freigabe und Integrität absichern">1.0-09</a> <span>Das Team kann Material importieren, sichten und mit nachvollziehbaren Entscheidungen freigeben.</span></li><li><a href="#p-1-0-10" title="Das Storyboard mit den wirksamen Quellen anzeigen">1.0-10</a> <span>Der Schnitt ist als Text prüfbar, auch bevor alle Bilder fertig sind.</span></li><li><a href="#p-1-0-12" title="Den ersten lokalen Film sicher als MP4 ausgeben">1.0-12</a> <span>Erste abspielbare MP4 aus lokalen Quellen mit harten Schnitten und stiller Tonspur.</span></li><li><a href="#p-1-0-15" title="Die Bahnhofsszene als Animatic und Film ausgeben">1.0-15</a> <span>Der erste vollständige Animatic kann mit extern erstellten Bildern über Codex oder von Hand geschnitten werden.</span></li><li><a href="#p-1-0-17" title="Den ersten Film offline abnehmen">1.0-17</a> <span>Abnahme 1.0</span></li></ol>
 <details class="example"><summary>Arbeitsweise und Abnahme</summary>
@@ -543,40 +543,40 @@ nav a{padding:.68rem}
         </article><a class="toplink" href="#anfang">Zur Übersicht ↑</a></section><section id="p-1-3"><div class="opening">
         <h2><span>1.3</span>Schnittfassungen und Abnahme</h2><p>Ein Projekt erhält mehrere eigenständige Schnittlisten. Die Regie kann Einstellungen wiederverwenden, Rückmeldungen zuordnen und eine abgenommene Fassung trotz späterer Änderungen erneut ausgeben.</p>
         <p class="goal"><strong>Versionsziel</strong> Kinofassung und Trailer verwenden dieselben Quellen unabhängig voneinander. Die eingefrorene Kinofassung bleibt aus den gesicherten Schnittdaten und ihren intakten Medien reproduzierbar.</p>
-        <p class="modules">0 von 4 regulären Schritten erledigt · 0 optional</p></div>
+        <p class="modules">4 von 4 regulären Schritten erledigt · 0 optional</p></div>
         <article class="entry must" id="p-1-3-01" data-terms="Bildgenau schneiden und Zeitcode anzeigen Eigenständige Schnittfassungen verwalten Kinofassung und Trailer unabhängig abnehmen Eine Rückmeldung nach dem Umschnitt wiederfinden">
         <div class="entryline"><a href="#p-1-3-01">1.3-01</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Framegrenzen und Vorkommen pro Fassung führen</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-1-2-04" title="Die Sichtung mit dem Gesamtschnitt vergleichen">1.2-04</a></div>
         <p>Sekunden, Frames und Zeitcode in dieselbe Zeitbasis überführen. Fassungs- und Vorkommens-IDs in der aufgelösten Timeline führen. Eine einzelne timeline.yml ohne zusätzliche IDs bleibt gültig. Ausschnitte und Ausgabeziel pro Fassung speichern.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Bei 25 Bildern pro Sekunde umfasst 00:00:02:00 bis vor 00:00:04:00 genau 50 Bilder. Widersprüche und unzulässige Framenummern werden erkannt.</li><li>Zwei Vorkommen einer Definition erhalten eigene Ausschnitte. Ohne eindeutige Vorkommens-ID ist die Mehrfachverwendung ein Fehler.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Bei 25 Bildern pro Sekunde umfasst 00:00:02:00 bis vor 00:00:04:00 genau 50 Bilder. Widersprüche und unzulässige Framenummern werden erkannt.</li><li>Zwei Vorkommen einer Definition erhalten eigene Ausschnitte. Ohne eindeutige Vorkommens-ID ist die Mehrfachverwendung ein Fehler.</li></ul></div><p class="note">Nachweis für 1.3-01 · src/cineyml/timecode.py, project/loader.py und timeline.py ordnen zwei Verwendungen derselben Definition unabhängigen Ausschnitten zu. tests/test_editions.py prüft Zeitcode, Framegrenzen und Mehrdeutigkeit.</p>
         <p class="modules">Vorgesehene Bereiche · <code>timeline.timecode · cuts.model · timeline.occurrences</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-16-01" title="Bildgenau schneiden und Zeitcode anzeigen">CY-16.01</a> <a href="CineYML.html#cy-16-02" title="Eigenständige Schnittfassungen verwalten">CY-16.02</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-39" title="Kinofassung und Trailer unabhängig abnehmen">AK-39</a> <a href="CineYML.html#ak-40" title="Eine Rückmeldung nach dem Umschnitt wiederfinden">AK-40</a></div>
         </article><article class="entry must" id="p-1-3-02" data-terms="Eine freigegebene Fassung einfrieren Kinofassung und Trailer unabhängig abnehmen">
         <div class="entryline"><a href="#p-1-3-02">1.3-02</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Den abgenommenen Stand vollständig binden</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-1-3-01" title="Framegrenzen und Vorkommen pro Fassung führen">1.3-01</a></div>
         <p>Die aufgelöste Beschreibung einschließlich Inhalt der Schnittteile, wirksamer Werte, Zeitbezüge und Profilstand als Text festhalten. Medien über ihre konkrete Datei, Kandidaten-ID soweit vorhanden und Hash binden. Bei erneuter Ausgabe den gesicherten Stand verwenden.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Die Kinofassung bleibt nach Änderung des aktuellen Gongs, eines Profils und Entfernung einer Arbeitsliste ausgabefähig.</li><li>Ein beschädigtes gebundenes Medium stoppt die Wiederausgabe auch dann, wenn der Trailer eine neue intakte Freigabe hat.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Die Kinofassung bleibt nach Änderung des aktuellen Gongs, eines Profils und Entfernung einer Arbeitsliste ausgabefähig.</li><li>Ein beschädigtes gebundenes Medium stoppt die Wiederausgabe auch dann, wenn der Trailer eine neue intakte Freigabe hat.</li></ul></div><p class="note">Nachweis für 1.3-02 · src/cineyml/editions.py bindet die Abnahme als Text. tests/test_editions.py vergleicht die reproduzierte MP4-Datei nach Profilwechsel und Entfernung der aktuellen Schnittteile und prüft beschädigte Quellen.</p>
         <p class="modules">Vorgesehene Bereiche · <code>cuts.snapshot · assets.integrity · render.targets</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-16-03" title="Eine freigegebene Fassung einfrieren">CY-16.03</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-39" title="Kinofassung und Trailer unabhängig abnehmen">AK-39</a></div>
         </article><article class="entry must" id="p-1-3-03" data-terms="Produktionsstand je Szene und Shot zeigen Anmerkungen an der richtigen Stelle halten Eine Rückmeldung nach dem Umschnitt wiederfinden">
         <div class="entryline"><a href="#p-1-3-03">1.3-03</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Produktionsstand und Kommentare verankern</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-1-3-01" title="Framegrenzen und Vorkommen pro Fassung führen">1.3-01</a></div>
         <p>Rückmeldungen mit Verfasser, Status und Bereich speichern. Bezug zum Vorkommen von einer absoluten Filmposition unterscheiden. Sichtung und Medienfreigabe getrennt anzeigen.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Der Kommentar am zweiten Vorkommen folgt dem Motiv, die absolute Zeitmarke bleibt beim selben Filmframe.</li><li>Nach Entfernen des Vorkommens bleibt der Bezug als ungeklärt erhalten. Eine abgenommene Szene kann weiterhin eine offene Tonfreigabe haben.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Der Kommentar am zweiten Vorkommen folgt dem Motiv, die absolute Zeitmarke bleibt beim selben Filmframe.</li><li>Nach Entfernen des Vorkommens bleibt der Bezug als ungeklärt erhalten. Eine abgenommene Szene kann weiterhin eine offene Tonfreigabe haben.</li></ul></div><p class="note">Nachweis für 1.3-03 · cut status zeigt Rückmeldungen am Vorkommen oder an der absoluten Position. tests/test_editions.py prüft Umschnitt, entfallene Bezüge, fehlendes Medium und ausstehende Freigabe.</p>
         <p class="modules">Vorgesehene Bereiche · <code>cuts.review · timeline.markers · cli.review</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-16-04" title="Produktionsstand je Szene und Shot zeigen">CY-16.04</a> <a href="CineYML.html#cy-16-05" title="Anmerkungen an der richtigen Stelle halten">CY-16.05</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-40" title="Eine Rückmeldung nach dem Umschnitt wiederfinden">AK-40</a></div>
         </article><article class="entry must" id="p-1-3-04" data-terms="Eigenständige Schnittfassungen verwalten Eine freigegebene Fassung einfrieren Kinofassung und Trailer unabhängig abnehmen Eine Rückmeldung nach dem Umschnitt wiederfinden">
         <div class="entryline"><a href="#p-1-3-04">1.3-04</a>
-        <span class="force">Abnahme</span><span class="status">Offen</span></div>
+        <span class="force">Abnahme</span><span class="status">Erledigt</span></div>
         <h3>Kinofassung und Trailer unabhängig abnehmen</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-1-3-02" title="Den abgenommenen Stand vollständig binden">1.3-02</a> <a href="#p-1-3-03" title="Produktionsstand und Kommentare verankern">1.3-03</a></div>
         <p>Beide Fassungen erstellen, nur den Trailer umschneiden und die abgenommene Kinofassung erneut rendern. Die unveränderte einfache Timeline aus 1.0 als zusätzlichen Vergleich prüfen.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Die Kinofassung behält Bildfolge und Toneinsätze. Jeder Kommentar gehört weiterhin zu seiner Fassung.</li><li>Die gespeicherte Beschreibung reicht mit den gebundenen Medien aus. Weder ein neuer Anbieterauftrag noch der aktuelle Schnitt wird zur Wiederherstellung benötigt.</li></ul></div><p class="note">Zwischenstand · Abnahme 1.3</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Die Kinofassung behält Bildfolge und Toneinsätze. Jeder Kommentar gehört weiterhin zu seiner Fassung.</li><li>Die gespeicherte Beschreibung reicht mit den gebundenen Medien aus. Weder ein neuer Anbieterauftrag noch der aktuelle Schnitt wird zur Wiederherstellung benötigt.</li></ul></div><p class="note">Zwischenstand · Abnahme 1.3</p><p class="note">Nachweis für 1.3-04 · AK-39 und AK-40 in tests/test_editions.py vergleichen 50 Kinobilder und einen Trailer mit geändertem Gong. tests/test_help_pages.py prüft die Befehlshilfe und die englische Referenz.</p>
         <p class="modules">Vorgesehene Bereiche · <code>tests.acceptance · tests.regression · docs</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-16-02" title="Eigenständige Schnittfassungen verwalten">CY-16.02</a> <a href="CineYML.html#cy-16-03" title="Eine freigegebene Fassung einfrieren">CY-16.03</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-39" title="Kinofassung und Trailer unabhängig abnehmen">AK-39</a> <a href="CineYML.html#ak-40" title="Eine Rückmeldung nach dem Umschnitt wiederfinden">AK-40</a></div>
@@ -762,7 +762,7 @@ nav a{padding:.68rem}
 <footer id="stand"><h2>Planstand</h2>
 <p>Der Fortschritt stammt aus dem SpecRoad-Projekt. Die Kennungen öffnen die zugehörigen Regeln und Prüffälle in der <a href="CineYML.html">Produktspezifikation</a>.</p>
 <dl><dt>Quelle · SpecRoad 1.2.0</dt><dd>spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md</dd>
-<dt>Plan · SHA-256</dt><dd>76ef1ee43a95ee787b8655759a65d3d0e61fde4ed0e3736ac80e65330c29adab</dd><dt>Modell · SHA-256</dt><dd>bb02b65f1c8901b408b09f9cca6652578b2634f12c19dc080fe25fea518ddee8</dd></dl>
+<dt>Plan · SHA-256</dt><dd>e9e45e2afbb7f084be195d1fe0bce9bfcab746d8cf352a499cafb1e6526113dc</dd><dt>Modell · SHA-256</dt><dd>462b2471365c8736c23f59552b70ce7422db5076f621cb80a0f04aac60004389</dd></dl>
 <a class="toplink" href="#anfang">Zur Übersicht ↑</a></footer>
 </main></div><script>(() => {
   const menu = document.getElementById('menue');

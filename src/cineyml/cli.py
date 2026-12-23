@@ -6,6 +6,7 @@ import sys
 from importlib.metadata import version
 from pathlib import Path
 
+from . import editions
 from .assets import Catalog
 from .cut import arrange
 from .diagnostics import environment_report
@@ -34,10 +35,15 @@ class Parser(argparse.ArgumentParser):
             allow_abbrev=False,
             **kwargs,
         )
-        self.description = f"Aufruf  {self.prog} {syntax}\n\n{self.description}"
+        self.syntax = syntax
         self.formatter_class = argparse.RawDescriptionHelpFormatter
         self.options = self.add_argument_group("Optionen")
         self.options.add_argument("-h", "--help", action="help", help="Diese Hilfe anzeigen.")
+
+    def format_help(self):
+        from .help import page
+
+        return page(self)
 
     def error(self, message):
         # argparse enthält in Fehlertexten möglicherweise vertrauliche Eingaben.
@@ -64,9 +70,12 @@ def _count(number: int, singular: str, plural: str) -> str:
 
 
 def validate(args):
-    project = open_project(args.project)
+    project = open_project(args.project, args.cut)
     shots, notes, scenes = resolve_clips(project, "validate", full=args.full)
-    mix(arrange(project, shots, notes))
+    cut = arrange(project, shots, notes)
+    mix(cut)
+    if project.review:
+        editions.review(project, cut)
     Production(project).validate()
     if (
         "generation" in project.manifest.value["files"]
@@ -97,6 +106,8 @@ def export_film(args):
     target, cut, notes = render(
         args.project,
         animatic=args.animatic,
+        cut_id=args.cut,
+        approval=args.approved,
         shot=args.shot,
         scene=args.scene,
         sequence=args.sequence,
@@ -112,13 +123,17 @@ def export_film(args):
 
 
 def storyboard(args):
-    project = open_project(args.project)
+    project = open_project(args.project, args.cut)
     clips, notes, _ = resolve_clips(project, "storyboard")
     if all(c.duration is not None for c in clips):
-        arrange(project, clips, notes)
+        cut = arrange(project, clips, notes)
         for note in notes:
             print(note, file=sys.stderr)
     rows = board_data.rows(clips, args.shot)
+    if all(c.duration is not None for c in clips):
+        indexes = {p["id"]: p for p in editions.positions(cut)}
+        for row in rows:
+            row.update(indexes[row["id"]])
     if args.html:
         print(f"Storyboard erstellt · {board_data.write_board(project, clips, rows)}")
         return 0
@@ -249,7 +264,7 @@ def screenplay(args):
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser():
     parser = Parser(
         prog="cineyml",
         color=False,
@@ -275,6 +290,39 @@ def main(argv: list[str] | None = None) -> int:
     )
     asset_commands(commands)
     production_commands(commands)
+    editions_group = commands.add_parser(
+        "cut",
+        prog="cineyml cut",
+        syntax="BEFEHL",
+        help="Schnittfassungen und Abnahmen verwalten.",
+        description="Schnittfassungen und Abnahmen verwalten.",
+    )
+    operations = editions_group.add_subparsers(
+        title="Befehle", metavar="BEFEHL", dest="action", required=True
+    )
+    for action, syntax, description in (
+        ("list", "[--json]", "Alle Fassungen und Abnahmen auflisten."),
+        ("status", "FASSUNG [--json]", "Produktionsstand, Bildgrenzen und Rückmeldungen anzeigen."),
+        (
+            "approve",
+            "FASSUNG",
+            "Schnitt und Medienbindungen einmalig unter approvals sichern. Für Änderungen eine neue ID verwenden.",
+        ),
+    ):
+        command = operations.add_parser(
+            action,
+            prog="cineyml cut " + action,
+            syntax=syntax,
+            description=description,
+            help=description,
+        )
+        command.set_defaults(handler=editions.execute)
+        if action != "list":
+            command.add_argument("id", help=argparse.SUPPRESS)
+        if action != "approve":
+            command.options.add_argument(
+                "--json", action="store_true", help="Strukturierte Daten ausgeben."
+            )
     sound = commands.add_parser(
         "audio",
         prog="cineyml audio",
@@ -295,7 +343,7 @@ def main(argv: list[str] | None = None) -> int:
     movie = commands.add_parser(
         "render",
         prog="cineyml render",
-        syntax="[--animatic] [--shot ID | --scene ID | --sequence ID | --range VON BIS] [--passage N] [--scale FAKTOR]",
+        syntax="[--cut FASSUNG | --approved FASSUNG] [--animatic] [--shot ID | --scene ID | --sequence ID | --range VON BIS] [--passage N] [--scale FAKTOR]",
         description="Erstellt eine MP4 mit H.264-Bild und AAC-Ton. Im Film gelten die Freigaben.",
         help="Lokale MP4-Datei erstellen.",
     )
@@ -321,7 +369,7 @@ def main(argv: list[str] | None = None) -> int:
         nargs=2,
         metavar=("VON", "BIS"),
         dest="interval",
-        help="Sekunden im Gesamtschnitt, Ende exklusiv.",
+        help="Sekunden, Frames wie 50f oder Zeitcode HH:MM:SS:FF im Gesamtschnitt, Ende exklusiv.",
     )
     movie.options.add_argument(
         "--passage",
@@ -337,7 +385,7 @@ def main(argv: list[str] | None = None) -> int:
     board = commands.add_parser(
         "storyboard",
         prog="cineyml storyboard",
-        syntax="[--shot ID] [--json | --html]",
+        syntax="[--cut FASSUNG] [--shot ID] [--json | --html]",
         description="Zeigt Einstellungen in Schnittreihenfolge mit Bildstatus und Dauer.",
         help="Storyboard in Schnittreihenfolge lesen.",
     )
@@ -379,7 +427,7 @@ def main(argv: list[str] | None = None) -> int:
     inspect = commands.add_parser(
         "validate",
         prog="cineyml validate",
-        syntax="[ORDNER] [--full]",
+        syntax="[ORDNER] [--cut FASSUNG] [--full]",
         description="Prüft Projektdateien, Schnittverweise und Git-Ausschlüsse. Der Ordner ist optional.",
         help="Das Filmprojekt prüfen.",
     )
@@ -388,6 +436,16 @@ def main(argv: list[str] | None = None) -> int:
         "--full", action="store_true", help="Größe und SHA-256 aller Kandidaten vergleichen."
     )
     inspect.set_defaults(handler=validate)
+    edition = movie.options.add_mutually_exclusive_group()
+    edition.add_argument(
+        "--approved",
+        metavar="FASSUNG",
+        help="Gesicherte Fassung mit allen Medienprüfungen ausgeben. Nicht mit --animatic kombinierbar.",
+    )
+    for group in (inspect.options, board.options, edition):
+        group.add_argument(
+            "--cut", metavar="FASSUNG", help="Fassungs-ID aus cuts wählen. Standard ist main."
+        )
     script = commands.add_parser(
         "screenplay",
         prog="cineyml screenplay",
@@ -417,7 +475,11 @@ def main(argv: list[str] | None = None) -> int:
             help=description,
         )
         details.add_argument("id", help=argparse.SUPPRESS)
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     try:
         if args.locations and args.command in ("doctor", "init"):
             raise ProjectError(f"{args.command} akzeptiert kein --project.")

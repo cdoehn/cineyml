@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from ..cut import Cut, boundary
-from ..project.data import ProjectError
+from ..project.data import Field, ProjectError
+from ..timecode import frames
 
 
 @dataclass(frozen=True)
@@ -87,7 +88,23 @@ def select(
     elif sequence is not None:
         first, end = _passages(cut, "sequence", sequence, passage)
     elif interval is not None:
-        a, b = (_decimal(v, "--range") for v in interval)
+
+        def instant(v):
+            if ":" in v or re.fullmatch(r"[0-9]{1,15}f", v):
+                return (
+                    frames(
+                        Field(
+                            int(v[:-1]) if v.endswith("f") and ":" not in v else v,
+                            "Kommandozeile",
+                            "--range",
+                        ),
+                        cut.fps,
+                    )
+                    / cut.fps
+                )
+            return _decimal(v, "--range")
+
+        a, b = map(instant, interval)
         first, end = boundary(a, cut.fps), boundary(b, cut.fps)
         if b > cut.duration or first >= end:
             raise ProjectError("--range muss im Film liegen und mindestens ein Bild enthalten.")

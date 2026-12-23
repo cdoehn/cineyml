@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-NYYoJdcC9kqrLLoKwhdEXSZ9XRFpnetXBbQqnD6kZfw='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="generator" content="SpecRoad 1.2.0 · HTML-Lesefassung">
-<meta name="specroad-model-sha256" content="bb02b65f1c8901b408b09f9cca6652578b2634f12c19dc080fe25fea518ddee8">
+<meta name="specroad-model-sha256" content="462b2471365c8736c23f59552b70ce7422db5076f621cb80a0f04aac60004389">
 <title>CineYML 1.0–2.3 – Produktspezifikation · Entwurf</title>
 <style>:root{
   --paper:#fdfdfb;--ink:#172a2c;--text:#2c4144;--sub:#576c6d;--rule:#d8e2df;--sea:#00695e;--pale:#e5f3ed;--aqua:#9de4cf;--orange:#ac5216;
@@ -1570,7 +1570,15 @@ cineyml --project bahnhof render --animatic
 <pre><code>cineyml storyboard [--shot &lt;id&gt;] [--json | --html]
 cineyml render [--animatic] [--shot &lt;id&gt; | --scene &lt;id&gt; | --sequence &lt;id&gt; | --range &lt;start&gt; &lt;end&gt;] [--passage &lt;n&gt;] [--scale &lt;factor&gt;]
 </code></pre>
-<p>Die Textansicht und <code>--json</code> zeigen die Schnittreihenfolge mit Regie, Dialog, Referenzen, Tonstatus und Nachbarn. <code>--shot</code> beschränkt die Ansicht auf eine Einstellung. <code>--html</code> speichert ein lokales Storyboard mit eingebetteten Standbildern neben dem Film. Bei Videos dient der Beginn des gewählten Quellbereichs als Motiv. Ausstehende Bilder und fehlender Ton bleiben sichtbar. Ein Dialog mit zugeordnetem Ton hat Vorrang vor den als Szenendialog bezeichneten Zeilen. Eine Ausgabe löst keine Generierung aus.</p></div></details><span id="artifact-53522d424c4f434b2d363641465a4d5445344d314b3759454d4b38474151394a595345" class="anchor"></span><article class="entry must" data-since="1.1" id="cy-11-03" data-search="CY-11.03 · Anfrage vorab anzeigen">
+<p>Die Textansicht und <code>--json</code> zeigen die Schnittreihenfolge mit Regie, Dialog, Referenzen, Tonstatus und Nachbarn. <code>--shot</code> beschränkt die Ansicht auf eine Einstellung. <code>--html</code> speichert ein lokales Storyboard mit eingebetteten Standbildern neben dem Film. Bei Videos dient der Beginn des gewählten Quellbereichs als Motiv. Ausstehende Bilder und fehlender Ton bleiben sichtbar. Ein Dialog mit zugeordnetem Ton hat Vorrang vor den als Szenendialog bezeichneten Zeilen. Eine Ausgabe löst keine Generierung aus.</p>
+<p><strong>Vollständige Hilfe und Fassungen ab 1.3.</strong> <code>cineyml --help</code> listet alle Befehle und Unterbefehle. <code>-h</code> oder <code>--help</code> hinter jeder Gruppe und jedem Unterbefehl zeigt Aufruf, verfügbare Argumente und Optionen, Exitcodes und Beispiele nach dem Vorbild von SpecRoad. Die Hilfe bleibt deutsch. Die englische README enthält die vollständige Befehlsreferenz.</p>
+<pre><code>cineyml cut list [--json]
+cineyml cut status &lt;cut-id&gt; [--json]
+cineyml cut approve &lt;cut-id&gt;
+cineyml validate [project-directory] [--cut &lt;cut-id&gt;] [--full]
+cineyml storyboard [--cut &lt;cut-id&gt;] [--shot &lt;id&gt;] [--json | --html]
+cineyml render [--cut &lt;cut-id&gt; | --approved &lt;cut-id&gt;] [--animatic] [--shot &lt;id&gt; | --scene &lt;id&gt; | --sequence &lt;id&gt; | --range &lt;start&gt; &lt;end&gt;] [--passage &lt;n&gt;] [--scale &lt;factor&gt;]
+</code></pre></div></details><span id="artifact-53522d424c4f434b2d363641465a4d5445344d314b3759454d4b38474151394a595345" class="anchor"></span><article class="entry must" data-since="1.1" id="cy-11-03" data-search="CY-11.03 · Anfrage vorab anzeigen">
     <span id="artifact-53522d5245512d365845344a30534d315350324859305654424a5a385157333346" class="anchor"></span>
     <div class="entryline"><a href="#cy-11-03" class="key">CY-11.03</a><span class="force">Muss</span><span class="since">ab 1.1</span></div>
     <h3>Anfrage vorab anzeigen</h3>
@@ -2208,7 +2216,7 @@ states:
     <p>Kommentare und Änderungswünsche nennen Fassung, Autor, Status und Zeitcode oder Framebereich. Sie können an einem konkreten Shot-Vorkommen verankert werden. Beim Umschnitt bleiben solche Hinweise am Motiv, während absolute Zeitmarken an der Filmzeit bleiben. Entfernte Bezugspunkte erscheinen als ungeklärt.</p>
     <div class="trace"><span>Prüffall</span> <a href="#ak-40" title="Eine Rückmeldung nach dem Umschnitt wiederfinden">AK-40</a></div>
     </article><details class="example short" data-since="1.3" data-search="Beispiele für getrennte Schnittfassungen" id="sr-block-37t9q4ehjwrksjnvze8x4rwpwr">
-        <summary><span class="lang">TEXT</span> Beispiele für getrennte Schnittfassungen</summary>
+        <summary><span class="lang">TEXT / YAML</span> Beispiele für getrennte Schnittfassungen</summary>
         <span id="artifact-53522d424c4f434b2d33375439513445484a57524b534a4e565a453858345257505752" class="anchor"></span><div class="inside"><p><strong>Fassungen im selben Filmprojekt.</strong> Die Schnittlisten verweisen auf die gemeinsamen Teile unter <code>timeline/</code>.</p>
 <pre><code>cuts/
 ├── theatrical.yml
@@ -2217,7 +2225,31 @@ states:
 ├── trailer.yml
 └── teaser.yml
 </code></pre>
-<p>Die eingefrorene Beschreibung enthält die benötigten Schnittdaten. Ein früherer Git-Stand kann diese Metadaten wiederherstellen. Für die erneute Ausgabe müssen die gebundenen Medien im Projekt vorhanden sein.</p></div></details><span id="artifact-53522d424c4f434b2d32424a583852534746544d45383532584e365444535843344333" class="anchor"></span><article class="entry acceptance" data-since="1.3" id="ak-39" data-search="AK-39 · Kinofassung und Trailer unabhängig abnehmen">
+<p>Die eingefrorene Beschreibung enthält die benötigten Schnittdaten. Ein früherer Git-Stand kann diese Metadaten wiederherstellen. Für die erneute Ausgabe müssen die gebundenen Medien im Projekt vorhanden sein.</p>
+<p><strong>Fassungen ab 1.3.</strong> Die ID <code>main</code> bezeichnet weiterhin die Liste aus <code>files.timeline</code>. Das optionale Feld <code>cuts</code> im Projektmanifest ergänzt eigenständige Fassungen mit unterschiedlichen MP4-Zielen. <code>fps</code> überschreibt die Projektbildrate für diese Fassung.</p>
+<pre><code>cuts:
+  cinema: {timeline: cuts/theatrical.yml, output: output/cinema.mp4, fps: 25}
+  trailer: {timeline: cuts/trailer.yml, output: output/trailer.mp4}
+</code></pre>
+<p>Jede Schnittliste hat den bisherigen Aufbau mit <code>timeline</code>. Mit <code>use</code> kann die Redaktion eine Timeline-Datei mit genau einer Definition heranziehen. Ein angegebener Ausschnitt ersetzt deren zeitliche Vorgaben. Die Definition behält ihre ID, jede mehrfache Verwendung benötigt eine eindeutige <code>occurrence</code>. <code>--shot</code> bezeichnet dieses Vorkommen, bei einmaliger Verwendung ohne eigene ID den Shot.</p>
+<pre><code>timeline:
+  - use: timeline/arrival.yml
+    occurrence: arrival-1
+    start: {frame: 0}
+    end: {frame: 25}
+  - use: timeline/arrival.yml
+    occurrence: arrival-2
+    start: &quot;00:00:02:00&quot;
+    end: &quot;00:00:04:00&quot;
+review:
+  scenes: {station: review}
+  shots: {arrival-1: approved}
+  comments:
+    - {id: gong, author: Mara, status: open, frame: 4, occurrence: arrival-2, text: Gong vorziehen}
+</code></pre>
+<p>Sekunden, <code>{frame: 50}</code> und <code>&quot;00:00:02:00&quot;</code> bezeichnen bei 25 Bildern pro Sekunde denselben Einstieg, wenn der Sekundenwert 2 ist. Bei <code>--range</code> schreibt man <code>50f</code>. Die Zeitcodezählung verwendet ganze nominale Bilder je Sekunde ohne Drop-Frame, die Dauer die tatsächliche Bildrate. Das Ende ist exklusiv. Quellenzeit, Filmposition und Framenummer sind in der Statusansicht und den strukturierten Storyboarddaten getrennt.</p>
+<p><strong>Rückmeldung.</strong> Produktionsstände sind <code>open</code>, <code>working</code>, <code>review</code> und <code>approved</code>. Ohne Angabe ist ein Eintrag offen. Medienlücken und ausstehende Medienfreigaben bleiben separat sichtbar. Ein Kommentar braucht ID, Autor, Status, Text und eine Framenummer oder einen Zeitcode unter <code>frame</code>. Ein optionales <code>end_frame</code> liegt hinter dem letzten betroffenen Bild. Ohne Vorkommen gilt absolute Filmzeit. Die Zuordnung zum Vorkommen zählt ab dessen Bildbeginn. Entfallene Bezüge oder nicht mehr enthaltene Bereiche bleiben als ungeklärt erhalten.</p>
+<p><strong>Abnahme.</strong> <code>cut approve</code> bindet die Textdokumente, alle aufgelösten Vorkommen mit Bild- und Samplegrenzen, Profil, Versionen, Kandidaten und Medienprüfsummen mit Person und Zeit unter <code>approvals/&lt;id&gt;.json</code>. Offene Quellen verhindern die Freigabe. Die Datei ist versionierbar. Der Befehl ersetzt keine frühere Abnahme. Für Änderungen ist eine neue ID erforderlich. <code>render --approved</code> verwendet diese Beschreibung statt später geänderter Schnittteile, prüft die gebundenen Medien im Projekt und erzeugt eine eigene Datei mit dem Zusatz <code>.approved</code>. Die Option ist mit <code>--animatic</code> unvereinbar.</p></div></details><span id="artifact-53522d424c4f434b2d32424a583852534746544d45383532584e365444535843344333" class="anchor"></span><article class="entry acceptance" data-since="1.3" id="ak-39" data-search="AK-39 · Kinofassung und Trailer unabhängig abnehmen">
     <span id="artifact-53522d544553542d33354738484d4d534b374a4a4d515433393252514e3332434259" class="anchor"></span>
     <div class="entryline"><a href="#ak-39" class="key">AK-39</a><span class="force">Abnahmefall</span><span class="since">ab 1.3</span></div>
     <h3>Kinofassung und Trailer unabhängig abnehmen</h3>
@@ -2425,7 +2457,7 @@ states:
 <p>Für CineYML ist allein das SpecRoad-Projekt maßgeblich. Änderungen an dieser HTML-Datei werden beim nächsten Export überschrieben.</p>
 <dl><dt>Fachlicher Stand</dt><dd>23.12.2026 · Entwurf</dd>
 <dt>SpecRoad-Dokument</dt><dd>SR-DOC-58ZYK271X6ZT2CKH6CQT866YRB · Revision 3</dd>
-<dt>Modell · SHA-256</dt><dd>bb02b65f1c8901b408b09f9cca6652578b2634f12c19dc080fe25fea518ddee8</dd></dl>
+<dt>Modell · SHA-256</dt><dd>462b2471365c8736c23f59552b70ce7422db5076f621cb80a0f04aac60004389</dd></dl>
 <p class="generator"><img src="data:image/png;base64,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" alt="" width="22" height="22">Lesefassung erzeugt mit SpecRoad 1.2.0</p>
 <a class="toplink" href="#anfang">Zur Übersicht ↑</a></footer>
 </main></div>

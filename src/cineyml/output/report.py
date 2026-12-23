@@ -31,9 +31,15 @@ def render_report(project, cut, environment):
             "sha256": row.sha256,
         }
 
-    files = {p.as_posix(): fingerprint(root / p)[1] for p in sorted(project.metadata)}
+    files = {
+        p.as_posix(): fingerprint(root / p)[1]
+        for p in sorted(project.metadata)
+        if (root / p).is_file() and not project.frozen
+    }
     return {
         "git_commit": commit,
+        "cut": project.cut_id,
+        "approval": project.frozen["digest"] if project.frozen else None,
         "timeline": project.file("timeline").text(),
         "metadata": files,
         "versions": {
@@ -48,6 +54,9 @@ def render_report(project, cut, environment):
         "shots": [
             {
                 "id": item.clip.shot.id,
+                "definition": item.clip.shot.definition,
+                "source_start": str(item.clip.source_start),
+                "duration": str(item.clip.duration),
                 "scene": item.clip.shot.scene,
                 "file": item.clip.shot.source.file,
                 "includes": [f.value for f in item.clip.shot.includes],

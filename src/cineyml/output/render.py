@@ -1,6 +1,8 @@
 """Film aus der gemeinsamen Schnittliste lokal kodieren."""
 
 from ..cut import arrange
+from ..editions import approved
+from ..project.data import ProjectError
 from ..project.loader import open_project
 from ..sources import resolve_clips
 from .destination import destination
@@ -9,8 +11,12 @@ from .report import render_report
 from .window import select
 
 
-def render(directory: str | None, *, animatic=False, **selection):
-    project = open_project(directory)
+def render(directory: str | None, *, animatic=False, cut_id=None, approval=None, **selection):
+    if approval and animatic:
+        raise ProjectError("Eine abgenommene Fassung erlaubt keine Entwürfe.")
+    project = (
+        approved(directory, approval) if approval is not None else open_project(directory, cut_id)
+    )
     clips, notes, _ = resolve_clips(project, "animatic" if animatic else "film")
     cut = arrange(project, clips, notes)
     profile = project.manifest.value["render"]
@@ -24,7 +30,7 @@ def render(directory: str | None, *, animatic=False, **selection):
         kind += ".section"
     if selection.get("scale") is not None:
         kind += ".small"
-    if "." in kind:
+    if "." in kind or project.frozen:
         project.check_git()
     report.update(
         frames=window.frames,
