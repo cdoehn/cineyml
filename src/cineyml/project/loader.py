@@ -56,7 +56,7 @@ def open_project(directory: str | None) -> Project:
     info["id"].text()
     info["title"].text()
     files = doc["files"]
-    files.fields(("screenplay", "timeline", "assets"), ("generation", "runs_dir"))
+    files.fields(("screenplay", "timeline", "assets"), ("generation", "runs_dir", "bible"))
     if "generation_profile" in doc.value:
         doc["generation_profile"].text()
         if "generation" not in files.value:

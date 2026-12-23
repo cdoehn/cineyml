@@ -14,7 +14,15 @@ from ..project.paths import resolve
 
 
 def _check_targets(project: Project):
-    targets = [project.film, project.preview]
+    outputs = {
+        "film": project.film,
+        "animatic": project.preview,
+        "storyboard": project.film.with_suffix(".storyboard.html"),
+    }
+    for kind, path in (("film", project.film), ("animatic", project.preview)):
+        for suffix in (".section", ".small", ".section.small"):
+            outputs[kind + suffix] = path.with_suffix(suffix + ".mp4")
+    targets = list(outputs.values())
     targets.extend([path.with_name(f".{path.name}.cineyml.json") for path in targets])
     inputs = [
         project.root / path for path in project.sources | project.metadata | {Path(".gitignore")}
@@ -29,7 +37,7 @@ def _check_targets(project: Project):
         for source in [*inputs, *targets[:i]]:
             if path == source or (path.exists() and source.exists() and path.samefile(source)):
                 raise ProjectError(f"Ausgabeziel „{relative}“ ist auch Eingabe oder weiteres Ziel.")
-    return targets
+    return outputs
 
 
 def _proof(target: Path, receipt: Path, owner: dict):
@@ -49,23 +57,22 @@ def _proof(target: Path, receipt: Path, owner: dict):
 
 
 @contextmanager
-def destination(project: Project, *, animatic: bool, report: dict):
+def destination(project: Project, *, kind: str, report: dict):
     """Erst nach erfolgreicher Prüfung des temporären Films das Ziel austauschen."""
     targets = _check_targets(project)
-    index = int(animatic)
-    target = targets[index]
-    receipt = targets[index + 2]
+    target = targets[kind]
+    receipt = target.with_name(f".{target.name}.cineyml.json")
     log = target.with_name(f"{target.name}.render-{uuid4().hex}.json")
     owner = {
         "project_id": project.manifest.value["project"]["id"],
-        "kind": "animatic" if animatic else "film",
+        "kind": kind,
         "target": target.relative_to(project.root).as_posix(),
     }
     previous = _proof(target, receipt, owner)
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=target.parent, prefix=".cineyml-") as directory:
         folder = Path(directory)
-        temporary = folder / "film.mp4"
+        temporary = folder / ("board.html" if kind == "storyboard" else "film.mp4")
         yield temporary, target
         size, digest = fingerprint(temporary)
         if not size:

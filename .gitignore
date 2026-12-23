@@ -33,3 +33,6 @@ output/
 *.mov
 *.mkv
 *.webm
+
+# Titelbild der README und der GitHub-Vorschau
+!/docs/branding/cineyml-lichtband.jpg

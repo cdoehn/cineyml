@@ -1,6 +1,6 @@
-# CineYML
+# ![CineYML](docs/branding/cineyml-lichtband.jpg)
 
-[![Version 1.1.0](https://img.shields.io/badge/Release-1.1.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v1.1.0)
+[![Version 1.2.0](https://img.shields.io/badge/Release-1.2.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v1.2.0)
 [![Prüfungen auf main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Entwicklung auf dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
@@ -8,11 +8,11 @@
 [![FFmpeg 8.0.1](https://img.shields.io/badge/FFmpeg-8.0.1-237A34?logo=ffmpeg&logoColor=white)](#umgebung-pruefen)
 [![SpecRoad 1.2.0](https://img.shields.io/badge/SpecRoad-1.2.0-5937A4)](spec/README.md)
 
-Mit Version 1.1 kannst du neue Varianten über Csound, Kling und ElevenLabs erzeugen und das Budget für jeden Auftrag prüfen. CineYML schneidet aus lokalen Bildern, Videos und Tonaufnahmen einen Film. Im Drehbuch beschreibst du die Geschichte. Die Schnittliste legt fest, was wann zu sehen und zu hören ist. So kannst du eine Szene umstellen, ohne Bilddateien umzubenennen oder die Tonspur von Hand zu verschieben.
+CineYML schneidet aus lokalen Bildern, Videos und Tonaufnahmen einen Film. Im Drehbuch beschreibst du die Geschichte. Die Schnittliste legt fest, was wann zu sehen und zu hören ist. Verschiebe eine Szene, prüfe die Anschlüsse im bebilderten Storyboard und rendere nur die Passage, die du dir ansehen möchtest.
 
-**Version 1.1.0** arbeitet mit Filmprojekten im Format `1.1`. Du kannst allein, im Team oder mit Codex an den YAML-Dateien arbeiten. Das Storyboard zeigt den Schnitt schon vor dem ersten Import. Ein Animatic lässt dich Entwurfsbilder sichten, bevor du sie für den Film freigibst. Vorschau und Film entstehen lokal als getrennte MP4-Dateien mit H.264-Bild und AAC-Ton.
+**Neu in Version 1.2.0** sind die Film-Bibel, Regieangaben, das HTML-Storyboard und Teilvorschauen mit provisorischem Ton. Projekte im Format `1.1` bleiben direkt nutzbar. Du kannst allein, im Team oder mit Codex an den YAML-Dateien arbeiten und über Csound, Kling oder ElevenLabs neue Varianten erzeugen. Vorschau und Film entstehen lokal als getrennte MP4-Dateien mit H.264-Bild und AAC-Ton.
 
-[Installation](#installation) · [Verfügbare Befehle](#verfuegbar) · [Filmprojekt ab 1.0](#filmprojekt) · [Beispiel am Bahnhof](#bahnhof) · [Produktion ab 1.1](#produktion) · [Entwicklung und CI](#entwicklung)
+[Installation](#installation) · [Verfügbare Befehle](#verfuegbar) · [Filmprojekt ab 1.0](#filmprojekt) · [Beispiel am Bahnhof](#bahnhof) · [Regie und Sichtung](#regie) · [Produktion ab 1.1](#produktion) · [Entwicklung und CI](#entwicklung)
 
 ## Installation
 
@@ -21,7 +21,7 @@ Verwende Ubuntu 26.04 LTS und das mitgelieferte Python 3.14.x. Die virtuelle Umg
 ```bash
 sudo apt update
 sudo apt install git python3.14-venv ffmpeg
-git clone --branch v1.1.0 --depth 1 https://github.com/cdoehn/cineyml.git
+git clone --branch v1.2.0 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -32,15 +32,15 @@ cineyml doctor
 
 Falls du das Repository schon hast, beginne in dessen Stammverzeichnis mit dem Anlegen der Umgebung. Öffnest du später ein neues Terminal, genügt dort `source .venv/bin/activate`. Danach funktioniert `cineyml` auch außerhalb des Quellordners. Mit `deactivate` verlässt du die Umgebung.
 
-Für die reine CLI-Installation gibt es beim [GitHub-Release](https://github.com/cdoehn/cineyml/releases/tag/v1.1.0) das Wheel `cineyml-1.1.0-py3-none-any.whl`. Lade die Datei und `SHA256SUMS` in einen neuen Ordner, aktiviere dort eine Python-3.14-Umgebung und prüfe das Paket vor der Installation.
+Für die reine CLI-Installation gibt es beim [GitHub-Release](https://github.com/cdoehn/cineyml/releases/tag/v1.2.0) das Wheel `cineyml-1.2.0-py3-none-any.whl`. Lade die Datei und `SHA256SUMS` in einen neuen Ordner, aktiviere dort eine Python-3.14-Umgebung und prüfe das Paket vor der Installation.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
-python -m pip install ./cineyml-1.1.0-py3-none-any.whl
+python -m pip install ./cineyml-1.2.0-py3-none-any.whl
 cineyml doctor
 ```
 
-Das Quellpaket `cineyml-1.1.0.tar.gz` enthält zusätzlich das Bahnhofsbeispiel, die Tests und das SpecRoad-Projekt. Die Installation benötigt die YAML-Bibliothek `ruamel.yaml`. Schnitt, Prüfung und Vorschau funktionieren offline. Die optionalen Produktionsadapter benötigen die unten beschriebenen Werkzeuge oder ein Konto beim jeweiligen Dienst.
+Das Quellpaket `cineyml-1.2.0.tar.gz` enthält zusätzlich das Bahnhofsbeispiel, die Tests und das SpecRoad-Projekt. Die Installation benötigt die YAML-Bibliothek `ruamel.yaml`. Schnitt, Prüfung und Vorschau funktionieren offline. Die optionalen Produktionsadapter benötigen die unten beschriebenen Werkzeuge oder ein Konto beim jeweiligen Dienst.
 
 <a id="verfuegbar"></a>
 ## Heute verfügbare CLI
@@ -173,6 +173,99 @@ timeline:
 
 Jede eingebundene Datei beginnt wieder mit `timeline:` und enthält eine Liste von Shots oder weiteren `include`-Einträgen. Auch verschachtelte Pfade gelten ab dem Filmordner. Vertausche die beiden Einträge, um den Blick vor die Totale zu schneiden. Du kannst einen Eintrag durch eine andere Fassung ersetzen. Unbenutzte Varianten bleiben aus dem Schnitt. `validate` meldet fehlende Teile, Zyklen und doppelte Shot-IDs.
 
+<a id="regie"></a>
+## Regie und Sichtung ab 1.2
+
+In [Der letzte Zug](example/regie.py) steht Mara am Gleis. Die Rückblende zeigt ihren noch unbeschädigten Mantel. Wenn der Gong ertönt, kehrt der Film zum Bahnhof zurück. Probiere den Ablauf im geklonten Repository mit aktivierter Python-Umgebung aus. Der Beispielordner muss neu oder leer sein.
+
+```bash
+python example/regie.py ../der-letzte-zug
+cd ../der-letzte-zug
+cineyml storyboard --shot zurueck
+cineyml storyboard --html
+cineyml render --animatic
+cineyml render --animatic --scene bahnhof --passage 2 --scale 0.5
+cineyml render
+```
+
+Öffne `output/film.storyboard.html`, `output/film.animatic.mp4`, `output/film.animatic.section.small.mp4` und `output/film.mp4`. Die zweite Bahnhofspassage beginnt bei 3,4 Sekunden mitten im nachklingenden Gong. Die Bildüberblendung dauert 0,6 Sekunden. Als messbare Dialogplatzhalter verwendet der Entwurf einen hohen Ton mit 880 Hz und der Film einen tieferen mit 440 Hz. Das Beispiel importiert synthetische Testmedien und gibt seine eigenen Beispielkandidaten frei. Es braucht keinen Onlinezugang.
+
+### Die Film-Bibel einrichten
+
+Ergänze unter `files` in `cineyml.yml` die Zeile `bible: bible/index.yml`. Ohne diese optionale Angabe bleiben bestehende Projekte nutzbar. Die Pfade der Bibel gehen vom Filmordner aus. In `bible/index.yml` kannst du Einträge und Gestaltungsvorgaben direkt angeben oder auf einzelne YAML-Dokumente verteilen.
+
+```yaml
+entries:
+  - bible/characters/mara.yml
+visual_style:
+  description: Blau mit warmen Reflexen
+  references:
+    - {asset: station-wide, kind: image}
+sound_style:
+  description: Ein Gong unterbricht die Stille.
+direction:
+  perspective: Augenhöhe
+  light: Oberlicht
+```
+
+In `bible/characters/mara.yml` bleibt die Identität derselben Drehbuchfigur auch beim Kostümwechsel erhalten.
+
+```yaml
+id: mara
+kind: character
+character: mara
+description: Reisende
+states:
+  riss:
+    clothing: Mantel mit Riss
+    references:
+      - {asset: mara-now, kind: image}
+  damals:
+    clothing: Sauberer Mantel
+    references:
+      - {asset: mara-close, kind: image}
+```
+
+- Jeder Eintrag braucht `id`, `description` und `kind`. Verfügbar sind `character`, `location`, `costume`, `prop` und `vehicle`. Die optionale Angabe `character` verbindet eine Figur mit ihrer Drehbuch-ID und übernimmt deren Stimme als Vorgabe.
+- Jeder benannte Zustand enthält mindestens eine Angabe aus `description`, `clothing`, `injuries`, `props`, `voice` als Text oder eine Liste `references`. Gemeinsame Referenzen am Eintrag und die des Zustands gelten zusammen. Die Medienart muss der des freigegebenen Assets entsprechen. Für den Bildstil kommen `image` und `video` infrage, für den Klangstil `speech`, `music` und `sound`. Das Projekt prüft die Freigabe und die Datei auch bei unbenutzten Referenzen.
+- Mit `states: {mara: riss}` legst du den Zustand in der Bibel oder Szene fest. Am Shot in der Rückblende überschreibt `states: {mara: damals}` diese Angabe. Bei unbekannten IDs oder Zuständen zeigt `validate` das fehlerhafte Feld. Der Schnitt darf bewusst zwischen gültigen Zuständen wechseln.
+- Unter `direction` stehen die Textfelder `shot_size`, `perspective`, `focal_length` (etwa `50 mm`), `light`, `camera` und `acting`. CineYML übernimmt die Werte der Bibel, dann der Szene und zuletzt des Shots je Feld. Bei `visual_style` und `sound_style` ersetzt jeweils das enger gefasste Dokument die ganze Stilvorgabe.
+- Eine Regienotiz verändert weder Bildbewegung noch Prompts. Verwende für die Bildbewegung `motion` und `shake`. Für eine Bestellung trägst du die gewünschte Referenz ausdrücklich unter `inputs` ein, etwa `{asset: mara-now, role: reference_image}`. Die [Medienproduktion](#produktion) verwendet den freigegebenen Kandidaten.
+
+### Storyboard und Teilvorschau bedienen
+
+```text
+cineyml storyboard [--shot <id>] [--json | --html]
+cineyml render [--animatic] [--shot <id> | --scene <id> | --sequence <id> | --range <start> <end>] [--passage <n>] [--scale <factor>]
+```
+
+| Option nach dem Befehl | Wirkung |
+| --- | --- |
+| `storyboard --shot zurueck` | Zeigt die Einstellung mit Dialog, Regie, Stil, aktiven Referenzen und Zuständen der Nachbarn. Ohne Filter erscheinen alle Shots im Schnitt. |
+| `storyboard --json` | Gibt die gleichen Daten strukturiert aus. `previous` und `next` zeigen die Nachbarn in der aktuellen Reihenfolge. |
+| `storyboard --html` | Schreibt eine eigenständige HTML-Datei mit eingebetteten JPEG-Vorschaubildern. Ein Video zeigt das erste Bild des verwendeten Bereichs. Lücken sind markiert. Du kannst einen Shot filtern und jeweils ein Ausgabeformat wählen. |
+| `render --shot zurueck` | Rendert eine Einstellung mit dem darin sichtbaren und hörbaren Nachbarmaterial. |
+| `render --scene bahnhof --passage 2` | Rendert die zweite zusammenhängende Folge der Szene im aktuellen Schnitt. |
+| `render --sequence nacht --passage 1` | Wählt die erste zusammenhängende Folge der Szenen mit dieser Sequenz-ID. |
+| `render --range 3.4 5.4` | Wählt Sekunden ab Filmbeginn mit exklusivem Ende. Beide Grenzen werden auf das nächste Bild gerundet, bei Gleichstand nach oben. Der Bereich muss im Film liegen und mindestens ein Bild enthalten. |
+| `render --scale 0.5` | Erzeugt eine Vorschau in halber Breite und Höhe. Der Faktor muss größer als 0 und höchstens 1 sein und ganze Pixelmaße ergeben. Aus 100 Pixeln Versatz werden hier 50. |
+
+Pro Aufruf kannst du **einen** Bereich wählen. Ohne Bereich gilt der gesamte Schnitt. Bei mehreren getrennten Passagen einer Szene oder Sequenz ist `--passage` erforderlich. Die Zählung beginnt bei 1. Bei fehlender oder ungültiger Wahl nennt CineYML die möglichen Bildbereiche. Im Beispiel umfasst `1 [0, 50)` die Bilder 0 bis 49 und `2 [85, 135)` die Bilder 85 bis 134. Bildbewegung und Mischung behalten ihren Zeitbezug. Der aktuelle Renderweg verarbeitet dazu den Gesamtschnitt vor dem Zuschnitt. Ein kurzer Ausschnitt kann daher auch Material außerhalb des Ausschnitts benötigen.
+
+**Vorläufiger Ton** funktioniert wie ein Bildentwurf. Gib an einer Tonspur mit `asset` unter `sfx`, `j_cut` oder `ambience` die Kandidaten-ID desselben Assets an. Die Zeile ersetzt für die Sichtung die Tonquelle der Spur. Im Beispiel gehört der Dialog `satz` zur Szene des Shots. Ersetze die Beispiel-ID durch die tatsächliche Kandidaten-ID aus `cineyml asset show stimme`.
+
+```yaml
+sfx:
+  - asset: stimme
+    dialogue: satz
+    at: 0.4
+    preview_candidate: cand-beispiel
+```
+
+Storyboard und Animatic kennzeichnen den provisorischen Ton. Die Filmfassung verwendet die Freigabe. Ein Dialog benötigt ein Sprach-Asset. Fehlt die Tonzuordnung im Shot, erscheinen die passenden Zeilen aus dem Drehbuch als Szenendialog. Kein Sichtungsbefehl löst einen Auftrag oder eine neue Freigabe aus.
+
+**Ausgaben** tragen bei Bereichswahl den Zusatz `.section` und bei Angabe von `--scale` den Zusatz `.small`, auch beim Faktor 1. `--animatic` kann mit beiden kombiniert werden und wählt die Entwürfe. Ohne diese Option gelten die Filmquellen. Der nächste Aufruf derselben Ausgabeart ersetzt die unveränderte eigene Datei, auch wenn du einen anderen Bereich gewählt hast. Der Bericht enthält unter `window` die absoluten Grenzen in Bildern und Samples sowie die Ausgabegröße. Alle Vorschauen bleiben im von Git ausgeschlossenen Ausgabeordner.
+
 ## Storyboard und Medien
 
 `cineyml storyboard` zeigt die tatsächliche Shotfolge mit Szenen- und Shot-IDs, Beschreibungen, Dauer, Asset und offenen Bildern. Mit `cineyml storyboard --json` bekommst du eine Liste `shots` mit englischen Schlüsseln. Der Status `open` kennzeichnet ein offenes Bild, `direct` eine freie Projektdatei, `preview` einen ausdrücklich bezeichneten Entwurf und `approved` eine Freigabe. Fehlt bei einem offenen Video die Dauer, siehst du „Dauer offen“ bzw. `null`. Die Anzeige verändert keine Entscheidung.
@@ -238,10 +331,10 @@ Beide Entscheidungen speichern die Person und den Zeitpunkt. Setze bei Bedarf `a
 
 | Aufruf | Quellen und Standardziel |
 | --- | --- |
-| `cineyml render --animatic` | Rendert eine eigene Vorschau nach `output/film.animatic.mp4`. Nur hier kann ein Bild-Shot mit `preview_candidate` ausdrücklich einen Entwurf verwenden. Sonst gelten die normalen Quellen. |
+| `cineyml render --animatic` | Rendert eine eigene Vorschau nach `output/film.animatic.mp4`. Hier können Bild-Shots und Tonspuren mit `preview_candidate` ausdrücklich einen Entwurf verwenden. Sonst gelten die normalen Quellen. |
 | `cineyml render` | Rendert den Film nach `output/film.mp4`. Bei Assets zählen die Freigaben. Eine bloße Auswahl oder ein Vorschaukandidat ändert den Film nicht. |
 
-Vor der Ausgabe prüft CineYML die Integrität der verwendeten Quellen. `strict: true` stoppt die Ausgabe bei fehlender Freigabe. Im Animatic darfst du weiterhin ein Bild über `preview_candidate` benennen. Mit `strict: false` bleibt fehlender Ton stumm und für offene Bilder erscheint Schwarz, sofern die Dauer feststeht. Bei einer fehlenden Videofreigabe braucht der Shot dazu eine `duration` oder einen begrenzten Quellausschnitt. Eine fehlerhafte verwendete Datei stoppt die Ausgabe in beiden Modi.
+Vor der Ausgabe prüft CineYML die Integrität der verwendeten Quellen. `strict: true` stoppt die Ausgabe bei fehlender Freigabe. Im Animatic darfst du Bild und Ton über `preview_candidate` benennen. Mit `strict: false` bleibt fehlender Ton stumm und für offene Bilder erscheint Schwarz, sofern die Dauer feststeht. Bei einer fehlenden Videofreigabe braucht der Shot dazu eine `duration` oder einen begrenzten Quellausschnitt. Eine fehlerhafte verwendete Datei stoppt die Ausgabe in beiden Modi.
 
 Die Vorschau verwendet denselben Schnitt und dieselbe Zeitrechnung wie der Film. Die Bildquelle darf PNG, JPEG, WebP oder ein Video in MP4, MOV, MKV, AVI oder WebM sein. CineYML passt sie bildfüllend ein und beschneidet sie mittig. Das folgende Beispiel bewegt sie über vier Sekunden und blendet eine Sekunde vor dem Ende zur nächsten Einstellung über. Diese Felder gehören in den Shot.
 
@@ -307,7 +400,7 @@ cineyml --project ../bahnhof-probe audio analyze assets/media/sounds
 Jede Zeile enthält Dateinamen, Dauer in Sekunden, integrierte Lautheit in LUFS und den höchsten Sample-Pegel in dBFS. Die Aufnahmen und Projektdateien bleiben unverändert. Fehlt der Ordner, führt ein Link nach außen oder enthält der Ordner keine lesbaren WAV-Dateien, endet der Befehl mit einer Fehlermeldung. Auch eine einzelne unlesbare WAV-Datei wird gemeldet.
 
 <a id="produktion"></a>
-## Medienproduktion mit Version 1.1
+## Medienproduktion ab Version 1.1
 
 Ein **Prompt** beschreibt Inhalt und Stil. Ein **Auftrag** bestimmt Ziel-Asset, Eingaben und Anzahl. Ein **Profil** wählt Modell, Konto, Stimme oder Klangprogramm. Ein **Lauf** hält die konkrete Ausführung fest. Auch die neueste Variante kommt erst nach Auswahl und Freigabe in den Film.
 
@@ -503,7 +596,7 @@ Für jeden Teilauftrag gilt die Obergrenze `maximum` der Route. Selbst ein einze
 <a id="entwicklung"></a>
 ## Entwicklung und CI
 
-Die [Abnahme für 1.0 und 1.1](tests/README.md) verbindet die Prüffälle in SpecRoad mit den ausführbaren Tests und den reproduzierbaren Medienrezepten. Die GitHub-CI installiert auch Csound 7 und verlangt die echte lokale Synthese. Alle externen Anfragen werden in den Tests simuliert.
+Die [Abnahme von 1.0 bis 1.2](tests/README.md) verbindet die Prüffälle in SpecRoad mit den ausführbaren Tests und den reproduzierbaren Medienrezepten. Die GitHub-CI installiert auch Csound 7 und verlangt die echte lokale Synthese. Alle externen Anfragen werden in den Tests simuliert.
 
 Der Entwicklungszweig ist `dev`. Installiere für die Mitarbeit in der aktivierten Umgebung auch die Prüfwerkzeuge. Führe die Tests nach jeder Änderung mit dem frisch installierten Paket aus.
 

@@ -44,8 +44,9 @@ def _seconds(value):
 
 
 class Graph:
-    def __init__(self, cut: Cut, profile: dict):
+    def __init__(self, cut: Cut, profile: dict, window):
         self.cut = cut
+        self.window = window
         self.width = profile["width"]
         self.height = profile["height"]
         self.sources = []
@@ -138,7 +139,7 @@ class Graph:
                 )
             script = target.with_name("filters.txt")
             script.write_text(";\n".join(self.graph), encoding="utf-8")
-            pix_fmt = "yuv444p" if self.width % 2 or self.height % 2 else "yuv420p"
+            pix_fmt = "yuv444p" if self.window.width % 2 or self.window.height % 2 else "yuv420p"
             command.extend(
                 [
                     "-/filter_complex",
@@ -196,13 +197,13 @@ class Graph:
             samples = Fraction(audio["time_base"]) * audio["duration_ts"] * self.cut.audio_fps
             if (
                 video["codec_name"] == "h264"
-                and video["width"] == self.width
-                and video["height"] == self.height
-                and int(video["nb_frames"]) == self.cut.frames
+                and video["width"] == self.window.width
+                and video["height"] == self.window.height
+                and int(video["nb_frames"]) == self.window.frames
                 and Fraction(video["avg_frame_rate"]) == self.cut.fps
                 and audio["codec_name"] == "aac"
                 and int(audio["sample_rate"]) == self.cut.audio_fps
-                and samples == self.cut.samples
+                and samples == self.window.samples
             ):
                 return
         except ValueError, TypeError, KeyError, ZeroDivisionError:

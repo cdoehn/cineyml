@@ -60,7 +60,7 @@ def audio(graph):
         "".join(inputs),
         [
             f"amix=inputs={len(inputs)}:duration=first:normalize=0:dropout_transition=0",
-            f"atrim=end_sample={cut.samples}",
+            f"atrim=start_sample={graph.window.first_sample}:end_sample={graph.window.end_sample}",
             "asetpts=N/SR/TB",
         ],
         "audio",

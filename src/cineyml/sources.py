@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Literal
 
 from .assets import Catalog
+from .direction import Bible, Direction
 from .media import Media, fingerprint, probe
 from .project.data import Field, ProjectError
 from .project.loader import Project
@@ -42,6 +43,7 @@ class Clip:
     source_start: Fraction
     duration: Fraction | None
     sounds: tuple[Sound, ...]
+    direction: Direction | None = None
 
 
 def number(row: Field, key: str, default=0, *, negative=False) -> Fraction:
@@ -117,7 +119,7 @@ class Resolver:
         asset = self.catalog.get_asset(name)
         kind = asset["kind"].text()
         if preview:
-            if kind != "image":
+            if picture and kind != "image":
                 preview.fail("Vorschaukandidaten sind nur bei Bild-Assets zulässig.")
             candidate = self.catalog.get_candidate(name, preview)
         elif "approval" in asset.value:
@@ -150,7 +152,7 @@ class Resolver:
             )
         return self.cache[key]
 
-    def clip(self, shot: Shot) -> Clip:
+    def clip(self, shot: Shot, direction: Direction) -> Clip:
         row = shot.source
         preview = None
         if self.purpose != "film" and "preview_candidate" in row.value:
@@ -174,10 +176,19 @@ class Resolver:
                         number(track, key)
                 if "loop" in track.value:
                     track["loop"].boolean()
-                sounds.append(Sound(group, track, self.resolve(track, picture=False)))
+                draft = None
+                if "preview_candidate" in track.value and self.purpose != "film":
+                    draft = track["preview_candidate"]
+                    if self.purpose == "animatic":
+                        self.warnings.append(
+                            f"{shot.id} · Provisorischer Ton für {track.value['asset']} · {draft.text()}"
+                        )
+                sounds.append(
+                    Sound(group, track, self.resolve(track, picture=False, preview=draft))
+                )
         if "l_cut" in row.value:
             number(row["l_cut"], "duration")
-        return Clip(shot, picture, description, start, duration, tuple(sounds))
+        return Clip(shot, picture, description, start, duration, tuple(sounds), direction)
 
 
 def resolve_clips(project: Project, purpose: Purpose, *, full=False):
@@ -191,5 +202,6 @@ def resolve_clips(project: Project, purpose: Purpose, *, full=False):
         raise ProjectError(
             "Die Timeline ist leer. Ergänze vor dem Rendern mindestens eine Einstellung."
         )
-    clips = [resolver.clip(shot) for shot in shots]
+    bible = Bible(script, catalog)
+    clips = [resolver.clip(shot, bible.for_shot(shot)) for shot in shots]
     return clips, resolver.warnings, len(script.scenes)

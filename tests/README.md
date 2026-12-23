@@ -1,4 +1,10 @@
-# Die Abnahme von CineYML 1.1 wiederholen
+# Die Abnahme von CineYML 1.2 wiederholen
+
+## Regie und Vorproduktion in 1.2
+
+Mit `python -m unittest discover -s tests -p test_preproduction.py -v` prüfst du [AK-37 und AK-38](test_preproduction.py). Die [Anleitung zur Sichtung](../README.md#regie) zeigt das [Bahnhofsprojekt](../example/regie.py) mit einer Rückblende und zwei Kostümzuständen.
+
+Der Vergleich misst Bildzeilen der zweiten Bahnhofspassage ab Bild 85 mit der Bewegung in der Vollvorschau und prüft einen zweiten Ausschnitt ab Bild 93 mitten in der Überblendung. Die verkleinerte Passage enthält 50 Bilder und 96 000 Samples. In den dekodierten Tonspuren trennen die Tests das Ende des Gongs mit 660 Hz, die Dialogprobe mit 880 Hz und das freigegebene Signal mit 440 Hz. Eine getrennte Messung der Bildkante prüft den Versatz von 100 und 50 Pixeln. Der Test vergleicht außerdem vor und nach dem Umschnitt die Referenzen derselben Shot-IDs.
 
 ## Medienproduktion in 1.1
 

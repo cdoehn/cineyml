@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
+README_LOGO = "docs/branding/cineyml-lichtband.jpg"
 
 
 def verify_member(name: str):
@@ -65,16 +66,19 @@ def check_packages(directory: Path):
             if not item.isfile() or not item.name.startswith(base + "/"):
                 raise ValueError(f"Ungültiger Eintrag {item.name}")
             name = item.name.removeprefix(base + "/")
-            verify_member(name)
+            if name != README_LOGO:
+                verify_member(name)
             if name in files:
                 raise ValueError(f"Doppelter Pfad {name}")
             files[name] = item
         required = {
             "README.md",
+            README_LOGO,
             "LICENSE",
             "pyproject.toml",
             "example/bahnhof.py",
             "example/produktion.py",
+            "example/regie.py",
             "example/gong.csd",
             "example/motiv.csd",
             "spec/specroad.json",

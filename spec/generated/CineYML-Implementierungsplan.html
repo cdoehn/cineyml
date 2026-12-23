@@ -2,7 +2,7 @@
 <html lang="de-DE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lXp3AggMl4mRsmn+5beH6PJ2H7Wtv4GegRMHV3uqRhk='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="generator" content="SpecRoad 1.2.0 · CineYML">
-<meta name="specroad-model-sha256" content="b4e78821162fcaf03ebf062698c716a41962f034a0651db32f27305d98aad5a2">
+<meta name="specroad-model-sha256" content="bb02b65f1c8901b408b09f9cca6652578b2634f12c19dc080fe25fea518ddee8">
 <title>CineYML 1.0 bis 2.3 – Implementierungsplan · Entwurf</title><style>:root{
   --paper:#fdfdfb;--ink:#172a2c;--text:#2c4144;--sub:#576c6d;--rule:#d8e2df;--sea:#00695e;--pale:#e5f3ed;--aqua:#9de4cf;--orange:#ac5216;
   --mono:"JetBrains Mono","Cascadia Mono",ui-monospace,monospace;--bar:4rem;--width:77rem;
@@ -213,8 +213,8 @@ nav a{padding:.68rem}
 <p>Zuerst entsteht ein lokal nutzbarer Filmschnitt. Die Bahnhofsszene begleitet die Entwicklung vom leeren Projekt über das Storyboard bis zur fertigen MP4. Spätere Versionen verwenden denselben Film als Vergleich und erweitern ihn bis zur Übergabe an die Postproduktion.</p>
 <div class="totals"><span><b>56</b> Schritte</span><span><b>4</b> davon optional</span>
 <span><b>161</b> Anforderungen</span><span><b>57</b> Prüffälle</span></div>
-<div class="meter"><progress value="26" max="52" aria-label="Fortschritt"></progress>
-26 von 52 regulären Schritten erledigt</div></div>
+<div class="meter"><progress value="30" max="52" aria-label="Fortschritt"></progress>
+30 von 52 regulären Schritten erledigt</div></div>
 <div id="weg"><h2>Zwischenstände für 1.0</h2>
 <ol><li><a href="#p-1-0-04" title="Medien auch vor dem ersten Git-Commit ausschließen">1.0-04</a> <span>Ein neues Filmprojekt lässt sich anlegen, prüfen und ohne Medien versionieren.</span></li><li><a href="#p-1-0-09" title="Auswahl, Freigabe und Integrität absichern">1.0-09</a> <span>Das Team kann Material importieren, sichten und mit nachvollziehbaren Entscheidungen freigeben.</span></li><li><a href="#p-1-0-10" title="Das Storyboard mit den wirksamen Quellen anzeigen">1.0-10</a> <span>Der Schnitt ist als Text prüfbar, auch bevor alle Bilder fertig sind.</span></li><li><a href="#p-1-0-12" title="Den ersten lokalen Film sicher als MP4 ausgeben">1.0-12</a> <span>Erste abspielbare MP4 aus lokalen Quellen mit harten Schnitten und stiller Tonspur.</span></li><li><a href="#p-1-0-15" title="Die Bahnhofsszene als Animatic und Film ausgeben">1.0-15</a> <span>Der erste vollständige Animatic kann mit extern erstellten Bildern über Codex oder von Hand geschnitten werden.</span></li><li><a href="#p-1-0-17" title="Den ersten Film offline abnehmen">1.0-17</a> <span>Abnahme 1.0</span></li></ol>
 <details class="example"><summary>Arbeitsweise und Abnahme</summary>
@@ -503,40 +503,40 @@ nav a{padding:.68rem}
         </article><a class="toplink" href="#anfang">Zur Übersicht ↑</a></section><section id="p-1-2"><div class="opening">
         <h2><span>1.2</span>Regie und Vorproduktion</h2><p>Für die Vorproduktion werden Figuren, Anschlüsse und Gestaltung mit den vorhandenen Shots verbunden. Die Regie kann Bildfolgen und kurze Ausschnitte prüfen, bevor sie weitere Varianten bestellt.</p>
         <p class="goal"><strong>Versionsziel</strong> Der Ausschnitt der zweiten Bahnhofspassage entspricht dem zeitgleichen Bereich der Vollvorschau, einschließlich Blende, Bewegung und Ton.</p>
-        <p class="modules">0 von 4 regulären Schritten erledigt · 0 optional</p></div>
+        <p class="modules">4 von 4 regulären Schritten erledigt · 0 optional</p></div>
         <article class="entry must" id="p-1-2-01" data-terms="Eine gemeinsame Film-Bibel führen Zustände und Anschlüsse nachvollziehen Die Regie je Einstellung festhalten Die richtige Mara in einer Rückblende zeigen">
         <div class="entryline"><a href="#p-1-2-01">1.2-01</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Die Film-Bibel und ihre Zustände mit Shots verbinden</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-1-1-13" title="Kostenkontrolle und Medienproduktion abnehmen">1.1-13</a></div>
         <p>Figuren, Orte, Kostüme, Requisiten und Fahrzeuge mit stabilen IDs, Zuständen und Referenzen führen. Stil- und Regieangaben vom Projekt bis zur Einstellung auflösen. Eine ausdrückliche Angabe am Shot hat Vorrang. Benachbarte Zustände vergleichbar machen.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Mara trägt in der Rückblende den sauberen Mantel, obwohl die Szene den beschädigten auswählt. Nach einem Umschnitt bleiben die Zuordnungen erhalten.</li><li>Unbekannte Zustände und ungeeignete Referenzen werden gemeldet. Eine Notiz löst weder eine Kamerabewegung noch eine Bestellung aus.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Mara trägt in der Rückblende den sauberen Mantel, obwohl die Szene den beschädigten auswählt. Nach einem Umschnitt bleiben die Zuordnungen erhalten.</li><li>Unbekannte Zustände und ungeeignete Referenzen werden gemeldet. Eine Notiz löst weder eine Kamerabewegung noch eine Bestellung aus.</li></ul></div><p class="note">Nachweis für 1.2-01 · src/cineyml/direction.py löst Stil, Regie, Figuren und Zustände auf. tests/test_preproduction.py prüft die versetzte Rückblende, ungültige Referenzen, die explizite Auftragsbindung und unveränderte Kameraposition bei einer Notiz.</p>
         <p class="modules">Vorgesehene Bereiche · <code>bible.model · direction.shots · validation.continuity</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-15-01" title="Eine gemeinsame Film-Bibel führen">CY-15.01</a> <a href="CineYML.html#cy-15-02" title="Zustände und Anschlüsse nachvollziehen">CY-15.02</a> <a href="CineYML.html#cy-15-03" title="Die Regie je Einstellung festhalten">CY-15.03</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-37" title="Die richtige Mara in einer Rückblende zeigen">AK-37</a></div>
         </article><article class="entry must" id="p-1-2-02" data-terms="Das Storyboard um Bilder und Regie erweitern Einen Animatic mit vorläufigem Ton ergänzen Die Szene vorab sichten">
         <div class="entryline"><a href="#p-1-2-02">1.2-02</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Ein bebildertes Storyboard mit vorläufigem Ton ausgeben</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-1-2-01" title="Die Film-Bibel und ihre Zustände mit Shots verbinden">1.2-01</a></div>
         <p>Bilder, Dialoge, Dauer und Regiehinweise in der aufgelösten Reihenfolge ausgeben. Offene Bilder und Ersatzton markieren. Provisorische Dialoge, Geräusche und Musik in der Vorschau unabhängig von der endgültigen Freigabe auflösen.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Eine fehlende Aufnahme bleibt im Storyboard erkennbar. Die Vorschau spielt den provisorischen Dialog.</li><li>Ein regulärer Export mit derselben Schnittliste verwendet unverändert seine freigegebenen Tonquellen.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Eine fehlende Aufnahme bleibt im Storyboard erkennbar. Die Vorschau spielt den provisorischen Dialog.</li><li>Ein regulärer Export mit derselben Schnittliste verwendet unverändert seine freigegebenen Tonquellen.</li></ul></div><p class="note">Nachweis für 1.2-02 · src/cineyml/output/board.py erzeugt die eigenständige Bildfolge. src/cineyml/sources.py trennt die Tonwahl. tests/test_preproduction.py prüft offene Stellen, Video, XML-Sonderzeichen, 880 Hz im Entwurf und 440 Hz in der Freigabe.</p>
         <p class="modules">Vorgesehene Bereiche · <code>storyboard.visual · preview.audio · assets.resolve</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-15-04" title="Das Storyboard um Bilder und Regie erweitern">CY-15.04</a> <a href="CineYML.html#cy-15-05" title="Einen Animatic mit vorläufigem Ton ergänzen">CY-15.05</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-38" title="Die Szene vorab sichten">AK-38</a></div>
         </article><article class="entry must" id="p-1-2-03" data-terms="Shots, Szenen und Zeitbereiche einzeln rendern Eine kleinere Vorschau ausgeben Die Szene vorab sichten">
         <div class="entryline"><a href="#p-1-2-03">1.2-03</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Passagen mit dem Zeitbezug des Gesamtfilms rendern</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-1-2-02" title="Ein bebildertes Storyboard mit vorläufigem Ton ausgeben">1.2-02</a></div>
         <p>Shot, Szene, Sequenz und Zeitbereich in absolute Grenzen übersetzen. Bei getrennten Passagen den gewünschten Index verlangen. Den notwendigen Kontext für die Übergänge und einlaufenden Ton bewahren. Erst an der Ausgabe auf die Vorschaugröße skalieren.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>In A, B, A ist die zweite Passage von A eindeutig wählbar. Ohne Auswahl nennt der Fehler die möglichen Bereiche.</li><li>Bei halber Auflösung werden aus 100 Pixeln Versatz 50. Ein Ton aus dem vorherigen Shot und ein laufender Kamerastoß stimmen mit dem Ausschnitt der Vollfassung überein.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>In A, B, A ist die zweite Passage von A eindeutig wählbar. Ohne Auswahl nennt der Fehler die möglichen Bereiche.</li><li>Bei halber Auflösung werden aus 100 Pixeln Versatz 50. Ein Ton aus dem vorherigen Shot und ein laufender Kamerastoß stimmen mit dem Ausschnitt der Vollfassung überein.</li></ul></div><p class="note">Nachweis für 1.2-03 · src/cineyml/output/window.py bestimmt absolute Grenzen. Die Filter in pictures.py und audio.py erhalten die Übergänge und den Vorlauf. tests/test_preproduction.py prüft alle vier Auswahlarten, die Meldung zu getrennten Passagen, 100 und 50 Pixel Versatz und die Samplegrenzen bei 23,976 Bildern pro Sekunde.</p>
         <p class="modules">Vorgesehene Bereiche · <code>timeline.ranges · render.preview · tests.partial</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-15-06" title="Shots, Szenen und Zeitbereiche einzeln rendern">CY-15.06</a> <a href="CineYML.html#cy-15-07" title="Eine kleinere Vorschau ausgeben">CY-15.07</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-38" title="Die Szene vorab sichten">AK-38</a></div>
         </article><article class="entry must" id="p-1-2-04" data-terms="Shots, Szenen und Zeitbereiche einzeln rendern Die richtige Mara in einer Rückblende zeigen Die Szene vorab sichten">
         <div class="entryline"><a href="#p-1-2-04">1.2-04</a>
-        <span class="force">Abnahme</span><span class="status">Offen</span></div>
+        <span class="force">Abnahme</span><span class="status">Erledigt</span></div>
         <h3>Die Sichtung mit dem Gesamtschnitt vergleichen</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-1-2-03" title="Passagen mit dem Zeitbezug des Gesamtfilms rendern">1.2-03</a></div>
         <p>Die bekannte Bahnhofsszene mit zwei Kostümzuständen und einer getrennten Wiederkehr schneiden. Storyboard, Animatic, kleine Teilvorschau und Film aus demselben Stand ausgeben. Die bisherigen Versionen erneut prüfen.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Jede Ansicht zeigt die erwarteten Zustände und Schnitte. Besondere Bild- und Tonereignisse liegen im richtigen Frame bzw. Sample.</li><li>Die Sichtung ändert keine Freigabe, Bestellung oder endgültige Filmdatei.</li></ul></div><p class="note">Zwischenstand · Abnahme 1.2</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Jede Ansicht zeigt die erwarteten Zustände und Schnitte. Besondere Bild- und Tonereignisse liegen im richtigen Frame bzw. Sample.</li><li>Die Sichtung ändert keine Freigabe, Bestellung oder endgültige Filmdatei.</li></ul></div><p class="note">Zwischenstand · Abnahme 1.2</p><p class="note">Nachweis für 1.2-04 · example/regie.py und tests/test_preproduction.py verbinden beide Mantelzustände mit dem Schnitt A, B, A. Der Vergleich der dekodierten Vorschau umfasst 50 Bilder ab Bild 85, 96 000 Samples ab Sample 163 200 und einen Teil mitten im Kamerastoß. Filmdatei und Freigaben bleiben erhalten. tests/test_acceptance.py wiederholt die früheren Abnahmefilme.</p>
         <p class="modules">Vorgesehene Bereiche · <code>tests.acceptance · tests.regression · docs</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-15-06" title="Shots, Szenen und Zeitbereiche einzeln rendern">CY-15.06</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-37" title="Die richtige Mara in einer Rückblende zeigen">AK-37</a> <a href="CineYML.html#ak-38" title="Die Szene vorab sichten">AK-38</a></div>
@@ -762,7 +762,7 @@ nav a{padding:.68rem}
 <footer id="stand"><h2>Planstand</h2>
 <p>Der Fortschritt stammt aus dem SpecRoad-Projekt. Die Kennungen öffnen die zugehörigen Regeln und Prüffälle in der <a href="CineYML.html">Produktspezifikation</a>.</p>
 <dl><dt>Quelle · SpecRoad 1.2.0</dt><dd>spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md</dd>
-<dt>Plan · SHA-256</dt><dd>3d495b8127ec2d37bd622843f6ed5eb09dcaef66d5cd4978bfbf7bd99958fb2c</dd><dt>Modell · SHA-256</dt><dd>b4e78821162fcaf03ebf062698c716a41962f034a0651db32f27305d98aad5a2</dd></dl>
+<dt>Plan · SHA-256</dt><dd>76ef1ee43a95ee787b8655759a65d3d0e61fde4ed0e3736ac80e65330c29adab</dd><dt>Modell · SHA-256</dt><dd>bb02b65f1c8901b408b09f9cca6652578b2634f12c19dc080fe25fea518ddee8</dd></dl>
 <a class="toplink" href="#anfang">Zur Übersicht ↑</a></footer>
 </main></div><script>(() => {
   const menu = document.getElementById('menue');

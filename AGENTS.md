@@ -9,6 +9,7 @@ Arbeite im Repository `cdoehn/cineyml` auf `dev` mit Git, SpecRoad und [GitHub A
 - Unter `src/cineyml/` liegt das installierbare Paket. `pyproject.toml` definiert den Konsolenbefehl und die Abhängigkeiten. Unter `tests/` liegen ausführbare Tests. Ein Prüffall wie `AK-19` beschreibt das erwartete Verhalten. Erst die Ausführung mit Soll und Ist belegt es.
 - Gib Codepfade relativ zum Repository-Stamm an. Verwende für native Quellverweise `specroad code-ref capture`, `check` und `refresh` mit `--project spec --code-root .`. Prüfe bei Änderungen, ob die referenzierte Stelle die Anforderung weiterhin erfüllt. Ohne Schreibberechtigung des SpecRoad-Hosts dokumentiere die Quell- und Teststellen im editierbaren Planentwurf. Weise formale Bestätigungen nur bei tatsächlich vorliegenden Nachweisen aus.
 - Die [README](README.md) erklärt Installation, Entwicklungsstand und vollständige Bedienung. Aktualisiere sie bei jeder Änderung an der CLI im selben Schritt wie die deutsche Hilfe und die Tests. Beschreibe je Befehl Argumente, Optionen und ihre Position, Standardverhalten, Ausgaben, Fehler, mögliche Nebenwirkungen und ein Beispiel. Trenne verfügbare und geplante Funktionen sichtbar. Halte die Badges mit dem Workflow und der unterstützten Umgebung synchron.
+- Für das Release 1.2 ist das README-Titelbild [Lichtband](docs/branding/cineyml-lichtband.jpg) auch als Social Preview vorgesehen. Die Vorschau wird separat in den GitHub-Repository-Einstellungen gesetzt.
 
 ## Arbeitsumgebung und Filmprojekte
 

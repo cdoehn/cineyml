@@ -6,16 +6,31 @@ from ..sources import resolve_clips
 from .destination import destination
 from .ffmpeg import Graph
 from .report import render_report
+from .window import select
 
 
-def render(directory: str | None, *, animatic=False):
+def render(directory: str | None, *, animatic=False, **selection):
     project = open_project(directory)
     clips, notes, _ = resolve_clips(project, "animatic" if animatic else "film")
     cut = arrange(project, clips, notes)
-    graph = Graph(cut, project.manifest.value["render"])
+    profile = project.manifest.value["render"]
+    window = select(cut, profile, **selection)
+    graph = Graph(cut, profile, window)
     graph.compose()
     env = graph.preflight()
     report = render_report(project, cut, env)
-    with destination(project, animatic=animatic, report=report) as (temporary, target):
+    kind = "animatic" if animatic else "film"
+    if any(selection.get(k) is not None for k in ("shot", "scene", "sequence", "interval")):
+        kind += ".section"
+    if selection.get("scale") is not None:
+        kind += ".small"
+    if "." in kind:
+        project.check_git()
+    report.update(
+        frames=window.frames,
+        samples=window.samples,
+        window={key: value for key, value in vars(window).items() if key != "fps"},
+    )
+    with destination(project, kind=kind, report=report) as (temporary, target):
         graph.encode(temporary)
-    return target, cut, notes
+    return target, window, notes

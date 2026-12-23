@@ -13,6 +13,7 @@ from .generation.adapters import protected
 from .generation.cli import production_commands
 from .generation.ledger import Ledger, locked
 from .generation.model import Production
+from .output import board as board_data
 from .output.analysis import analyze
 from .output.render import render
 from .project.create import create
@@ -93,7 +94,16 @@ def audio_report(args):
 
 
 def export_film(args):
-    target, cut, notes = render(args.project, animatic=args.animatic)
+    target, cut, notes = render(
+        args.project,
+        animatic=args.animatic,
+        shot=args.shot,
+        scene=args.scene,
+        sequence=args.sequence,
+        interval=args.interval,
+        passage=args.passage,
+        scale=args.scale,
+    )
     for note in notes:
         print(f"Warnung – {note}", file=sys.stderr)
     frames = _count(cut.frames, "Bild", "Bilder")
@@ -108,34 +118,19 @@ def storyboard(args):
         arrange(project, clips, notes)
         for note in notes:
             print(note, file=sys.stderr)
-    rows = [
-        {
-            "scene": c.shot.scene,
-            "id": c.shot.id,
-            "description": c.description,
-            "duration": float(c.duration) if c.duration is not None else None,
-            "asset": c.picture.asset,
-            "candidate": c.picture.candidate,
-            "status": c.picture.status,
-        }
-        for c in clips
-    ]
+    rows = board_data.rows(clips, args.shot)
+    if args.html:
+        print(f"Storyboard erstellt · {board_data.write_board(project, clips, rows)}")
+        return 0
     if args.json:
         print(json.dumps({"shots": rows}, ensure_ascii=False))
         return 0
-    labels = {
-        "open": "Bild offen",
-        "approved": "freigegeben",
-        "preview": "Entwurf für Animatic",
-        "direct": "Projektdatei",
-    }
     for row in rows:
-        length = f"{row['duration']:g} s" if row["duration"] is not None else "Dauer offen"
-        asset = f" · Asset {row['asset']}" if row["asset"] else ""
-        variant = f" · {row['candidate']}" if row["candidate"] else ""
         print(
-            f"{row['scene']} · {row['id']} · {length} · {row['description']}{asset} · {labels[row['status']]}{variant}"
+            f"{row['scene']} · {row['id']} · {board_data.length(row)} · {board_data.caption(row)}"
         )
+        for line in board_data.details(row):
+            print("  " + line)
     if not rows:
         print("Die Timeline ist leer.")
     return 0
@@ -300,26 +295,64 @@ def main(argv: list[str] | None = None) -> int:
     movie = commands.add_parser(
         "render",
         prog="cineyml render",
-        syntax="[--animatic]",
+        syntax="[--animatic] [--shot ID | --scene ID | --sequence ID | --range VON BIS] [--passage N] [--scale FAKTOR]",
         description="Erstellt eine MP4 mit H.264-Bild und AAC-Ton. Im Film gelten die Freigaben.",
         help="Lokale MP4-Datei erstellen.",
     )
     movie.options.add_argument(
         "--animatic",
         action="store_true",
-        help="Eigene Vorschau mit ausdrücklich gewählten Bildentwürfen erstellen.",
+        help="Eigene Vorschau mit gewählten Bildentwürfen und provisorischem Ton erstellen.",
+    )
+    area = movie.options.add_mutually_exclusive_group()
+    area.add_argument(
+        "--shot",
+        metavar="ID",
+        help="Eine Einstellung mit überlappenden Bildern und Tönen ausgeben.",
+    )
+    area.add_argument(
+        "--scene", metavar="ID", help="Eine zusammenhängende Passage einer Szene ausgeben."
+    )
+    area.add_argument(
+        "--sequence", metavar="ID", help="Eine zusammenhängende Passage einer Sequenz ausgeben."
+    )
+    area.add_argument(
+        "--range",
+        nargs=2,
+        metavar=("VON", "BIS"),
+        dest="interval",
+        help="Sekunden im Gesamtschnitt, Ende exklusiv.",
+    )
+    movie.options.add_argument(
+        "--passage",
+        metavar="N",
+        help="Vorkommen von Szene oder Sequenz ab 1, Pflicht bei mehreren.",
+    )
+    movie.options.add_argument(
+        "--scale",
+        metavar="FAKTOR",
+        help="Eigene Vorschau, z. B. 0.5 für halbe Breite und Höhe. Maßstab über 0 bis 1, ganze Pixel.",
     )
     movie.set_defaults(handler=export_film)
     board = commands.add_parser(
         "storyboard",
         prog="cineyml storyboard",
-        syntax="[--json]",
+        syntax="[--shot ID] [--json | --html]",
         description="Zeigt Einstellungen in Schnittreihenfolge mit Bildstatus und Dauer.",
         help="Storyboard in Schnittreihenfolge lesen.",
     )
     board.options.add_argument(
-        "--json", action="store_true", help="Einstellungen als JSON ausgeben."
+        "--shot",
+        metavar="ID",
+        help="Nur diese Einstellung mit Regie und angrenzenden Zuständen zeigen.",
     )
+    style = board.options.add_mutually_exclusive_group()
+    style.add_argument(
+        "--html",
+        action="store_true",
+        help="Bebildertes Storyboard als eigenständige HTML-Datei im Ausgabeordner speichern.",
+    )
+    style.add_argument("--json", action="store_true", help="Einstellungen als JSON ausgeben.")
     board.set_defaults(handler=storyboard)
     check = commands.add_parser(
         "doctor",

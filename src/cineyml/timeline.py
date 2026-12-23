@@ -95,6 +95,10 @@ def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot:
             "j_cut",
             "l_cut",
             "preview_candidate",
+            "states",
+            "visual_style",
+            "sound_style",
+            "direction",
             "video_audio",
         ),
     )
@@ -115,11 +119,21 @@ def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot:
         for track in tracks:
             settings = {"ambience": ("loop",), "sfx": ("at", "dialogue"), "j_cut": ("before",)}
             track.fields(
-                optional=("file", "asset", "volume", "fade_in", "fade_out", *settings[name])
+                optional=(
+                    "file",
+                    "asset",
+                    "preview_candidate",
+                    "volume",
+                    "fade_in",
+                    "fade_out",
+                    *settings[name],
+                )
             )
             if ("file" in track.value) == ("asset" in track.value):
                 track.fail("Erwarte genau eine Tonquelle mit file oder asset.")
             if "file" in track.value:
+                if "preview_candidate" in track.value:
+                    track["preview_candidate"].fail("Provisorischer Ton benötigt ein Ton-Asset.")
                 track["file"].text()
                 _source(project, assets, track["file"], picture=False)
             else:

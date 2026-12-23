@@ -116,4 +116,10 @@ def pictures(graph):
         result = graph.chain(
             sources, [operation, f"settb=expr={1 / fps}", "setpts=N"], f"joined{i}"
         )
-    graph.chain(result, [f"trim=end_frame={graph.cut.frames}"], "video")
+    # Erst nach Bewegung und Überblendung zuschneiden. Damit behalten beide
+    # Seiten eines Schnitts ihre Phase und verwenden dasselbe Pixelraster.
+    window = graph.window
+    operations = [f"trim=start_frame={window.first_frame}:end_frame={window.end_frame}", "setpts=N"]
+    if (window.width, window.height) != (graph.width, graph.height):
+        operations.extend([f"scale={window.width}:{window.height}", "setsar=1"])
+    graph.chain(result, operations, "video")

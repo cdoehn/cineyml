@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-NYYoJdcC9kqrLLoKwhdEXSZ9XRFpnetXBbQqnD6kZfw='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="generator" content="SpecRoad 1.2.0 · HTML-Lesefassung">
-<meta name="specroad-model-sha256" content="b4e78821162fcaf03ebf062698c716a41962f034a0651db32f27305d98aad5a2">
+<meta name="specroad-model-sha256" content="bb02b65f1c8901b408b09f9cca6652578b2634f12c19dc080fe25fea518ddee8">
 <title>CineYML 1.0–2.3 – Produktspezifikation · Entwurf</title>
 <style>:root{
   --paper:#fdfdfb;--ink:#172a2c;--text:#2c4144;--sub:#576c6d;--rule:#d8e2df;--sea:#00695e;--pale:#e5f3ed;--aqua:#9de4cf;--orange:#ac5216;
@@ -1359,7 +1359,10 @@ jobs:
         <div class="opening"><span id="artifact-53522d5345432d37445a3456365733584631303753465a57514759485852364743" class="anchor"></span><h2 id="titel-10" data-search="10 · Filmschnitt, Ausgabe und Tonanalyse"><span>10</span>Filmschnitt, Ausgabe und Tonanalyse</h2>
         <div class="prose" data-since="1.0" id="sr-block-0k9vecy8zfcj7r8tt90tv3sc99" data-search="Renderquellen"><span id="artifact-53522d424c4f434b2d304b3956454359385a46434a3752385454393054563353433939" class="anchor"></span><p><code>cineyml render</code> löst die Verweise auf Szenen und Teile auf. Der Python-Kern berechnet eine gemeinsame Zeitleiste für Bild und Ton. CineYML übergibt die daraus abgeleiteten Medienoperationen direkt an FFmpeg. Die reguläre Ausgabe ist eine MP4-Datei mit den Einstellungen aus <code>cineyml.yml</code>. Eine einzelne Timeline-Datei und dieselben Shots in Unterordnern ergeben denselben Schnitt.</p>
 <p><strong>Vorschau.</strong> Nur <code>--animatic</code> berücksichtigt ausdrücklich angegebene Vorschaukandidaten. Eine geänderte Auswahl allein hat bei keinem der beiden Aufrufe eine Wirkung.</p>
-<p><strong>Überblendung zwischen zwei Dateien.</strong> Beginnt eine dreisekündige Nahaufnahme eine Sekunde vor dem Ende einer viersekündigen Totalen, sind beide Einstellungen von Sekunde 3 bis 4 gleichzeitig im Bild. Die Gesamtdauer beträgt sechs Sekunden. Eine gleichzeitige Tonüberblendung ändert diese Dauer nicht.</p></div></div>
+<p><strong>Überblendung zwischen zwei Dateien.</strong> Beginnt eine dreisekündige Nahaufnahme eine Sekunde vor dem Ende einer viersekündigen Totalen, sind beide Einstellungen von Sekunde 3 bis 4 gleichzeitig im Bild. Die Gesamtdauer beträgt sechs Sekunden. Eine gleichzeitige Tonüberblendung ändert diese Dauer nicht.</p>
+<p><strong>Vorläufiger Ton ab 1.2.</strong> Auf einer Spur mit <code>asset</code> in <code>sfx</code>, <code>ambience</code> oder <code>j_cut</code> kann <code>preview_candidate</code> einen Kandidaten dieses Ton-Assets auswählen. Ein Dialog verlangt ein Sprach-Asset. Zeitpunkt, Mischung und Blenden bleiben an der Spur. Storyboard und Animatic kennzeichnen den Ersatz. Der Film folgt der bestehenden Freigabe. Die Wahl ist auch vor der Freigabe des endgültigen Tons möglich.</p>
+<p><strong>Ausschnitte.</strong> Shot, Szene, Sequenz und Zeitbereich schließen einander aus. Ohne Bereich gilt der gesamte Schnitt. <code>--passage</code> zählt zusammenhängende Gruppen der gewählten Szene oder Sequenz ab 1. Bei getrennter Wiederkehr ist die Nummer erforderlich. Bei fehlender oder ungültiger Wahl nennt die Meldung die verfügbaren Bildintervalle ab 0 mit exklusivem Ende. <code>--range</code> nimmt zwei nichtnegative Sekundenwerte mit Dezimalpunkt. Die Grenze wird jeweils auf das nächste Bild gerundet, bei Gleichstand nach oben. Der Bereich muss innerhalb des Films liegen und mindestens ein Bild enthalten. Die beiden absoluten Bildgrenzen bestimmen die Samplegrenzen. Erst nach Kamera, Überblendung und Tonmischung beginnt die Zeit des Ausschnitts bei null.</p>
+<p><strong>Vorschaugröße und Ziele.</strong> <code>--scale</code> nimmt einen Faktor größer als 0 bis einschließlich 1. Breite und Höhe müssen nach der Multiplikation ganzzahlig sein. Bei <code>0.5</code> wird ein Versatz von 100 zu 50 Pixeln. Das Seitenverhältnis bleibt erhalten. Bei <code>film.mp4</code> lautet die Bildfolge <code>film.storyboard.html</code>. An den Filmnamen oder den Namen der Vorschau <code>film.animatic</code> kommt vor der Dateiendung für einen Bereich <code>.section</code> und bei Angabe von <code>--scale</code> zusätzlich oder allein <code>.small</code>. Eine erneute Ausgabe derselben Art ersetzt nur eine unveränderte eigene Datei. Der Nachweis nennt für Teilfilme die absoluten Grenzen unter <code>window</code>. Alle diese Ausgaben bleiben im ausgeschlossenen Ausgabeordner.</p></div></div>
         <span id="artifact-53522d424c4f434b2d33545957464d3248545a53584554325852524431535932543947" class="anchor"></span><article class="entry must" data-since="1.0" id="cy-10-01" data-search="CY-10.01 · Das Filmprojekt als Einstieg verwenden">
     <span id="artifact-53522d5245512d333754373659484d31374e4b4d45414a30585134303353394b30" class="anchor"></span>
     <div class="entryline"><a href="#cy-10-01" class="key">CY-10.01</a><span class="force">Muss</span><span class="since">ab 1.0</span></div>
@@ -1542,7 +1545,7 @@ cineyml --project bahnhof render --animatic
     <p>Alle projektbezogenen Befehle nach <code>init</code> akzeptieren vor dem Befehlsnamen <code>--project &lt;directory&gt;</code>. Bei <code>validate</code> ist auch die bisherige Positionsangabe zulässig. Eine doppelte Angabe ist ein Fehler. Ein ausdrücklich angegebener Ordner muss selbst <code>cineyml.yml</code> enthalten. Ohne Angabe gilt das nächstgelegene Projekt im Arbeitsverzeichnis oder dessen Eltern. Fehlt es, endet der Befehl mit einer deutschen Fehlermeldung. <code>init</code> verwendet sein eigenes Verzeichnisargument.</p>
     <div class="trace"><span>Prüffälle</span> <a href="#ak-02" title="Neues Filmprojekt">AK-02</a> <a href="#ak-17" title="Pfade, Git und Schreibabbrüche">AK-17</a> <a href="#ak-19" title="CLI-Vertrag">AK-19</a> <a href="#ak-28" title="Eine lange Szene in Unterordnern gliedern">AK-28</a></div>
     </article><details class="example short" data-since="1.0" data-search="Befehlsreferenz" id="sr-block-62azb95j4q34z76c4azfv3grka" open>
-        <summary><span class="lang">BASH</span> Befehlsreferenz</summary>
+        <summary><span class="lang">BASH / TEXT</span> Befehlsreferenz</summary>
         <span id="artifact-53522d424c4f434b2d3632415a4239354a345133345a37364334415a46563347524b41" class="anchor"></span><div class="inside"><p><strong>Lokale Aufrufe ab 1.0.</strong> Spitze Klammern markieren Eingaben, eckige Klammern optionale Argumente.</p>
 <pre><code>cineyml init &lt;directory&gt;
 cineyml validate [project-directory] [--full]
@@ -1562,7 +1565,12 @@ cineyml render
 <pre><code>cineyml --project bahnhof storyboard
 cineyml --project bahnhof validate --full
 cineyml --project bahnhof render --animatic
-</code></pre></div></details><span id="artifact-53522d424c4f434b2d363641465a4d5445344d314b3759454d4b38474151394a595345" class="anchor"></span><article class="entry must" data-since="1.1" id="cy-11-03" data-search="CY-11.03 · Anfrage vorab anzeigen">
+</code></pre>
+<p><strong>Regie und Sichtung ab 1.2.</strong> Die Optionen folgen dem jeweiligen Befehl.</p>
+<pre><code>cineyml storyboard [--shot &lt;id&gt;] [--json | --html]
+cineyml render [--animatic] [--shot &lt;id&gt; | --scene &lt;id&gt; | --sequence &lt;id&gt; | --range &lt;start&gt; &lt;end&gt;] [--passage &lt;n&gt;] [--scale &lt;factor&gt;]
+</code></pre>
+<p>Die Textansicht und <code>--json</code> zeigen die Schnittreihenfolge mit Regie, Dialog, Referenzen, Tonstatus und Nachbarn. <code>--shot</code> beschränkt die Ansicht auf eine Einstellung. <code>--html</code> speichert ein lokales Storyboard mit eingebetteten Standbildern neben dem Film. Bei Videos dient der Beginn des gewählten Quellbereichs als Motiv. Ausstehende Bilder und fehlender Ton bleiben sichtbar. Ein Dialog mit zugeordnetem Ton hat Vorrang vor den als Szenendialog bezeichneten Zeilen. Eine Ausgabe löst keine Generierung aus.</p></div></details><span id="artifact-53522d424c4f434b2d363641465a4d5445344d314b3759454d4b38474151394a595345" class="anchor"></span><article class="entry must" data-since="1.1" id="cy-11-03" data-search="CY-11.03 · Anfrage vorab anzeigen">
     <span id="artifact-53522d5245512d365845344a30534d315350324859305654424a5a385157333346" class="anchor"></span>
     <div class="entryline"><a href="#cy-11-03" class="key">CY-11.03</a><span class="force">Muss</span><span class="since">ab 1.1</span></div>
     <h3>Anfrage vorab anzeigen</h3>
@@ -2103,8 +2111,8 @@ cineyml element delete &lt;alias&gt; --confirm &lt;account&gt;:&lt;element-id&gt
     <h3>Eine kleinere Vorschau ausgeben</h3>
     <p>Für Vorschau und Animatic kann die Auflösung unabhängig von der Zielausgabe reduziert werden. Seitenverhältnis, Bildfolge, Schnittzeiten, relative Lage der Bildelemente und Tonsynchronität bleiben erhalten. Vorschaudateien liegen im Projekt und sind von Git ausgeschlossen. Eine spätere reguläre Ausgabe verwendet die Originalquellen. Verschiebung und Shake werden aus der Zielauflösung proportional umgerechnet. Bei halber Bildbreite und -höhe entsprechen 100 Pixel Bewegung in der Endfassung 50 Pixeln in der Vorschau.</p>
     <div class="trace"><span>Prüffall</span> <a href="#ak-38" title="Die Szene vorab sichten">AK-38</a></div>
-    </article><details class="example short" data-since="1.2" data-search="Ordner für die Film-Bibel" id="sr-block-74tw0nzrbvtvfs78j4xtnmhp7t">
-        <summary><span class="lang">TEXT</span> Ordner für die Film-Bibel</summary>
+    </article><details class="example" data-since="1.2" data-search="Ordner für die Film-Bibel" id="sr-block-74tw0nzrbvtvfs78j4xtnmhp7t">
+        <summary><span class="lang">TEXT / YAML</span> Ordner für die Film-Bibel</summary>
         <span id="artifact-53522d424c4f434b2d37345457304e5a5242565456465337384a3458544e4d48503754" class="anchor"></span><div class="inside"><p><strong>Beispiel für ein Projekt.</strong> Die Textdateien ordnen bestehende Figuren, Zustände und Referenzen. Die zugehörigen Mediendateien bleiben im Medienverzeichnis.</p>
 <pre><code>bible/
 ├── characters/
@@ -2117,7 +2125,42 @@ cineyml element delete &lt;alias&gt; --confirm &lt;account&gt;:&lt;element-id&gt
 ├── vehicles/
 ├── visual-style.yml
 └── sound-style.yml
-</code></pre></div></details><span id="artifact-53522d424c4f434b2d34434e30454653484751574138504e5a574246514b3933573957" class="anchor"></span><article class="entry acceptance" data-since="1.2" id="ak-37" data-search="AK-37 · Die richtige Mara in einer Rückblende zeigen">
+</code></pre>
+<p><strong>Die Film-Bibel einbinden.</strong> Im Projektformat <code>1.1</code> ergänzt ab CineYML 1.2 das optionale Feld <code>files.bible</code> in <code>cineyml.yml</code> einen Pfad wie <code>bible/index.yml</code>. Alle Pfade beginnen im Filmordner. Die Textdateien gehören in Git. Die folgenden Beispiele beziehen sich auf das Projekt aus <code>example/regie.py</code>.</p>
+<pre><code>entries:
+  - bible/characters/mara.yml
+visual_style: bible/visual-style.yml
+sound_style: bible/sound-style.yml
+direction:
+  perspective: Augenhöhe
+  light: Oberlicht
+</code></pre>
+<p>Jeder Eintrag in <code>entries</code> ist ein Dokument oder der Pfad dazu. Er enthält eine eindeutige <code>id</code>, eine <code>description</code> und als <code>kind</code> einen der Werte <code>character</code>, <code>location</code>, <code>costume</code>, <code>prop</code> oder <code>vehicle</code>. Für Figuren kann <code>character</code> die ID der Drehbuchfigur angeben. Deren Stimme gilt als Ausgangswert. Hier steht in <code>bible/characters/mara.yml</code> die gleiche Person in zwei Zuständen.</p>
+<pre><code>id: mara
+kind: character
+character: mara
+description: Reisende
+states:
+  riss:
+    clothing: Mantel mit Riss
+    references:
+      - {asset: mara-now, kind: image}
+  damals:
+    clothing: Sauberer Mantel
+    references:
+      - {asset: mara-close, kind: image}
+</code></pre>
+<p>Zustände enthalten mindestens eine Angabe. Möglich sind die Texte <code>description</code>, <code>clothing</code>, <code>injuries</code>, <code>props</code>, <code>voice</code> und die Liste <code>references</code>. Gemeinsame Referenzen am Eintrag und die des gewählten Zustands gelten zusammen. Jede Referenz nennt ein Projektasset mit der erwarteten Medienart. Die Prüfung kontrolliert Freigabe, Datei, Prüfsumme und Art auch bei ungenutzten Zuständen. Für einen Produktionsauftrag wird die gewünschte Referenz ausdrücklich unter <code>inputs</code> angegeben, etwa mit <code>{asset: mara-now, role: reference_image}</code>. Der Auftrag bindet den freigegebenen Kandidaten. Eine Regieangabe ändert keine Bestellung.</p>
+<p><strong>Anschlüsse auflösen.</strong> Bibel, Szene und Shot können mit <code>states: {mara: riss}</code> je Eintrag einen Zustand wählen. <code>states: {mara: damals}</code> am Shot ersetzt diese Wahl nur dort. Die Zuordnung folgt beim Umschnitt der ID. Für Bild- und Klangstil gelten <code>visual_style</code> und <code>sound_style</code> als Dokument mit <code>description</code> und optionalen <code>references</code> oder als Pfad zu einem solchen Dokument. Bildstil erlaubt Bild und Video, Klangstil Sprache, Geräusch und Musik. Eine engere Vorgabe ersetzt den betreffenden Stil. Textfelder unter <code>direction</code> werden einzeln vererbt. Die Auflösung beginnt beim Projekt, übernimmt die Szene und zuletzt den Shot.</p>
+<pre><code>direction:
+  shot_size: Nah
+  perspective: Augenhöhe
+  focal_length: 50 mm
+  light: Kaltes Gegenlicht
+  camera: Ruhig auslaufen
+  acting: Kopf heben
+</code></pre>
+<p><code>camera</code> ist eine Notiz. Wirksame Bildbewegung erfordert weiterhin <code>motion</code> oder <code>shake</code>. Im Storyboard sind die Zustände des vorherigen und folgenden Shots sichtbar. Ein gewollter Sprung zwischen gültigen Zuständen ist zulässig.</p></div></details><span id="artifact-53522d424c4f434b2d34434e30454653484751574138504e5a574246514b3933573957" class="anchor"></span><article class="entry acceptance" data-since="1.2" id="ak-37" data-search="AK-37 · Die richtige Mara in einer Rückblende zeigen">
     <span id="artifact-53522d544553542d35514b38395354335759564554544a315942564a593545435433" class="anchor"></span>
     <div class="entryline"><a href="#ak-37" class="key">AK-37</a><span class="force">Abnahmefall</span><span class="since">ab 1.2</span></div>
     <h3>Die richtige Mara in einer Rückblende zeigen</h3>
@@ -2382,7 +2425,7 @@ cineyml element delete &lt;alias&gt; --confirm &lt;account&gt;:&lt;element-id&gt
 <p>Für CineYML ist allein das SpecRoad-Projekt maßgeblich. Änderungen an dieser HTML-Datei werden beim nächsten Export überschrieben.</p>
 <dl><dt>Fachlicher Stand</dt><dd>23.12.2026 · Entwurf</dd>
 <dt>SpecRoad-Dokument</dt><dd>SR-DOC-58ZYK271X6ZT2CKH6CQT866YRB · Revision 3</dd>
-<dt>Modell · SHA-256</dt><dd>b4e78821162fcaf03ebf062698c716a41962f034a0651db32f27305d98aad5a2</dd></dl>
+<dt>Modell · SHA-256</dt><dd>bb02b65f1c8901b408b09f9cca6652578b2634f12c19dc080fe25fea518ddee8</dd></dl>
 <p class="generator"><img src="data:image/png;base64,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" alt="" width="22" height="22">Lesefassung erzeugt mit SpecRoad 1.2.0</p>
 <a class="toplink" href="#anfang">Zur Übersicht ↑</a></footer>
 </main></div>
