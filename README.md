@@ -1,6 +1,6 @@
 # ![CineYML](docs/branding/cineyml-lichtband.jpg)
 
-[![Version 2.2.0](https://img.shields.io/badge/Release-2.2.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.2.0)
+[![Version 2.3.0](https://img.shields.io/badge/Release-2.3.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.3.0)
 [![Checks on main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Checks on dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
@@ -12,7 +12,7 @@
 
 CineYML keeps the screenplay, shot order and production decisions in text files. Start with a few stills, add temporary dialogue, then replace a shot or move a scene without renaming media. A person or a coding assistant such as Codex can edit the files. CineYML resolves the edit and renders locally. It does not call ChatGPT image generation.
 
-**New in 2.2** · Resume a long render, reuse unchanged sections and check the result against a full serial render before compression.
+**New in 2.3** · Create a checked delivery from an approved cut. Export a lossless or ProRes master, synchronized mixes and an editable OpenTimelineIO timeline.
 
 [Installation](#installation) · [First film](#first-film) · [Command reference](#command-reference) · [Cuts and approvals](#cuts-and-approvals) · [Production](#production) · [Development](#development)
 
@@ -23,7 +23,7 @@ The supported environment is Ubuntu 26.04 LTS with its Python 3.14.x and FFmpeg 
 ```bash
 sudo apt update
 sudo apt install git python3.14-venv ffmpeg
-git clone --branch v2.2.0 --depth 1 https://github.com/cdoehn/cineyml.git
+git clone --branch v2.3.0 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -32,15 +32,15 @@ cineyml --version
 cineyml doctor
 ```
 
-In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.2.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
+In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.3.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
-python -m pip install ./cineyml-2.2.0-py3-none-any.whl
+python -m pip install ./cineyml-2.3.0-py3-none-any.whl
 cineyml doctor --json
 ```
 
-The source distribution `cineyml-2.2.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
+The source distribution `cineyml-2.3.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
 
 <a id="bahnhof"></a>
 <a id="regie"></a>
@@ -71,6 +71,17 @@ Run `cineyml --help` or `cineyml -h` to see the command tree. Every group and ev
 | `cineyml doctor [--json]` | Inspect Python and query both media tools on `PATH`. Reports `ok`, `missing`, `failed` or `timeout` per executable. A version probe times out after five seconds. Check the first matching executable with `command -v ffmpeg` or `command -v ffprobe`. |
 
 Commands return **0** for success, **1** for project, tool or execution failures and **2** for invalid syntax. Diagnostics go to stderr. On commands that support `--json`, the option follows the command and selects structured stdout. A failed `doctor --json` still prints the diagnostic object.
+
+| Task | Commands |
+| --- | --- |
+| [Set up a project](#project-and-screenplay) | `doctor`, `init`, `validate`, `screenplay list`, `screenplay show`, `screenplay character`, `audio analyze` |
+| [Manage media](#assets-and-approvals) | `asset list`, `asset import`, `asset show`, `asset select`, `asset approve` |
+| [Review an edit](#cuts-and-approvals) | `cut list`, `cut status`, `cut approve` |
+| [Preview and render](#storyboard-and-previews) | `storyboard`, `render` with [monitoring](#layers-sound-and-stems), [captions](#color-timing-and-languages) and [resumable sections](#resuming-a-render) |
+| [Export sound](#layers-sound-and-stems) and [subtitles](#color-timing-and-languages) | `audio export`, `subtitles export` |
+| [Deliver a film](#master-and-editorial-delivery) | `deliver create`, `deliver check` |
+| [Produce media](#production) | `prompt list`, `prompt show`, `job list`, `job show`, `generate`, `run status`, `run costs`, `run resume` |
+| [Manage provider elements](#reusable-kling-elements) | `element list`, `element show`, `element create`, `element delete` |
 
 ### Project and screenplay
 
@@ -149,6 +160,12 @@ cineyml asset approve station-wide
 Replace `cand-example` with the candidate ID from the import. Keep an existing approved file intact when importing another take. Decisions record the time and actor. To override the local username, set `actor: Director` in `$XDG_CONFIG_HOME/cineyml/config.yml` or `~/.config/cineyml/config.yml`.
 
 ### Storyboard and previews
+
+The complete render syntax is shown first. Use the shorter forms below when you only need a preview or a single passage.
+
+```text
+cineyml render [--cut <cut-id> | --approved <cut-id>] [--animatic] [--shot <id> | --scene <id> | --sequence <id> | --range <start> <end>] [--passage <n>] [--scale <factor>] [--solo <name>] [--mute <name>] [--subtitles <language>] [--cache] [--chunk-frames <frames>] [--jobs <workers>] [--verify-cache]
+```
 
 ```text
 cineyml storyboard [--shot <id>] [--json | --html]
@@ -373,6 +390,41 @@ You can combine these flags with the other `render` options. For example, run `c
 
 The render report lists the frame and sample ranges, reuse decisions and reasons. A section uses lossless FFV1 and floating-point stereo PCM. Cache keys cover effective sources, timing, overlaps, active fonts and LUTs, sound tails, profile, monitoring and tool versions. Finite echoes affect later sections up to the last tap. Filters with indefinite state can invalidate the remainder of the film. Each worker preserves the time history needed by those effects. A short preview cannot substitute for a full-resolution section. Removing the cache while CineYML is idle only discards reusable results.
 
+## Master and editorial delivery
+
+Approve the cut once, then use its ID as the required argument to `deliver create`. The command checks the original files against the frozen approval. It rejects missing media, drafts and placeholders. You can keep editing the working timeline. Delivery is local and does not submit production jobs.
+
+```text
+cineyml deliver create <cut-id> [--width <pixels>] [--height <pixels>] [--fps <rate>] [--color-space <profile>] [--codec <format>] [--sample-rate <hz>] [--language <code>=<track>] [--subtitles <language>] [--bake] [--json]
+cineyml deliver check <directory> [--json]
+```
+
+For example, after running the first-film recipe, use the following commands in the film directory. Skip approval if you have already frozen `main`. Use the actual directory printed by `deliver create` for the last command.
+
+```bash
+cineyml cut approve main
+cineyml deliver create main --fps 24 --sample-rate 48000 --bake
+cineyml deliver check output/delivery-main-EXAMPLE --json
+```
+
+| Option | Selection |
+| --- | --- |
+| `--width` and `--height` | Set either master dimension in pixels from 1 to 16384. Each defaults to the approved dimension. Set both to preserve a chosen aspect ratio. |
+| `--fps` | Use a positive rate up to 240 fps, such as `24` or `24000/1001`. The default is the film’s original frame rate. |
+| `--color-space` | Use `bt709` or `smpte170m`. Defaults to the approved output profile. |
+| `--codec` | `ffv1` writes lossless `master.mkv` by default. `prores` writes ProRes 4444 to `master.mov`. Both carry uncompressed 24-bit stereo audio. |
+| `--sample-rate` | Use 44100, 48000, 88200, 96000 or 192000 Hz. Defaults to the film’s audio rate. |
+| `--language` | Add a dialogue track as a separate language WAV. Example `--language de=voice`, where `voice` is a track in the dialogue group. Repeat once per language. |
+| `--subtitles` | Include an SRT file for a language in `finish.subtitles`. Repeat for more languages, for example `--subtitles de --subtitles en`. No separate language or subtitle files are requested by default. |
+| `--bake` | Replace unsupported effects in the edit with rendered media. Without this option, keep the source references and report the limitations. |
+| `--json` | Print the project-relative directory and full report as JSON. Available on both commands. |
+
+Each successful run creates a new directory within the project's ignored output folder. The master uses the selected profile. `review.mp4` and `edit.otio` keep the approved edit’s timing. `mixes/` contains sample-aligned WAV files and routing details. `delivery.json` records the approval, file digests, frame count, duration, color space, channel order, integrated loudness in LUFS, sample peak in dBFS and any rounding adjustment. `deliver check` reads the directory relative to the project, checks the original bindings and verifies the files against the report. Missing or altered members cause a nonzero exit.
+
+CineYML rounds the approved duration to the nearest target frame, with ties rounded up. Each target frame uses the image visible at that instant. At 24 fps a six-second edit contains 144 frames and 288,000 samples per channel at 48 kHz. Resampling preserves tempo. A different final frame boundary can trim the end or append silence. `sample_delta` records that change.
+
+Open `edit.otio` from its original directory, or move the **whole project** to keep relative references intact. The timeline carries source ranges, gaps, picture layers, audio and representable dissolves. Check `editorial.limitations` for effects the receiver cannot reproduce directly. With `--bake`, individual shot replacements retain the editable dissolve. Effects on the finished composite can require one rendered picture track for the film. The report retains the original transition times and lists each replacement’s tracks, occurrences, effects, frame interval and relative path. Sound remains on separate tracks. The same picture or sound is never added twice.
+
 ## Production
 
 A prompt describes content. A job selects the operation, source assets, target asset and number of candidates. A profile chooses the account, model, voice or Csound program. A run records the resolved request and its results. Add the optional production fields under `files` in the project manifest. Keep the existing paths.
@@ -540,11 +592,17 @@ A budget of EUR 20 with EUR 12 spent and EUR 5 reserved leaves EUR 3. Each subor
 
 Use `dev` for changes. Install the package again after editing. [GitHub Actions](https://github.com/cdoehn/cineyml/actions/workflows/development.yml) checks Python 3.14, FFmpeg, Csound, the full test suite, packages, SpecRoad and both offline documents on pushes to `dev` and `main`. The [acceptance tests](tests/README.md) generate temporary media and simulate remote provider responses.
 
+The tests also need `fonts-dejavu-core`, `bubblewrap`, `strace` and the Csound 7 executable on `PATH`. CI installs an independent OpenTimelineIO reader in a separate Python 3.13 environment for the interchange tests. The CineYML CLI itself runs on Python 3.14 and writes OTIO JSON without requiring that reader.
+
 ```bash
-python -m pip install '.[dev]'
+python -m pip install '.[dev]' 'uv==0.14.0'
+reader="$(mktemp -d)/reader"
+uv venv --python 3.13 "$reader"
+uv pip install --python "$reader/bin/python" opentimelineio==0.18.1
+export CINEYML_OTIO_READER="$reader/bin/python"
 ruff format --check src tests tools example
 ruff check src tests tools example
 python -m unittest discover -s tests -v
 ```
 
-The [native SpecRoad project](spec/specroad.json) is the source of truth. The [specification](spec/generated/CineYML.html) and [implementation plan](spec/generated/CineYML-Implementierungsplan.html) are German offline documents. Open them from the source distribution or download them together from the release. The [plan source](spec/spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md) lists acceptance criteria, dependencies and later milestones. See the [SpecRoad guide](spec/README.md) and [contributor instructions](AGENTS.md).
+The [native SpecRoad project](spec/specroad.json) is the source of truth. The [specification](spec/generated/CineYML.html) and [implementation plan](spec/generated/CineYML-Implementierungsplan.html) are German offline documents. Open them from the source distribution or download them together from the release. The [plan source](spec/spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md) lists acceptance criteria, dependencies and the completed milestones through 2.3. See the [SpecRoad guide](spec/README.md) and [contributor instructions](AGENTS.md).

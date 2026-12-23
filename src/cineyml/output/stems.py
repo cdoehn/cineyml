@@ -19,11 +19,20 @@ from .report import render_report
 from .window import select
 
 
-def write_stems(project, cut, folder):
+def write_stems(project, cut, folder, delivery=None):
     profile = project.manifest.value["render"]
     graph = Graph(cut, profile, select(cut, profile))
     mixer = Mixer(graph)
     outputs = mixer.output(export=True)
+    if delivery:
+        from .master import resample
+
+        outputs = {
+            k: resample(graph, label, f"out{i}", delivery)
+            for i, (k, label) in enumerate(outputs.items())
+        }
+    rate = delivery.sample_rate if delivery else cut.audio_fps
+    samples = delivery.samples if delivery else cut.samples
     env = graph.preflight()
     args = []
     paths = []
@@ -39,7 +48,7 @@ def write_stems(project, cut, folder):
                 "-c:a",
                 "pcm_s24le",
                 "-ar",
-                str(cut.audio_fps),
+                str(rate),
                 "-ac",
                 "2",
                 str(path),
@@ -54,8 +63,8 @@ def write_stems(project, cut, folder):
                 valid = (f.getnchannels(), f.getsampwidth(), f.getframerate(), f.getnframes()) == (
                     2,
                     3,
-                    cut.audio_fps,
-                    cut.samples,
+                    rate,
+                    samples,
                 )
         except wave.Error, EOFError:
             valid = False
@@ -65,6 +74,8 @@ def write_stems(project, cut, folder):
     report = render_report(project, cut, env)
     report.update(
         first_sample=0,
+        samples=samples,
+        sample_rate=rate,
         channels=["L", "R"],
         bits=24,
         files=files,

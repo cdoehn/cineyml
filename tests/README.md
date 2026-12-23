@@ -1,4 +1,8 @@
-# Die Abnahme von CineYML 2.2 wiederholen
+# Die Abnahme von CineYML 2.3 wiederholen
+
+## Master und Schnittübergabe in 2.3
+
+[AK-47 und AK-48](test_delivery.py) prüfen die Abgabe mit FFV1, ProRes, beiden Farbräumen, drei Zielbildraten und zwei Sprachfassungen. Ein eigener Prozess mit OpenTimelineIO 0.18.1 öffnet die Übergaben. Die Tests vergleichen Lücken, beide Blenden, Medienpfade und einmaligen Ersatz bei weiterhin getrennter Musik. Beschädigte Dateien, fehlende Originale und externe Links müssen scheitern. Die [Entwicklungsanleitung](../README.md#development) beschreibt die getrennte Leserumgebung.
 
 ## Abschnittsausgabe in 2.2
 

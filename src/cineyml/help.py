@@ -5,6 +5,7 @@ from itertools import groupby
 from textwrap import fill
 
 ARGS = {
+    "ABGABE": "Projektinterner Ausgabeordner mit delivery.json.",
     "SPRACHE": "Sprachkennung aus finish.subtitles, etwa de oder en.",
     "ORDNER": "Projektordner mit cineyml.yml.",
     "DATEI": "Lokale Quelldatei. Ein Import übernimmt sie in den Medienordner.",
@@ -19,6 +20,8 @@ ARGS = {
     "ALIAS": "Lokaler Alias des Kling-Elements.",
 }
 EXAMPLES = {
+    "deliver create": "kino --fps 24 --subtitles de --subtitles en --bake",
+    "deliver check": "output/delivery-kino-beispiel --json",
     "subtitles export": "de --cut main",
     "": "doctor --json",
     "asset import": "station-wide ../vorplatz.png",
@@ -47,6 +50,9 @@ EXAMPLES = {
 }
 NOTES = {
     "": "Nutze --help nach einem Befehl oder Unterbefehl. Beginne mit doctor, danach mit init und validate. Projektpfade sind relativ zum Filmordner.",
+    "deliver": "Zuerst eine Fassung mit cut approve sichern. Die Abgabe verwendet deren Originale. Zur erneuten Prüfung den ausgegebenen Projektpfad verwenden.",
+    "subtitles": "Die Sprachkennungen stehen in finish.subtitles. render --subtitles brennt die gewählte Sprache ein. Für eine separate SRT-Datei genügt der erfasste Text mit Zeiten.",
+    "audio": "Der Export berücksichtigt die Mischung der Fassung mit allen Pegeln und Effekten. Solo und Stumm gelten nur für das Abhören mit render --animatic.",
     "asset": "Eine Auswahl ändert den Filmschnitt erst nach der ausdrücklichen Freigabe mit asset approve.",
     "render": "Ohne Bereich gilt der Gesamtschnitt. Die Auswahl folgt der Schnittreihenfolge. Ausschnitte und Vorschauen erhalten eigene Dateien im Ausgabeordner. Die Endgrenze gehört nicht zum Ausschnitt.",
     "cut": "main verwendet files.timeline. Eine Abnahme bindet Schnitt und Medien und bleibt unter approvals als Text versionierbar.",
@@ -79,7 +85,13 @@ def page(parser):
     section("Aufruf")
     project = group not in ("doctor", "init", "")
     prefix = "cineyml [--project ORDNER] " if project else "cineyml "
-    lines.append(fill((prefix + key + " " + parser.syntax).strip(), 76, subsequent_indent="    "))
+    lines.append(
+        fill(
+            (prefix + " ".join(part for part in (key, parser.syntax) if part)).strip(),
+            76,
+            subsequent_indent="    ",
+        )
+    )
     subs = children(parser)
     if subs:
         section("Befehle")

@@ -206,6 +206,8 @@ class Graph:
                 "ffprobe",
                 "-v",
                 "error",
+                "-protocol_whitelist",
+                "file",
                 "-of",
                 "json",
                 "-show_entries",

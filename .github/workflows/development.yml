@@ -37,6 +37,12 @@ jobs:
           chmod +x "$folder/csound"
           echo "$folder" >> "$GITHUB_PATH"
           echo "CINEYML_REQUIRE_CSOUND=1" >> "$GITHUB_ENV"
+      - name: Unabhängigen OpenTimelineIO-Leser bereitstellen
+        run: |
+          python -m pip install uv==0.14.0
+          uv venv --python 3.13 "$RUNNER_TEMP/reader"
+          uv pip install --python "$RUNNER_TEMP/reader/bin/python" opentimelineio==0.18.1
+          echo "CINEYML_OTIO_READER=$RUNNER_TEMP/reader/bin/python" >> "$GITHUB_ENV"
       - name: Format und statische Prüfung
         run: |
           ruff format --check src tests tools example

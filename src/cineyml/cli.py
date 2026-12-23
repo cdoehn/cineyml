@@ -296,6 +296,7 @@ def build_parser():
         title="Befehle", metavar="BEFEHL", required=True, dest="command"
     )
     asset_commands(commands)
+    delivery_commands(commands)
     production_commands(commands)
     editions_group = commands.add_parser(
         "cut",
@@ -560,6 +561,91 @@ def build_parser():
         )
         details.add_argument("id", help=argparse.SUPPRESS)
     return parser
+
+
+def delivery_commands(commands):
+    from .output import delivery
+
+    group = commands.add_parser(
+        "deliver",
+        prog="cineyml deliver",
+        syntax="BEFEHL",
+        help="Master und Schnitt übergeben.",
+        description="Abgenommene Fassung als Master, Sichtung, Tonspuren und OTIO-Schnitt abgeben oder erneut prüfen.",
+    )
+    actions = group.add_subparsers(title="Befehle", metavar="BEFEHL", dest="action", required=True)
+    create = actions.add_parser(
+        "create",
+        prog="cineyml deliver create",
+        syntax="FASSUNG [--width N] [--height N] [--fps RATE] [--color-space PROFIL] [--codec FORMAT] [--sample-rate HZ] [--language CODE=SPUR] [--subtitles SPRACHE] [--bake] [--json]",
+        help="Abgabe erzeugen.",
+        description="Die benannte Abnahme in einen neuen Ordner ausgeben. Vor der Bereitstellung Bild, Ton, Dateien und Prüfsummen prüfen.",
+    )
+    create.add_argument("id", help=argparse.SUPPRESS)
+    create.options.add_argument(
+        "--width", type=int, metavar="N", help="Masterbreite in Pixeln. Vorgabe aus der Abnahme."
+    )
+    create.options.add_argument(
+        "--height", type=int, metavar="N", help="Masterhöhe in Pixeln. Vorgabe aus der Abnahme."
+    )
+    create.options.add_argument(
+        "--fps",
+        metavar="RATE",
+        help="Zielbildrate, z. B. 24 oder 30000/1001. Standard ist die Rate der Fassung.",
+    )
+    create.options.add_argument(
+        "--color-space",
+        choices=("bt709", "smpte170m"),
+        metavar="PROFIL",
+        help="Zielprofil bt709 oder smpte170m. Standard ist das Ausgabeprofil der Abnahme.",
+    )
+    create.options.add_argument(
+        "--codec",
+        choices=("ffv1", "prores"),
+        default="ffv1",
+        metavar="FORMAT",
+        help="ffv1 für verlustfreies Matroska (Standard) oder prores für ProRes 4444 in MOV.",
+    )
+    create.options.add_argument(
+        "--sample-rate",
+        type=int,
+        metavar="HZ",
+        help="44100, 48000, 88200, 96000 oder 192000 Hz. Standard ist die Rate der Fassung.",
+    )
+    create.options.add_argument(
+        "--language",
+        metavar="CODE=SPUR",
+        action="append",
+        default=[],
+        help="Dialogspur zusätzlich als Sprachdatei ausgeben, etwa de=stimme. Wiederholbar.",
+    )
+    create.options.add_argument(
+        "--subtitles",
+        metavar="SPRACHE",
+        action="append",
+        default=[],
+        help="Untertitel der Sprache als SRT beilegen. Wiederholbar.",
+    )
+    create.options.add_argument(
+        "--bake",
+        action="store_true",
+        help="Nicht übertragbare Effekte im OTIO-Schnitt durch gerenderte Anteile ersetzen. Ohne Angabe nur Einschränkungen melden.",
+    )
+    check = actions.add_parser(
+        "check",
+        prog="cineyml deliver check",
+        syntax="ABGABE [--json]",
+        help="Abgabe prüfen.",
+        description="Bestand, Abnahme, Dateien, Masterprofil und Prüfsummen einer Abgabe erneut prüfen. Keine Dateien ändern.",
+    )
+    check.add_argument("folder", help=argparse.SUPPRESS)
+    for action in (create, check):
+        action.options.add_argument(
+            "--json",
+            action="store_true",
+            help="Projektpfad und vollständigen Prüfbericht als JSON ausgeben.",
+        )
+        action.set_defaults(handler=delivery.execute)
 
 
 def main(argv: list[str] | None = None) -> int:
