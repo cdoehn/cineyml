@@ -37,8 +37,8 @@ class Parser(argparse.ArgumentParser):
         )
         self.syntax = syntax
         self.formatter_class = argparse.RawDescriptionHelpFormatter
-        self.options = self.add_argument_group("Optionen")
-        self.options.add_argument("-h", "--help", action="help", help="Diese Hilfe anzeigen.")
+        self.options = self.add_argument_group("Options")
+        self.options.add_argument("-h", "--help", action="help", help="Show this help and exit.")
 
     def format_help(self):
         from .help import page
@@ -220,22 +220,32 @@ def asset_commands(commands):
     group = commands.add_parser(
         "asset",
         prog="cineyml asset",
-        syntax="BEFEHL",
-        description="Medien und Entscheidungen im Filmprojekt verwalten.",
-        help="Medien importieren, auswählen und freigeben.",
+        syntax="COMMAND",
+        description="Manage media candidates, selections and approvals.",
+        help="Import, select and approve media.",
     )
     group.set_defaults(handler=manage_assets)
-    actions = group.add_subparsers(title="Befehle", metavar="BEFEHL", dest="action", required=True)
+    actions = group.add_subparsers(
+        title="Commands", metavar="COMMAND", dest="action", required=True
+    )
     for action, syntax, description in (
-        ("list", "[--json]", "Alle Assets und ihren Bearbeitungsstand anzeigen."),
-        ("show", "ASSET-ID [--json]", "Varianten, Auswahl und Freigabe anzeigen."),
-        ("import", "ASSET-ID DATEI", "Eine lokale Datei als neuen Kandidaten registrieren."),
+        ("list", "[--json]", "List assets and their decision states."),
+        (
+            "show",
+            "ASSET-ID [--json]",
+            "Show all candidates, the current selection and the approved file.",
+        ),
+        (
+            "import",
+            "ASSET-ID FILE",
+            "Register a local file as a candidate. Copy external files into the project.",
+        ),
         (
             "select",
-            "ASSET-ID KANDIDATEN-ID",
-            "Eine Variante auswählen. Die Freigabe bleibt erhalten.",
+            "ASSET-ID CANDIDATE-ID",
+            "Select a candidate while keeping the current approval.",
         ),
-        ("approve", "ASSET-ID", "Die ausgewählte Datei prüfen und freigeben."),
+        ("approve", "ASSET-ID", "Verify the selected file and approve it for the film."),
     ):
         command = actions.add_parser(
             action,
@@ -248,7 +258,7 @@ def asset_commands(commands):
             command.add_argument("id", help=argparse.SUPPRESS)
         if action in ("list", "show"):
             command.options.add_argument(
-                "--json", action="store_true", help="Assetdaten als JSON ausgeben."
+                "--json", action="store_true", help="Print asset details as JSON."
             )
         elif action in ("import", "select"):
             command.add_argument(
@@ -281,25 +291,25 @@ def build_parser():
     parser = Parser(
         prog="cineyml",
         color=False,
-        syntax="[--project ORDNER] BEFEHL",
-        description="CineYML – Werkzeuge für lokale Filmprojekte.",
+        syntax="[--project DIRECTORY] COMMAND",
+        description="Write a film in YAML, preview scenes and render the cut locally with FFmpeg.",
     )
     parser.options.add_argument(
         "--version",
         action="version",
         version=f"cineyml {version('cineyml')}",
-        help="Installierte CineYML-Version anzeigen.",
+        help="Show the installed CineYML version and exit.",
     )
     parser.options.add_argument(
         "--project",
         dest="locations",
         action="append",
         default=[],
-        metavar="ORDNER",
-        help="Filmprojekt wählen. Ohne Angabe beginnt die Suche im aktuellen Ordner.",
+        metavar="DIRECTORY",
+        help="Choose a project directory before the command. By default, search the current directory and its parents.",
     )
     commands = parser.add_subparsers(
-        title="Befehle", metavar="BEFEHL", required=True, dest="command"
+        title="Commands", metavar="COMMAND", required=True, dest="command"
     )
     asset_commands(commands)
     delivery_commands(commands)
@@ -307,20 +317,24 @@ def build_parser():
     editions_group = commands.add_parser(
         "cut",
         prog="cineyml cut",
-        syntax="BEFEHL",
-        help="Schnittfassungen und Abnahmen verwalten.",
-        description="Schnittfassungen und Abnahmen verwalten.",
+        syntax="COMMAND",
+        help="Manage alternate cuts and approvals.",
+        description="Manage alternate cuts and approvals.",
     )
     operations = editions_group.add_subparsers(
-        title="Befehle", metavar="BEFEHL", dest="action", required=True
+        title="Commands", metavar="COMMAND", dest="action", required=True
     )
     for action, syntax, description in (
-        ("list", "[--json]", "Alle Fassungen und Abnahmen auflisten."),
-        ("status", "FASSUNG [--json]", "Produktionsstand, Bildgrenzen und Rückmeldungen anzeigen."),
+        ("list", "[--json]", "List cuts and show which ones have been approved."),
+        (
+            "status",
+            "CUT-ID [--json]",
+            "Show production status, frame ranges, missing media and review comments.",
+        ),
         (
             "approve",
-            "FASSUNG",
-            "Schnitt und Medienbindungen einmalig unter approvals sichern. Für Änderungen eine neue ID verwenden.",
+            "CUT-ID",
+            "Save the cut and its media references once under approvals/. Use a new cut ID for revisions.",
         ),
     ):
         command = operations.add_parser(
@@ -335,22 +349,24 @@ def build_parser():
             command.add_argument("id", help=argparse.SUPPRESS)
         if action != "approve":
             command.options.add_argument(
-                "--json", action="store_true", help="Strukturierte Daten ausgeben."
+                "--json", action="store_true", help="Print the result as JSON."
             )
     sound = commands.add_parser(
         "audio",
         prog="cineyml audio",
-        syntax="BEFEHL",
-        description="Tonaufnahmen prüfen oder synchrone Mischungen und Einzelspuren ausgeben.",
-        help="Ton prüfen und exportieren.",
+        syntax="COMMAND",
+        description="Analyze recordings or export synchronized mixes and tracks.",
+        help="Analyze and export audio.",
     )
-    actions = sound.add_subparsers(title="Befehle", metavar="BEFEHL", dest="action", required=True)
+    actions = sound.add_subparsers(
+        title="Commands", metavar="COMMAND", dest="action", required=True
+    )
     analysis = actions.add_parser(
         "analyze",
         prog="cineyml audio analyze",
-        syntax="ORDNER",
-        description="Zeigt Dauer, integrierte Lautheit in LUFS und Sample-Spitze in dBFS je WAV-Datei. Der Ordner ist relativ zum Filmprojekt.",
-        help="WAV-Dateien eines Projektordners prüfen.",
+        syntax="DIRECTORY",
+        description="Report duration, integrated loudness in LUFS and sample peak in dBFS for each WAV file in the specified directory.",
+        help="Analyze WAV files in a project directory.",
     )
     analysis.add_argument("folder", help=argparse.SUPPRESS)
     analysis.set_defaults(handler=audio_report)
@@ -359,158 +375,156 @@ def build_parser():
     stems = actions.add_parser(
         "export",
         prog="cineyml audio export",
-        syntax="[--cut FASSUNG | --approved FASSUNG]",
-        description="Erzeugt einen neuen Ordner mit synchronen WAV-Dateien für Mischung, Ton ohne Dialog, Gruppen und Einzelspuren sowie einen Mischbericht.",
-        help="Stereomischung, Gruppen und Einzelspuren als WAV ausgeben.",
+        syntax="[--cut CUT-ID | --approved CUT-ID]",
+        description="Write synchronized WAV files and a mix report to a new directory. Include the full mix, music and effects without dialogue, groups and individual tracks.",
+        help="Export the stereo mix, groups and individual tracks as WAV files.",
     )
     source = stems.options.add_mutually_exclusive_group()
-    source.add_argument("--approved", metavar="FASSUNG", help="Eine abgenommene Fassung verwenden.")
+    source.add_argument("--approved", metavar="CUT-ID", help="Use an approved cut.")
     stems.set_defaults(handler=export)
     movie = commands.add_parser(
         "render",
         prog="cineyml render",
-        syntax="[--cut FASSUNG | --approved FASSUNG] [--animatic] [--shot ID | --scene ID | --sequence ID | --range VON BIS] [--passage N] [--scale FAKTOR] [--solo NAME] [--mute NAME] [--subtitles SPRACHE] [--cache] [--chunk-frames N] [--jobs N] [--verify-cache]",
-        description="Erstellt eine MP4 mit H.264-Bild und AAC-Ton. Im Film gelten die Freigaben.",
-        help="Lokale MP4-Datei erstellen.",
+        syntax="[--cut CUT-ID | --approved CUT-ID] [--animatic] [--shot ID | --scene ID | --sequence ID | --range START END] [--passage N] [--scale FACTOR] [--solo NAME] [--mute NAME] [--subtitles LANGUAGE] [--cache] [--chunk-frames N] [--jobs N] [--verify-cache]",
+        description="Render an MP4 with H.264 video and AAC audio. The final film uses approved takes.",
+        help="Render a local MP4 file.",
     )
     movie.options.add_argument(
         "--animatic",
         action="store_true",
-        help="Eigene Vorschau mit gewählten Bildentwürfen und provisorischem Ton erstellen.",
+        help="Create a separate preview using draft images and temporary audio.",
     )
     area = movie.options.add_mutually_exclusive_group()
     movie.options.add_argument(
         "--cache",
         action="store_true",
-        help="Abschnitte im Ausgabeordner speichern und gültige Teile beim Wiederholen oder Fortsetzen verwenden.",
+        help="Cache sections in the output directory and reuse valid sections when rendering again or resuming.",
     )
     movie.options.add_argument(
         "--chunk-frames",
         type=int,
         metavar="N",
-        help="Abschnittslänge in Bildern. Aktiviert den Speicher, Standard 250.",
+        help="Set the number of frames per cached section. Enables caching. Default 250.",
     )
     movie.options.add_argument(
         "--jobs",
         type=int,
         metavar="N",
-        help="1 bis 32 Abschnitte parallel berechnen. Aktiviert den Speicher, Standard 1.",
+        help="Render 1 to 32 sections in parallel. Enables caching. Default 1.",
     )
     movie.options.add_argument(
         "--verify-cache",
         action="store_true",
-        help="Abschnitte verwenden und Pixel sowie Samples mit einer neuen seriellen Ausgabe vor der Kompression vergleichen. Benötigt zusätzlichen Platz.",
+        help="Compare cached pixels and audio samples with a fresh sequential render before encoding. Requires extra disk space.",
     )
     movie.options.add_argument(
         "--subtitles",
-        metavar="SPRACHE",
-        help="Eine Sprachfassung mit Projekt-Schrift ins Bild einbrennen. Ohne Angabe keine Untertitel.",
+        metavar="LANGUAGE",
+        help="Burn captions into the picture using the project font. Omit this option for a clean picture.",
     )
     from .output import subtitles
 
     subs = commands.add_parser(
         "subtitles",
         prog="cineyml subtitles",
-        syntax="BEFEHL",
-        help="Untertitel ausgeben.",
-        description="Sprachfassungen der gewählten Montage separat ausgeben.",
+        syntax="COMMAND",
+        help="Export subtitles.",
+        description="Export subtitles separately from the picture.",
     )
     subcommand = subs.add_subparsers(
-        title="Befehle", metavar="BEFEHL", dest="action", required=True
+        title="Commands", metavar="COMMAND", dest="action", required=True
     )
     text = subcommand.add_parser(
         "export",
         prog="cineyml subtitles export",
-        syntax="SPRACHE [--cut FASSUNG | --approved FASSUNG]",
-        help="SRT-Datei einer Sprache erstellen.",
-        description="Zeitcodierten UTF-8-Text einer Sprachfassung als neue SRT-Datei im Ausgabeordner speichern.",
+        syntax="LANGUAGE [--cut CUT-ID | --approved CUT-ID]",
+        help="Create an SRT file for one language.",
+        description="Save timed captions for one language as a new UTF-8 SRT file in the output directory.",
     )
     text.add_argument("language", help=argparse.SUPPRESS)
     ref = text.options.add_mutually_exclusive_group()
-    ref.add_argument("--cut", metavar="FASSUNG", help="Schnittfassung wählen. Standard ist main.")
-    ref.add_argument("--approved", metavar="FASSUNG", help="Abgenommene Fassung verwenden.")
+    ref.add_argument("--cut", metavar="CUT-ID", help="Choose a working cut. Defaults to main.")
+    ref.add_argument("--approved", metavar="CUT-ID", help="Use an approved cut.")
     text.set_defaults(handler=subtitles.export)
     area.add_argument(
         "--shot",
         metavar="ID",
-        help="Eine Einstellung mit überlappenden Bildern und Tönen ausgeben.",
+        help="Render one shot including overlapping images and audio.",
     )
-    area.add_argument(
-        "--scene", metavar="ID", help="Eine zusammenhängende Passage einer Szene ausgeben."
-    )
-    area.add_argument(
-        "--sequence", metavar="ID", help="Eine zusammenhängende Passage einer Sequenz ausgeben."
-    )
+    area.add_argument("--scene", metavar="ID", help="Render a continuous passage of a scene.")
+    area.add_argument("--sequence", metavar="ID", help="Render a continuous passage of a sequence.")
     area.add_argument(
         "--range",
         nargs=2,
-        metavar=("VON", "BIS"),
+        metavar=("START", "END"),
         dest="interval",
-        help="Sekunden, Frames wie 50f oder Zeitcode HH:MM:SS:FF im Gesamtschnitt, Ende exklusiv.",
+        help="Specify times in the full cut as seconds, frame numbers such as 50f or timecode HH:MM:SS:FF. The end is exclusive.",
     )
     movie.options.add_argument(
         "--passage",
         metavar="N",
-        help="Vorkommen von Szene oder Sequenz ab 1, Pflicht bei mehreren.",
+        help="Select a scene or sequence passage, counting from 1. Required for repeated passages.",
     )
     movie.options.add_argument(
         "--scale",
-        metavar="FAKTOR",
-        help="Eigene Vorschau, z. B. 0.5 für halbe Breite und Höhe. Maßstab über 0 bis 1, ganze Pixel.",
+        metavar="FACTOR",
+        help="Scale a separate preview by a factor above 0 and up to 1. Both dimensions must be whole pixels. Use 0.5 to halve each dimension.",
     )
     movie.set_defaults(handler=export_film)
     board = commands.add_parser(
         "storyboard",
         prog="cineyml storyboard",
-        syntax="[--cut FASSUNG] [--shot ID] [--json | --html]",
-        description="Zeigt Einstellungen in Schnittreihenfolge mit Bildstatus und Dauer.",
-        help="Storyboard in Schnittreihenfolge lesen.",
+        syntax="[--cut CUT-ID] [--shot ID] [--json | --html]",
+        description="Show shots in edit order with image status and duration.",
+        help="View the storyboard in edit order.",
     )
     board.options.add_argument(
         "--shot",
         metavar="ID",
-        help="Nur diese Einstellung mit Regie und angrenzenden Zuständen zeigen.",
+        help="Show only this shot, its direction and the surrounding continuity states.",
     )
     style = board.options.add_mutually_exclusive_group()
     style.add_argument(
         "--html",
         action="store_true",
-        help="Bebildertes Storyboard als eigenständige HTML-Datei im Ausgabeordner speichern.",
+        help="Write a self-contained HTML storyboard with thumbnails to the output directory.",
     )
-    style.add_argument("--json", action="store_true", help="Einstellungen als JSON ausgeben.")
+    style.add_argument("--json", action="store_true", help="Print the shots as JSON.")
     board.set_defaults(handler=storyboard)
     check = commands.add_parser(
         "doctor",
         prog="cineyml doctor",
         syntax="[--json]",
-        description="Prüft Python, ffmpeg und ffprobe ohne Filmprojekt.",
-        help="Verfügbarkeit und Versionen der Medienwerkzeuge prüfen.",
+        description="Check Python, ffmpeg and ffprobe without opening a film project.",
+        help="Check media tool availability and versions.",
     )
     check.options.add_argument(
         "--json",
         action="store_true",
-        help="Bericht mit englischen JSON-Schlüsseln ausgeben.",
+        help="Print a JSON report with English keys.",
     )
     check.set_defaults(handler=doctor)
     init = commands.add_parser(
         "init",
         prog="cineyml init",
-        syntax="ORDNER",
-        description="Legt ein eigenes Git-Repository in einem neuen oder leeren Ordner an.",
-        help="Ein leeres Filmprojekt anlegen.",
+        syntax="DIRECTORY",
+        description="Create a film project with its own Git repository in a new or empty directory.",
+        help="Create an empty film project.",
     )
     init.add_argument("directory", help=argparse.SUPPRESS)
     init.set_defaults(handler=initialize)
     inspect = commands.add_parser(
         "validate",
         prog="cineyml validate",
-        syntax="[ORDNER] [--cut FASSUNG] [--full]",
-        description="Prüft Projektdateien, Schnittverweise und Git-Ausschlüsse. Der Ordner ist optional.",
-        help="Das Filmprojekt prüfen.",
+        syntax="[DIRECTORY] [--cut CUT-ID] [--full]",
+        description="Check project files, edit references and Git exclusions. The directory is optional.",
+        help="Validate the film project.",
     )
     inspect.add_argument("directory", nargs="?", help=argparse.SUPPRESS)
     inspect.options.add_argument(
-        "--full", action="store_true", help="Größe und SHA-256 aller Kandidaten vergleichen."
+        "--full",
+        action="store_true",
+        help="Check the size and SHA-256 digest of every registered candidate.",
     )
     inspect.set_defaults(handler=validate)
     edition = movie.options.add_mutually_exclusive_group()
@@ -519,44 +533,46 @@ def build_parser():
         metavar="NAME",
         action="append",
         default=[],
-        help="Mit --animatic nur diese Spur oder Gruppe hören. Wiederholbar.",
+        help="With --animatic, listen only to this track or group. Repeat to combine selections.",
     )
     movie.options.add_argument(
         "--mute",
         metavar="NAME",
         action="append",
         default=[],
-        help="Mit --animatic Spur oder Gruppe stummschalten. Wiederholbar, hat Vorrang vor Solo.",
+        help="With --animatic, mute this track or group. Repeat as needed. Muting takes precedence over --solo.",
     )
     edition.add_argument(
         "--approved",
-        metavar="FASSUNG",
-        help="Gesicherte Fassung mit allen Medienprüfungen ausgeben. Nicht mit --animatic kombinierbar.",
+        metavar="CUT-ID",
+        help="Render a frozen cut and verify its original media. Incompatible with --animatic.",
     )
     for group in (inspect.options, board.options, edition, source):
         group.add_argument(
-            "--cut", metavar="FASSUNG", help="Fassungs-ID aus cuts wählen. Standard ist main."
+            "--cut", metavar="CUT-ID", help="Choose a working cut by ID. Defaults to main."
         )
     script = commands.add_parser(
         "screenplay",
         prog="cineyml screenplay",
-        syntax="BEFEHL",
-        description="Drehbuch in Erzählreihenfolge lesen.",
-        help="Szenen und Figuren anzeigen.",
+        syntax="COMMAND",
+        description="Read the screenplay in story order.",
+        help="View scenes and characters.",
     )
     script.set_defaults(handler=screenplay)
-    actions = script.add_subparsers(title="Befehle", metavar="BEFEHL", dest="action", required=True)
+    actions = script.add_subparsers(
+        title="Commands", metavar="COMMAND", dest="action", required=True
+    )
     listing = actions.add_parser(
         "list",
         prog="cineyml screenplay list",
         syntax="[--json]",
-        description="Zeigt Nummer, ID und Titel aller Szenen.",
-        help="Szenen auflisten.",
+        description="List scene numbers, IDs and headings.",
+        help="List scenes.",
     )
-    listing.options.add_argument("--json", action="store_true", help="Szenen als JSON ausgeben.")
+    listing.options.add_argument("--json", action="store_true", help="Print scenes as JSON.")
     for action, term, description in (
-        ("show", "SZENEN-ID", "Handlung und Dialoge der Szene anzeigen."),
-        ("character", "FIGUREN-ID", "Figur mit ihren Merkmalen anzeigen."),
+        ("show", "SCENE-ID", "Read the action and dialogue of one scene."),
+        ("character", "CHARACTER-ID", "Show a character's role, appearance, voice and notes."),
     ):
         details = actions.add_parser(
             action,
@@ -575,81 +591,89 @@ def delivery_commands(commands):
     group = commands.add_parser(
         "deliver",
         prog="cineyml deliver",
-        syntax="BEFEHL",
-        help="Master und Schnitt übergeben.",
-        description="Abgenommene Fassung als Master, Sichtung, Tonspuren und OTIO-Schnitt abgeben oder erneut prüfen.",
+        syntax="COMMAND",
+        help="Deliver a master and an editable timeline.",
+        description="Create or verify a delivery with a master, review copy, audio tracks and an OpenTimelineIO edit.",
     )
-    actions = group.add_subparsers(title="Befehle", metavar="BEFEHL", dest="action", required=True)
+    actions = group.add_subparsers(
+        title="Commands", metavar="COMMAND", dest="action", required=True
+    )
     create = actions.add_parser(
         "create",
         prog="cineyml deliver create",
-        syntax="FASSUNG [--width N] [--height N] [--fps RATE] [--color-space PROFIL] [--codec FORMAT] [--sample-rate HZ] [--language CODE=SPUR] [--subtitles SPRACHE] [--bake] [--json]",
-        help="Abgabe erzeugen.",
-        description="Die benannte Abnahme in einen neuen Ordner ausgeben. Vor der Bereitstellung Bild, Ton, Dateien und Prüfsummen prüfen.",
+        syntax="CUT-ID [--width N] [--height N] [--fps RATE] [--color-space PROFILE] [--codec FORMAT] [--sample-rate HZ] [--language CODE=TRACK] [--subtitles LANGUAGE] [--bake] [--json]",
+        help="Create a delivery.",
+        description="Export an approved cut to a new directory. Verify picture, sound, files and checksums before releasing the delivery.",
     )
     create.add_argument("id", help=argparse.SUPPRESS)
     create.options.add_argument(
-        "--width", type=int, metavar="N", help="Masterbreite in Pixeln. Vorgabe aus der Abnahme."
+        "--width",
+        type=int,
+        metavar="N",
+        help="Master width in pixels. Defaults to the approved width.",
     )
     create.options.add_argument(
-        "--height", type=int, metavar="N", help="Masterhöhe in Pixeln. Vorgabe aus der Abnahme."
+        "--height",
+        type=int,
+        metavar="N",
+        help="Master height in pixels. Defaults to the approved height.",
     )
     create.options.add_argument(
         "--fps",
         metavar="RATE",
-        help="Zielbildrate, z. B. 24 oder 30000/1001. Standard ist die Rate der Fassung.",
+        help="Target frame rate, such as 24 or 30000/1001. Defaults to the cut's frame rate.",
     )
     create.options.add_argument(
         "--color-space",
         choices=("bt709", "smpte170m"),
-        metavar="PROFIL",
-        help="Zielprofil bt709 oder smpte170m. Standard ist das Ausgabeprofil der Abnahme.",
+        metavar="PROFILE",
+        help="Choose bt709 or smpte170m. Defaults to the approved output profile.",
     )
     create.options.add_argument(
         "--codec",
         choices=("ffv1", "prores"),
         default="ffv1",
         metavar="FORMAT",
-        help="ffv1 für verlustfreies Matroska (Standard) oder prores für ProRes 4444 in MOV.",
+        help="Use ffv1 for lossless Matroska (default) or prores for ProRes 4444 in MOV.",
     )
     create.options.add_argument(
         "--sample-rate",
         type=int,
         metavar="HZ",
-        help="44100, 48000, 88200, 96000 oder 192000 Hz. Standard ist die Rate der Fassung.",
+        help="Choose 44100, 48000, 88200, 96000 or 192000 Hz. Defaults to the cut's sample rate.",
     )
     create.options.add_argument(
         "--language",
-        metavar="CODE=SPUR",
+        metavar="CODE=TRACK",
         action="append",
         default=[],
-        help="Dialogspur zusätzlich als Sprachdatei ausgeben, etwa de=stimme. Wiederholbar.",
+        help="Export a dialogue track as a separate language WAV, for example en=voice. Repeat for more languages.",
     )
     create.options.add_argument(
         "--subtitles",
-        metavar="SPRACHE",
+        metavar="LANGUAGE",
         action="append",
         default=[],
-        help="Untertitel der Sprache als SRT beilegen. Wiederholbar.",
+        help="Include an SRT file for this language. Repeat for more languages.",
     )
     create.options.add_argument(
         "--bake",
         action="store_true",
-        help="Nicht übertragbare Effekte im OTIO-Schnitt durch gerenderte Anteile ersetzen. Ohne Angabe nur Einschränkungen melden.",
+        help="Replace effects that OTIO cannot represent with rendered media. By default, only report the limitations.",
     )
     check = actions.add_parser(
         "check",
         prog="cineyml deliver check",
-        syntax="ABGABE [--json]",
-        help="Abgabe prüfen.",
-        description="Bestand, Abnahme, Dateien, Masterprofil und Prüfsummen einer Abgabe erneut prüfen. Keine Dateien ändern.",
+        syntax="DELIVERY [--json]",
+        help="Verify a delivery.",
+        description="Recheck the inventory, approval, files, master profile and checksums without modifying the delivery.",
     )
     check.add_argument("folder", help=argparse.SUPPRESS)
     for action in (create, check):
         action.options.add_argument(
             "--json",
             action="store_true",
-            help="Projektpfad und vollständigen Prüfbericht als JSON ausgeben.",
+            help="Print the project-relative path and full verification report as JSON.",
         )
         action.set_defaults(handler=delivery.execute)
 

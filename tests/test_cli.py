@@ -52,8 +52,8 @@ class InstalledCLI(unittest.TestCase):
             with self.subTest(args=args):
                 result = self.cli(*args, path=self.folder)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn("Aufruf", result.stdout)
-                self.assertIn("Optionen", result.stdout)
+                self.assertIn("Usage", result.stdout)
+                self.assertIn("Options", result.stdout)
                 self.assertIn("doctor", result.stdout)
                 self.assertIn("--json" if args[0] == "doctor" else "--version", result.stdout)
                 self.assertNotIn("usage:", result.stdout)

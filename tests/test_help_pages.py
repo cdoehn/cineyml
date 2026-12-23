@@ -33,15 +33,36 @@ class HelpPages(unittest.TestCase):
                         root.parse_args([*name, flag])
                     self.assertEqual(result.exception.code, 0)
                     self.assertEqual(buf.getvalue(), expected)
-                for section in ("Aufruf", "Optionen", "Beispiele", "Exitcodes"):
+                for section in ("CineYML  /  Help", "Usage", "Options", "Examples", "Exit codes"):
                     self.assertIn(section, expected)
+                self.assertIn("Show this help and exit.", expected)
+                self.assertIn("Invalid command or arguments", expected)
                 for action in group._actions:
                     for opt in action.option_strings:
                         self.assertIn(opt, expected)
                 if name:
                     self.assertIn(" ".join(name), tree)
                 if children(group):
-                    self.assertIn("Befehle", expected)
+                    self.assertIn("Commands", expected)
+
+    def test_english_arguments_options_and_notes(self):
+        root = build_parser()
+        for page in pages(root):
+            with self.subTest(page=page.prog):
+                help_text = page.format_help()
+                self.assertNotRegex(
+                    help_text,
+                    r"[äöüÄÖÜß]|\b(Hilfe|Aufruf|Befehle|Argumente|Optionen|Pflicht|Hinweise|"
+                    r"Beispiele|Exitcodes|ORDNER|DATEI|FASSUNG|BEFEHL|SPRACHE|KONTO|SPUR)\b",
+                )
+                if "[--project" in help_text and page is not root:
+                    self.assertIn("--project DIRECTORY (optional, before the command)", help_text)
+        element = children(children(root)["element"])["delete"].format_help()
+        self.assertIn("Arguments", element)
+        self.assertIn("ALIAS (required)", element)
+        self.assertIn("--confirm ACCOUNT:ID (required)", element)
+        self.assertIn("Notes", element)
+        self.assertIn("Permanently delete the remote element", element)
 
     @patch.dict(os.environ, {"TERM": "xterm-256color"}, clear=True)
     def test_specroad_colors_on_every_page(self):
@@ -54,7 +75,7 @@ class HelpPages(unittest.TestCase):
                         root.parse_args([*page.prog.split()[1:], flag])
                     self.assertEqual(result.exception.code, 0)
                     colored = out.getvalue()
-                    self.assertIn("\033[1;38;2;255;204;136mAufruf\033[0m", colored)
+                    self.assertIn("\033[1;38;2;255;204;136mUsage\033[0m", colored)
                     self.assertIn("\033[38;2;168;132;155m─", colored)
                     self.assertIn("\033[38;2;165;229;224mcineyml\033[0m", colored)
                     self.assertIn("\033[38;2;208;177;194m (optional)\033[0m", colored)
@@ -93,7 +114,7 @@ class HelpPages(unittest.TestCase):
                     page.print_help(file=target)
                 size.assert_called_with(42)
                 plain = re.sub(r"\033\[[0-9;]+m", "", target.getvalue())
-                body, examples = plain.split("Beispiele  ")
+                body, examples = plain.split("Examples  ")
                 for line in body.splitlines():
                     self.assertLessEqual(len(line), 32, line)
                 for action in page._actions:
@@ -101,7 +122,7 @@ class HelpPages(unittest.TestCase):
                         self.assertIn(opt, body)
                 self.assertEqual(
                     examples.splitlines()[1:],
-                    page.format_help().split("Beispiele  ")[1].splitlines()[1:],
+                    page.format_help().split("Examples  ")[1].splitlines()[1:],
                 )
 
     def test_readme_examples_cover_all_commands_and_groups(self):
@@ -148,7 +169,7 @@ class HelpPages(unittest.TestCase):
             with self.subTest(page=page.prog):
                 samples = [
                     s
-                    for s in page.format_help().split("Beispiele")[-1].splitlines()
+                    for s in page.format_help().split("Examples")[-1].splitlines()
                     if s.startswith("cineyml ")
                 ]
                 self.assertTrue(samples)

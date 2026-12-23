@@ -1,6 +1,6 @@
 # ![CineYML](docs/branding/cineyml-lichtband.jpg)
 
-[![Version 2.4.0](https://img.shields.io/badge/Release-2.4.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.4.0)
+[![Version 2.4.1](https://img.shields.io/badge/Release-2.4.1-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.4.1)
 [![Checks on main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Checks on dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
@@ -12,7 +12,7 @@
 
 CineYML keeps the screenplay, shot order and production decisions in text files. Start with a few stills, add temporary dialogue, then replace a shot or move a scene without renaming media. A person or a coding assistant such as Codex can edit the files. CineYML resolves the edit and renders locally. It does not call ChatGPT image generation.
 
-**New in 2.4** · Explore the color-coded terminal help and find an example for [every command](#all-commands-at-a-glance).
+**New in 2.4.1** · Read the full terminal help in English and find an example for [every command and subcommand](#all-commands-at-a-glance).
 
 [Installation](#installation) · [First film](#first-film) · [Command reference](#command-reference) · [Cuts and approvals](#cuts-and-approvals) · [Production](#production) · [Development](#development) · [Music tools](#free-music-tools-for-the-command-line) · [Audio analysis](#audio-analysis)
 
@@ -23,7 +23,7 @@ The supported environment is Ubuntu 26.04 LTS with its Python 3.14.x and FFmpeg 
 ```bash
 sudo apt update
 sudo apt install git python3.14-venv ffmpeg
-git clone --branch v2.4.0 --depth 1 https://github.com/cdoehn/cineyml.git
+git clone --branch v2.4.1 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -32,21 +32,21 @@ cineyml --version
 cineyml doctor
 ```
 
-In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.4.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
+In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.4.1) into an empty folder. With a Python 3.14 environment active, verify and install it.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
-python -m pip install ./cineyml-2.4.0-py3-none-any.whl
+python -m pip install ./cineyml-2.4.1-py3-none-any.whl
 cineyml doctor --json
 ```
 
-The source distribution `cineyml-2.4.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
+The source distribution `cineyml-2.4.1.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
 
 <a id="bahnhof"></a>
 <a id="regie"></a>
 ## First film
 
-Run this from the source directory. Use a new or empty destination. The [station recipe](example/regie.py) generates three shots, local test media and two costume states. It approves its own sample candidates. No accounts or external services are needed.
+Run this from the source directory. Use a new or empty destination. The example uses the scene ID `bahnhof` for the station. The [station recipe](example/regie.py) generates three shots, local test media and two costume states. It approves its own sample candidates. No accounts or external services are needed.
 
 ```bash
 python example/regie.py ../last-train
@@ -62,7 +62,7 @@ Open `output/film.storyboard.html` in a browser. In `output/film.animatic.mp4`, 
 
 ## Command reference
 
-Run `cineyml --help` or `cineyml -h` to see the command tree. Every group and every command also accepts `--help` and `-h`. Try `cineyml asset --help` and `cineyml asset import --help`. The terminal help and diagnostics are in German. Commands, option names and JSON keys are in English. Angle brackets denote values to replace. Square brackets denote optional arguments. A vertical bar separates alternatives.
+Run `cineyml --help` or `cineyml -h` to see the command tree. Every group and every command also accepts `--help` and `-h`. Try `cineyml asset --help` and `cineyml asset import --help`. Every help page is in English, including arguments, options, examples and exit codes. Commands, option names and JSON keys are also in English. Runtime messages and diagnostics remain in German. Angle brackets denote values to replace. Square brackets denote optional arguments. A vertical bar separates alternatives.
 
 Help uses SpecRoad’s terminal colors for headings, commands, options, values and notes. It adapts to the width of the terminal. Set `NO_COLOR` to disable colors. Pipes, redirected files and terminals with `TERM=dumb` receive plain text automatically.
 
@@ -256,7 +256,7 @@ timeline:
     shake: {start: 0.4, duration: 0.8, strength: 8, seed: 1234}
     transition: {type: crossfade, duration: 1}
     sfx:
-      - {asset: stimme, dialogue: satz, at: 0.4, preview_candidate: cand-example}
+      - {asset: voice, dialogue: line-01, at: 0.4, preview_candidate: cand-example}
 ```
 
 Use `ambience` for a looping bed, `sfx` for timed sounds and `video_audio: true` for embedded audio. A J-cut brings sound in before the picture. An L-cut extends ambience after the picture ends. Positive X and Y offsets move right and down. Visible gaps are black. Free media paths can point to project-local images, video or sound.

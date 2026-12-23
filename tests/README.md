@@ -1,8 +1,8 @@
 # Die Abnahme von CineYML 2.4 wiederholen
 
-## Terminalhilfe und englische Befehlsreferenz in 2.4
+## Englische Terminalhilfe und Befehlsreferenz in 2.4.1
 
-[Die Hilfetests](test_help_pages.py) durchlaufen für CY-11.01, AK-02 und AK-19 den installierten Befehlsbaum. Prüfe mit `python -m unittest discover -s tests -p test_help_pages.py -v` beide Hilfeschalter, das Farbschema, schmale Terminals und die Klartextausgabe bei Umleitung. Der Test liest die Beispiele der englischen [Befehlsübersicht](../README.md#all-commands-at-a-glance) mit dem CLI-Parser ein, ohne Produktionsaufträge zu starten. Die [Paketprüfung](../tools/check_packages.py) vergleicht auch die englische [Audio-Anleitung](../README.md#audio-analysis) mit dem Quellpaket.
+[Die Hilfetests](test_help_pages.py) durchlaufen für CY-11.01, AK-02 und AK-19 den installierten Befehlsbaum. Prüfe mit `python -m unittest discover -s tests -p test_help_pages.py -v` beide Hilfeschalter mit englischen Texten, das Farbschema, schmale Terminals und die Klartextausgabe bei Umleitung. Der Test liest die Beispiele der englischen [Befehlsübersicht](../README.md#all-commands-at-a-glance) mit dem CLI-Parser ein, ohne Produktionsaufträge zu starten. Die [Paketprüfung](../tools/check_packages.py) vergleicht auch die englische [Audio-Anleitung](../README.md#audio-analysis) mit dem Quellpaket.
 
 ## Master und Schnittübergabe in 2.3
 

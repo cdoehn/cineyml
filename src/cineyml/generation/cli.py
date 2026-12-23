@@ -124,64 +124,70 @@ def execute(args):
 def _options(parser, needs_id):
     if needs_id:
         parser.add_argument("id", help=argparse.SUPPRESS)
-    parser.options.add_argument(
-        "--json", action="store_true", help="Strukturierte Daten als JSON ausgeben."
-    )
+    parser.options.add_argument("--json", action="store_true", help="Print the result as JSON.")
 
 
 def production_commands(commands):
     groups = {
         "element": (
-            "Kling-Elemente für Figuren und Szenen verwalten.",
+            "Manage reusable Kling elements for characters and scenes.",
             [
-                ("list", "", "Lokale Zuordnungen des aktiven Kontos anzeigen."),
-                ("show", "ALIAS", "Lokale Zuordnung zum externen Element anzeigen."),
+                ("list", "", "List local element bindings for the active account."),
+                (
+                    "show",
+                    "ALIAS",
+                    "Show the account, external ID or pending run linked to a local alias.",
+                ),
                 (
                     "create",
                     "ALIAS [--dry-run]",
-                    "Element aus freigegebenen Ansichten anlegen. Kann Kosten verursachen.",
+                    "Create an element from approved reference images. This may incur charges.",
                 ),
                 (
                     "delete",
-                    "ALIAS --confirm KONTO:ID [--dry-run]",
-                    "Externes Element unwiderruflich löschen. Lokale Daten bleiben erhalten.",
+                    "ALIAS --confirm ACCOUNT:ID [--dry-run]",
+                    "Permanently delete the remote element. Local project data stays intact.",
                 ),
             ],
         ),
         "prompt": (
-            "Prompts anzeigen.",
+            "Inspect prompts for media generation.",
             [
-                ("list", "", "Prompts mit Art anzeigen."),
-                ("show", "PROMPT-ID", "Prompt samt Text anzeigen."),
+                ("list", "", "List prompt IDs and types."),
+                ("show", "PROMPT-ID", "Show the prompt text, negative prompt and tags."),
             ],
         ),
         "job": (
-            "Produktionsaufträge anzeigen.",
+            "Inspect production jobs before running them.",
             [
-                ("list", "", "Aufträge mit Operation anzeigen."),
-                ("show", "JOB-ID", "Auftragsdefinition anzeigen."),
+                ("list", "", "List job IDs and their operations."),
+                ("show", "JOB-ID", "Show the stored job definition, inputs and target asset."),
             ],
         ),
         "run": (
-            "Produktionsläufe und Kosten prüfen.",
+            "Track production runs, review costs and resume interrupted work.",
             [
-                ("status", "LAUF-ID", "Gespeicherten Lauf ohne Anbieterabfrage anzeigen."),
-                ("costs", "", "Istkosten, gebundene Beträge und Schätzungen anzeigen."),
+                ("status", "RUN-ID", "Read a saved run without contacting the provider."),
+                ("costs", "", "Report actual, reserved and estimated costs by currency."),
                 (
                     "resume",
-                    "LAUF-ID",
-                    "Lauf beim ursprünglichen Konto fortsetzen. Weitere Varianten können Kosten verursachen.",
+                    "RUN-ID",
+                    "Resume a run on its original account. Additional variants may incur charges.",
                 ),
             ],
         ),
     }
     for name, (description, entries) in groups.items():
         group = commands.add_parser(
-            name, prog=f"cineyml {name}", syntax="BEFEHL", help=description, description=description
+            name,
+            prog=f"cineyml {name}",
+            syntax="COMMAND",
+            help=description,
+            description=description,
         )
         group.set_defaults(handler=execute)
         actions = group.add_subparsers(
-            title="Befehle", metavar="BEFEHL", dest="action", required=True
+            title="Commands", metavar="COMMAND", dest="action", required=True
         )
         for action, args, help_text in entries:
             child = actions.add_parser(
@@ -194,26 +200,28 @@ def production_commands(commands):
             _options(child, bool(args))
             if action in ("create", "delete"):
                 child.options.add_argument(
-                    "--dry-run", action="store_true", help="Nur prüfen, keine Anfrage senden."
+                    "--dry-run",
+                    action="store_true",
+                    help="Check the request locally without contacting the provider.",
                 )
             if action == "delete":
                 child.options.add_argument(
                     "--confirm",
                     required=True,
-                    metavar="KONTO:ID",
-                    help="Kontokennung und externe Element-ID bestätigen.",
+                    metavar="ACCOUNT:ID",
+                    help="Confirm the account and remote element ID, for example studio:42.",
                 )
     parser = commands.add_parser(
         "generate",
         prog="cineyml generate",
         syntax="JOB-ID [--dry-run] [--json]",
-        description="Erzeugt neue Kandidaten. Onlineaufträge können Geld kosten. Keine automatische Auswahl oder Freigabe.",
-        help="Produktionsauftrag prüfen oder ausführen.",
+        description="Generate new candidates without selecting or approving them. Online jobs may incur charges.",
+        help="Check or run a production job.",
     )
     parser.set_defaults(handler=execute)
     parser.options.add_argument(
         "--dry-run",
         action="store_true",
-        help="Auflösung und Budget prüfen, ohne Dienst oder Synthese aufzurufen.",
+        help="Resolve inputs and check the budget without contacting the provider or starting synthesis.",
     )
     _options(parser, True)

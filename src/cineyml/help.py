@@ -7,43 +7,43 @@ from itertools import groupby
 from textwrap import wrap
 
 ARGS = {
-    "ABGABE": "Projektinterner Ausgabeordner mit delivery.json.",
-    "SPRACHE": "Sprachkennung aus finish.subtitles, etwa de oder en.",
-    "ORDNER": "Projektordner mit cineyml.yml.",
-    "DATEI": "Lokale Quelldatei. Ein Import übernimmt sie in den Medienordner.",
-    "ASSET-ID": "ID des Assets aus dem Medienverzeichnis.",
-    "KANDIDATEN-ID": "ID einer registrierten Variante dieses Assets.",
-    "FASSUNG": "main oder eine ID aus cuts in cineyml.yml.",
-    "FIGUREN-ID": "ID einer Figur in screenplay.yml.",
-    "SZENEN-ID": "ID einer Szene in screenplay.yml.",
-    "JOB-ID": "ID des Produktionsauftrags.",
-    "PROMPT-ID": "ID einer Promptdefinition.",
-    "LAUF-ID": "ID des gespeicherten Produktionslaufs.",
-    "ALIAS": "Lokaler Alias des Kling-Elements.",
+    "DELIVERY": "Project-relative path to the delivery directory containing delivery.json.",
+    "LANGUAGE": "Language code from finish.subtitles, such as en or de.",
+    "DIRECTORY": "Project directory containing cineyml.yml.",
+    "FILE": "Local source file. Import copies external files into the media directory.",
+    "ASSET-ID": "Asset ID from the media manifest.",
+    "CANDIDATE-ID": "ID of a candidate registered for this asset.",
+    "CUT-ID": "Use main or a cut ID from cuts in cineyml.yml.",
+    "CHARACTER-ID": "Character ID from screenplay.yml.",
+    "SCENE-ID": "Scene ID from screenplay.yml.",
+    "JOB-ID": "ID of a production job.",
+    "PROMPT-ID": "ID of a prompt definition.",
+    "RUN-ID": "ID of a saved production run.",
+    "ALIAS": "Local alias of a Kling element.",
 }
 EXAMPLES = {
-    "deliver create": "kino --fps 24 --subtitles de --subtitles en --bake",
-    "deliver check": "output/delivery-kino-beispiel --json",
-    "subtitles export": "de --cut main",
+    "deliver create": "cinema --fps 24 --subtitles en --subtitles de --bake",
+    "deliver check": "output/delivery-cinema-example --json",
+    "subtitles export": "en --cut main",
     "": "doctor --json",
-    "asset import": "station-wide ../vorplatz.png",
+    "asset import": "station-wide ../station.png",
     "asset show": "station-wide --json",
-    "asset select": "station-wide cand-beispiel",
+    "asset select": "station-wide cand-example",
     "asset approve": "station-wide",
     "audio analyze": "assets/media/speech",
     "audio export": "--cut main",
-    "cut approve": "kino",
-    "cut status": "kino --json",
+    "cut approve": "cinema",
+    "cut status": "cinema --json",
     "element create": "mara --dry-run",
     "element delete": "mara --confirm studio:42 --dry-run",
     "element show": "mara",
     "generate": "job-station-gong --dry-run",
-    "init": "mein-film",
+    "init": "my-film",
     "job show": "job-station-gong",
-    "prompt show": "nacht",
-    "render": "--animatic --scene bahnhof --passage 2 --scale 0.5",
-    "run resume": "run-beispiel",
-    "run status": "run-beispiel --json",
+    "prompt show": "night",
+    "render": "--animatic --scene station --passage 2 --scale 0.5",
+    "run resume": "run-example",
+    "run status": "run-example --json",
     "screenplay show": "scene-001",
     "screenplay character": "mara",
     "storyboard": "--html",
@@ -51,18 +51,18 @@ EXAMPLES = {
     "doctor": "--json",
 }
 NOTES = {
-    "": "Nutze --help nach einem Befehl oder Unterbefehl. Beginne mit doctor, danach mit init und validate. Projektpfade sind relativ zum Filmordner.",
-    "deliver": "Zuerst eine Fassung mit cut approve sichern. Die Abgabe verwendet deren Originale. Zur erneuten Prüfung den ausgegebenen Projektpfad verwenden.",
-    "subtitles": "Die Sprachkennungen stehen in finish.subtitles. render --subtitles brennt die gewählte Sprache ein. Für eine separate SRT-Datei genügt der erfasste Text mit Zeiten.",
-    "audio": "Der Export berücksichtigt die Mischung der Fassung mit allen Pegeln und Effekten. Solo und Stumm gelten nur für das Abhören mit render --animatic.",
-    "asset": "Eine Auswahl ändert den Filmschnitt erst nach der ausdrücklichen Freigabe mit asset approve.",
-    "render": "Ohne Bereich gilt der Gesamtschnitt. Die Auswahl folgt der Schnittreihenfolge. Ausschnitte und Vorschauen erhalten eigene Dateien im Ausgabeordner. Die Endgrenze gehört nicht zum Ausschnitt.",
-    "cut": "main verwendet files.timeline. Eine Abnahme bindet Schnitt und Medien und bleibt unter approvals als Text versionierbar.",
-    "element": "create und delete verwenden das gewählte Konto. Prüfe Ziel und Kosten zuerst mit --dry-run.",
-    "generate": "Jeder Aufruf ohne --dry-run startet einen neuen Lauf. Bei Unterbrechung zuerst run status prüfen.",
-    "run": "Status und Kosten lesen lokale Daten. resume kann weitere kostenpflichtige Varianten bestellen.",
-    "storyboard": "Zeigt die Schnittreihenfolge. Die HTML-Datei enthält die Vorschaubilder und lässt sich offline öffnen.",
-    "screenplay": "Die Erzählreihenfolge kann von der Schnittfolge abweichen.",
+    "": "Use --help after any command or subcommand. Start with doctor, then run init and validate. Project paths are relative to the film directory.",
+    "deliver": "Freeze the cut with cut approve first. Delivery uses the approved originals. To check a delivery again, use the project-relative path printed by deliver create.",
+    "subtitles": "Find language codes in finish.subtitles. Use render --subtitles to burn captions into the picture. A separate SRT file only needs the caption text and timing.",
+    "audio": "Export uses the cut's mix, including levels and effects. Solo and mute apply only to monitoring with render --animatic.",
+    "asset": "Selecting a candidate changes the film only after you approve it with asset approve.",
+    "render": "By default, render the entire cut. Selections follow edit order and exclude the end boundary. Excerpts and previews get separate files in the output directory.",
+    "cut": "The main cut uses files.timeline. An approval records the edit and media references as a text file under approvals/ that you can commit to Git.",
+    "element": "Creation and deletion use the active account. Check the target and possible costs with --dry-run first.",
+    "generate": "Each call without --dry-run starts a new run. After an interruption, check run status first.",
+    "run": "Status and cost reports use local records. Resuming a run may order additional paid variants.",
+    "storyboard": "Shots appear in edit order. The HTML file embeds thumbnails and opens offline.",
+    "screenplay": "Story order can differ from edit order.",
 }
 
 
@@ -138,16 +138,16 @@ def page(parser, *, stream=None):
 
     key = parser.prog.removeprefix("cineyml").strip()
     group = key.partition(" ")[0]
-    lines.extend([paint("heading", "CineYML  /  Hilfe"), paint("rule", "─" * width)])
+    lines.extend([paint("heading", "CineYML  /  Help"), paint("rule", "─" * width)])
     paragraph(parser.description)
-    section("Aufruf")
+    section("Usage")
     project = group not in ("doctor", "init", "")
-    prefix = "cineyml [--project ORDNER] " if project else "cineyml "
+    prefix = "cineyml [--project DIRECTORY] " if project else "cineyml "
     paragraph(prefix + " ".join(filter(None, (key, parser.syntax))), continuation="    ")
 
     subs = children(parser)
     if subs:
-        section("Befehle")
+        section("Commands")
         letters = groupby(sorted(subs), lambda name: name[0].upper())
         for index, (letter, keys) in enumerate(letters):
             if index:
@@ -171,21 +171,21 @@ def page(parser, *, stream=None):
         a for a in parser._actions if not a.option_strings and not isinstance(a, _SubParsersAction)
     ]
     if positional:
-        section("Argumente")
+        section("Arguments")
         for i, a in enumerate(positional):
             label = parser.syntax.split()[i].strip("[]")
             hint = ARGS[label]
             if key == "init":
-                hint = "Neuer oder leerer Ordner für das Filmprojekt."
+                hint = "New or empty directory for the film project."
             if key == "audio analyze":
-                hint = "Projektinterner Ordner mit WAV-Aufnahmen."
-            entry(label, "Pflicht" if a.required else "optional", hint)
-    section("Optionen")
+                hint = "Directory of WAV recordings, relative to the project root."
+            entry(label, "required" if a.required else "optional", hint)
+    section("Options")
     if project:
         entry(
-            "--project ORDNER",
-            "optional, vor dem Befehl",
-            "Ohne Angabe das Projekt ab dem aktuellen Ordner suchen.",
+            "--project DIRECTORY",
+            "optional, before the command",
+            "By default, search the current directory and its parents for a project.",
         )
     for a in parser._actions:
         if not a.option_strings:
@@ -193,18 +193,18 @@ def page(parser, *, stream=None):
         label = ", ".join(a.option_strings)
         if a.metavar:
             label += " " + (" ".join(a.metavar) if isinstance(a.metavar, tuple) else a.metavar)
-        entry(label, "Pflicht" if a.required else "optional", a.help)
-    section("Exitcodes")
+        entry(label, "required" if a.required else "optional", a.help)
+    section("Exit codes")
     for code, meaning in enumerate(
-        ("Erfolgreich", "Projekt-, Medien- oder Ausführungsfehler", "Ungültiger Aufruf")
+        ("Success", "Project, media or execution error", "Invalid command or arguments")
     ):
         first, *rest = wrap(meaning, width - 3)
         lines.append(paint("literal", f"{code}  ") + first)
         lines.extend("   " + line for line in rest)
     if group in NOTES:
-        section("Hinweise")
+        section("Notes")
         paragraph(NOTES[group])
-    section("Beispiele")
+    section("Examples")
     # Beispiele bleiben auch auf schmalen Terminals als eine Zeile kopierbar.
     if subs:
         lines.append(syntax(parser.prog + " " + sorted(subs)[0] + " --help"))
