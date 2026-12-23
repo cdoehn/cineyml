@@ -78,7 +78,7 @@ class TimelineTests(FilmCase):
         with wave.open(str(self.root / "assets/media/sounds/gong.wav"), "wb") as file:
             file.setparams((1, 2, 48000, 0, "NONE", ""))
             file.writeframes(bytes(48000))
-        self.assertIn("2 Einstellungen", self.cli("validate", "--full"))
+        self.assertIn("1 Szene · 2 Einstellungen", self.cli("validate", "--full"))
         self.assertEqual([s.id for s in self.read()], ["shot-wide", "shot-close"])
 
     def test_flat_split_reordered_and_replaced(self):
@@ -102,7 +102,8 @@ class TimelineTests(FilmCase):
             ["timeline/A/index.yml", "timeline/A/99.yml"],
         )
         self.assertIn(
-            "6 Einstellungen", self.cli("--project", self.root, "validate", cwd=self.base)
+            "3 Szenen · 6 Einstellungen",
+            self.cli("--project", self.root, "validate", cwd=self.base),
         )
         original = {
             path: path.read_bytes()

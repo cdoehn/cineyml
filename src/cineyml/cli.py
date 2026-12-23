@@ -54,6 +54,10 @@ def initialize(args):
     return 0
 
 
+def _count(number: int, singular: str, plural: str) -> str:
+    return f"{number} {singular if number == 1 else plural}"
+
+
 def validate(args):
     project = open_project(args.project)
     shots, notes, scenes = resolve_clips(project, "validate", full=args.full)
@@ -65,9 +69,10 @@ def validate(args):
         print(
             "Hinweis – Die Timeline ist leer. Ergänze vor dem Rendern mindestens eine Einstellung."
         )
-    print(
-        f"Geprüft – {project.manifest.value['project']['title']} · {scenes} Szenen · {len(shots)} Einstellungen"
-    )
+    title = project.manifest.value["project"]["title"]
+    scene_count = _count(scenes, "Szene", "Szenen")
+    shot_count = _count(len(shots), "Einstellung", "Einstellungen")
+    print(f"Geprüft – {title} · {scene_count} · {shot_count}")
     return 0
 
 
@@ -81,7 +86,8 @@ def export_film(args):
     target, cut, notes = render(args.project, animatic=args.animatic)
     for note in notes:
         print(f"Warnung – {note}", file=sys.stderr)
-    print(f"Film erstellt · {target} · {cut.frames} Bilder · {float(cut.duration):g} s")
+    frames = _count(cut.frames, "Bild", "Bilder")
+    print(f"Film erstellt · {target} · {frames} · {float(cut.duration):g} s")
     return 0
 
 

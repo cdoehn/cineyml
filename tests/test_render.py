@@ -60,6 +60,15 @@ class OutputTests(MaterialCase):
         self.scene(path.relative_to(self.root).as_posix(), duration=0.4)
         return path
 
+    def test_single_frame_film(self):
+        image = self.picture(self.root / "assets/media/images/frame.png")
+        self.scene(image.relative_to(self.root).as_posix(), duration=0.04)
+        self.assertIn(" · 1 Szene · 1 Einstellung\n", self.cli("validate"))
+        self.assertIn(" · 1 Bild · ", self.cli("render"))
+        video, audio = streams(self.film)
+        self.assertEqual(video["nb_read_frames"], "1")
+        self.assertEqual(audio["duration_ts"], 1920)
+
     def test_five_second_photo_and_repeat_export(self):
         key = self.register("ort", self.picture())
         self.approve("ort", key)
