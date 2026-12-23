@@ -1,4 +1,0 @@
-moviepy
-numpy
-pillow
-pyyaml

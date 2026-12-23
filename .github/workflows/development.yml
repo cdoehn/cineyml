@@ -1,0 +1,65 @@
+name: Entwicklung
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cli:
+    name: Python 3.14 und FFmpeg
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ubuntu-Pakete und CineYML installieren
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3.14-venv ffmpeg
+          /usr/bin/python3.14 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install '.[dev]'
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Format und statische Prüfung
+        run: |
+          ruff format --check src tests tools
+          ruff check src tests tools
+      - name: Installierten Befehl außerhalb des Quellbaums prüfen
+        run: |
+          cd "$RUNNER_TEMP"
+          cineyml --version
+          cineyml --help
+          cineyml doctor --json
+      - name: Alle Tests ausführen
+        run: python -m unittest discover -s tests -v
+
+  specification:
+    name: SpecRoad und Lesefassungen
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: SpecRoad 1.2.0 mit Prüfsumme beziehen
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o specroad.pyz \
+            https://github.com/cdoehn/specroad/releases/download/v1.2.0/specroad.pyz
+          echo 'f8bcbea1c6ae0aad97947fe5b23f53ba9c1ea7be3580cead897596f546b0ba76  specroad.pyz' | sha256sum --check
+          /usr/bin/python3.14 specroad.pyz version
+      - name: Modell und Format prüfen
+        run: |
+          run_specroad() { /usr/bin/python3.14 "$RUNNER_TEMP/specroad.pyz" "$@"; }
+          run_specroad validate --project spec --code-root . --strict --jobs 4
+          run_specroad format --project spec --check
+          run_specroad lint --project spec
+          run_specroad project inspect --project spec --code-root . --format json > "$RUNNER_TEMP/model.json"
+      - name: HTML-Stand, interne Verweise und CLI-Referenz prüfen
+        run: /usr/bin/python3.14 tools/check_docs.py < "$RUNNER_TEMP/model.json"

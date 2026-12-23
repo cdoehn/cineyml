@@ -1,0 +1,40 @@
+
+.spec{color:var(--aqua);font-weight:700;font-size:.95rem;text-decoration:none}
+h1{font-size:clamp(1.7rem,5vw,3.8rem);letter-spacing:-.043em}
+nav a span{min-width:2rem}
+nav a{padding:.68rem}
+.totals,.meter,#filter{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem 1rem}
+.totals{margin:1rem 0 .45rem;font-size:.94rem;color:var(--sub)}
+.totals b{font-size:1.15rem;color:var(--sea)}
+.meter{font-size:.92rem;color:var(--sub)}
+.meter progress{accent-color:var(--sea);width:9rem}
+#weg{padding-top:1.7rem}
+#weg h2{font-size:1.35rem}
+#weg ol{list-style:none;padding:.55rem 1.1rem;background:#153b3e;color:white;border-radius:.5rem}
+#weg li{display:flex;gap:1rem;margin:0;padding:.6rem 0;align-items:baseline;font-size:.98rem}
+#weg li+li{border-top:1px solid #34595a}
+#weg a{font:600 .88rem var(--mono);color:var(--aqua);white-space:nowrap}
+#filter{margin-top:1.6rem;padding:.7rem 0;border-bottom:1px solid var(--rule);font-size:.92rem;color:var(--sub)}
+#filter input{padding:.55rem .65rem;min-width:0;flex:1 1 17rem;border:1px solid #759b98;border-radius:.38rem;background:#fff}
+#filter button{padding:.35rem .7rem;border-radius:.35rem;border:0;background:var(--pale);color:var(--sea)}
+#filter label,.entryline a{font-weight:800;color:var(--sea)}
+.entryline a{font-family:var(--mono);font-size:.87rem}
+.status{margin-left:auto;color:var(--sub);font-size:.87rem}
+.modules{font-size:.92rem;color:var(--sub);margin:.8rem 0}
+.goal{color:#224b49;background:var(--pale);padding:.8rem 1rem;border-radius:.42rem}
+.entry p{margin-top:.7rem}
+.checks{margin:.85rem 0;padding-left:.9rem;border-left:3px solid #a9c5bf;font-size:1rem}
+.checks li{margin-top:.18rem}
+.entry .note{font-weight:650;margin-bottom:.6rem;padding:.58rem 1rem}
+.trace a{min-width:fit-content}
+@media(max-width:620px){
+ h1{font-size:clamp(1.26rem,7.2vw,2.52rem)}
+ #weg li{gap:.65rem}
+ .entryline{flex-wrap:wrap}
+ .spec{font-size:.85rem}
+}
+@media print{
+ #filter,progress{display:none!important}
+ #weg ol,#weg a{color:var(--ink);background:none}
+ .entry{break-inside:avoid}
+}

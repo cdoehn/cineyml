@@ -1,17 +1,33 @@
-# User projects
-projects/
-# Allow example project
-!example/ !example/**
-example/assets/
-example/output/
-# Python
-pycache/ *.pyc *.pyo *.pyd
-# Virtual environments
-venv/ .venv/ env/
-# IDEs
-.vscode/ .idea/
-# OS files
-.DS_Store Thumbs.db
-# Temporary
-tmp/ temp/ *.log
-.aider*
+# Privates Archiv und lokale Arbeitsstände
+/archiv/
+/.local/
+/build/
+/dist/
+.venv/
+.env
+.env.*
+*.log
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Testmedien entstehen aus Rezepten in temporären Filmprojekten.
+assets/media/
+output/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.wav
+*.flac
+*.mp3
+*.aac
+*.ogg
+*.mp4
+*.mov
+*.mkv
+*.webm
