@@ -166,12 +166,12 @@ def create(args):
         work = Path(temp)
         folder = work / "package"
         folder.mkdir()
-        write_master(project, cut, cfg, work, folder)
-        graph.encode(work / "review.mp4")
-        (work / "review.mp4").rename(folder / "review.mp4")
         mixes = folder / "mixes"
         mixes.mkdir()
         audio = write_stems(project, cut, mixes, cfg)
+        write_master(project, cut, cfg, work, folder)
+        graph.encode(work / "review.mp4")
+        (work / "review.mp4").rename(folder / "review.mp4")
         for lang, text in subs.items():
             (folder / f"{lang}.srt").write_text(text, encoding="utf-8")
         for lang, name in langs.items():

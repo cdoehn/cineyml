@@ -8,6 +8,7 @@ from ..cut import boundary
 from ..finishing import PROFILES
 from ..project.data import ProjectError
 from .ffmpeg import Graph, _check_features, _command
+from .pictures import pictures
 from .window import select
 
 
@@ -86,7 +87,10 @@ def resample(graph, label, name, profile):
 def write_master(project, cut, profile, work, folder):
     settings = project.manifest.value["render"]
     graph = Graph(cut, settings, select(cut, settings))
-    graph.compose()
+    pictures(graph)
+    # Der Ton liegt bereits auf der Zielzeitachse. Die Gesamtmischung bitgenau
+    # übernehmen, damit kein zweiter Filtergraph die Dynamik neu berechnet.
+    mix = graph.input(folder / "mixes" / "mix.wav")
     # Quellbild k gilt von k/F bis (k+1)/F. Dessen erster Zielindex
     # ist ceil(k*Z/F), auch an einer exakten Grenze.
     video = [
@@ -103,14 +107,13 @@ def write_master(project, cut, profile, work, folder):
         video.append(f"colorspace=iall={cut.finish.output}:all={color}:format=yuv444p")
     video.append(f"setparams=color_primaries={color}:color_trc={color}:colorspace={color}:range=tv")
     graph.chain("[video]", video, "master")
-    resample(graph, "[audio]", "sound", profile)
     codec = (
         ["-c:v", "ffv1", "-level", "3", "-pix_fmt", "yuv444p"]
         if profile.codec == "ffv1"
         else ["-c:v", "prores_ks", "-profile:v", "4", "-pix_fmt", "yuv444p10le"]
     )
     graph.preflight()
-    _check_features("-encoders", {codec[1], "pcm_s24le"}, "Encoder")
+    _check_features("-encoders", {codec[1]}, "Encoder")
     target = folder / profile.filename
     graph.run_graph(
         work,
@@ -118,7 +121,7 @@ def write_master(project, cut, profile, work, folder):
             "-map",
             "[master]",
             "-map",
-            "[sound]",
+            f"{mix}:a:0",
             "-map_metadata",
             "-1",
             *codec,
@@ -133,11 +136,7 @@ def write_master(project, cut, profile, work, folder):
             "-r",
             profile.fps,
             "-c:a",
-            "pcm_s24le",
-            "-ac",
-            "2",
-            "-ar",
-            str(profile.sample_rate),
+            "copy",
             str(target),
         ],
     )

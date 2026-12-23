@@ -11,6 +11,9 @@ from material import MaterialCase
 from test_audio import magnitude, waveform
 from test_render import pixels, streams
 
+from cineyml.output.delivery import frozen
+from cineyml.output.master import Profile, pcm_digest, write_master
+
 READER = """
 import sys,json
 import opentimelineio as otio
@@ -247,6 +250,21 @@ class DeliveryTests(MaterialCase):
         self.assertIn("blue.png", self.cli("deliver", "create", "main", success=False))
         self.assertEqual(len(list((self.root / "output").glob("delivery-*"))), 1)
 
+    def test_master_uses_exact_24_bit_delivery_mix(self):
+        self.freeze()
+        project, cut, _, _ = frozen(str(self.root), "main")
+        cfg = Profile(128, 72, "30", "bt709", "ffv1", 48000, 180, 288000, 0)
+        folder = self.base / "package"
+        mix = folder / "mixes/mix.wav"
+        mix.parent.mkdir(parents=True)
+        # Eindeutige niederwertige Bits auf beiden Kanälen erkennen eine erneute Mischung.
+        pcm = bytes.fromhex("010000 feffff 030000 fcffff") * (cfg.samples // 2)
+        with wave.open(str(mix), "wb") as stream:
+            stream.setparams((2, 3, cfg.sample_rate, 0, "NONE", ""))
+            stream.writeframes(pcm)
+        master = write_master(project, cut, cfg, self.base, folder)
+        self.assertEqual(pcm_digest(master), b"SHA256=" + hashlib.sha256(pcm).hexdigest().encode())
+
     def test_global_bake_preserves_separate_sound_and_approval(self):
         self.doc["finish"]["grain"] = dict(seed=20, strength=8)
         self.doc["tracks"]["groups"] = dict(music=dict(duck=dict(threshold=0.01)))
@@ -276,6 +294,19 @@ class DeliveryTests(MaterialCase):
             dict(first_frame=75, end_frame=100, type="crossfade"),
         )
         self.assertEqual(report["editorial"]["replacements"][0]["tracks"], ["main", "inset"])
+        # Eine neue Dateiprüfsumme allein darf eine abweichende Mischung nicht legitimieren.
+        mix = folder / "mixes/mix.wav"
+        original = mix.read_bytes()
+        changed = original[:-1] + bytes([original[-1] ^ 1])
+        mix.write_bytes(changed)
+        report["files"]["mixes/mix.wav"] = hashlib.sha256(changed).hexdigest()
+        (folder / "delivery.json").write_text(json.dumps(report))
+        self.assertIn(
+            "Gesamtmischung",
+            self.cli("deliver", "check", folder.relative_to(self.root), success=False),
+        )
+        mix.write_bytes(original)
+        report["files"]["mixes/mix.wav"] = hashlib.sha256(original).hexdigest()
         report["start_frame"] = 1
         (folder / "delivery.json").write_text(json.dumps(report))
         self.assertIn(

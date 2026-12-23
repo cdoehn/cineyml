@@ -4,6 +4,8 @@
 
 [AK-47 und AK-48](test_delivery.py) prüfen die Abgabe mit FFV1, ProRes, beiden Farbräumen, drei Zielbildraten und zwei Sprachfassungen. Ein eigener Prozess mit OpenTimelineIO 0.18.1 öffnet die Übergaben. Die Tests vergleichen Lücken, beide Blenden, Medienpfade und einmaligen Ersatz bei weiterhin getrennter Musik. Beschädigte Dateien, fehlende Originale und externe Links müssen scheitern. Die [Entwicklungsanleitung](../README.md#development) beschreibt die getrennte Leserumgebung.
 
+Ein 24-Bit-Stereosignal mit vorgegebenen niederwertigen Bits prüft, dass der Master exakt die fertige Mischung übernimmt. Ein zweiter Test ändert ein Bit der Gesamtmischung nach der Abgabe und aktualisiert die Dateiprüfsumme im Bericht. Die unabhängige Prüfung der Tonspur muss die Abweichung trotzdem erkennen.
+
 ## Abschnittsausgabe in 2.2
 
 [AK-45 und AK-46](test_sections.py) prüfen die Wiederverwendung nach Bildwechsel, Hall, geänderter Schrift und Werkzeugwechsel. Sie brechen einen Lauf ab, beschädigen zwei Ergebnisse und erzwingen beim Fortsetzen eine andere Fertigstellungsreihenfolge. Pixel und Stereo-PCM werden vor dem Kodieren byteweise verglichen.

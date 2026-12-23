@@ -423,6 +423,8 @@ Each successful run creates a new directory within the project's ignored output 
 
 CineYML rounds the approved duration to the nearest target frame, with ties rounded up. Each target frame uses the image visible at that instant. At 24 fps a six-second edit contains 144 frames and 288,000 samples per channel at 48 kHz. Resampling preserves tempo. A different final frame boundary can trim the end or append silence. `sample_delta` records that change.
 
+The master carries the exact 24-bit audio from `mixes/mix.wav`. CineYML mixes once and copies those samples into the master. Both delivery commands compare the decoded audio with the WAV mix, so you can also check audio integrity after a transfer.
+
 Open `edit.otio` from its original directory, or move the **whole project** to keep relative references intact. The timeline carries source ranges, gaps, picture layers, audio and representable dissolves. Check `editorial.limitations` for effects the receiver cannot reproduce directly. With `--bake`, individual shot replacements retain the editable dissolve. Effects on the finished composite can require one rendered picture track for the film. The report retains the original transition times and lists each replacement’s tracks, occurrences, effects, frame interval and relative path. Sound remains on separate tracks. The same picture or sound is never added twice.
 
 ## Production

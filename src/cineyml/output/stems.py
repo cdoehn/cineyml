@@ -13,7 +13,7 @@ from ..project.data import ProjectError
 from ..project.loader import open_project
 from ..sources import resolve_clips
 from .destination import _check_targets
-from .ffmpeg import Graph
+from .ffmpeg import Graph, _check_features
 from .mixer import Mixer
 from .report import render_report
 from .window import select
@@ -34,6 +34,7 @@ def write_stems(project, cut, folder, delivery=None):
     rate = delivery.sample_rate if delivery else cut.audio_fps
     samples = delivery.samples if delivery else cut.samples
     env = graph.preflight()
+    _check_features("-encoders", {"pcm_s24le"}, "Encoder")
     args = []
     paths = []
     for name, label in outputs.items():
