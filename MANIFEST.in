@@ -1,5 +1,5 @@
 include LICENSE README.md AGENTS.md
-include example/bahnhof.py
+recursive-include example *.py *.csd
 include spec/README.md spec/specroad.json
 recursive-include spec/generated *.html
 recursive-include spec/lesefassung *.py *.css *.js

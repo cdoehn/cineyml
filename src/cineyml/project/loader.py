@@ -46,7 +46,9 @@ def open_project(directory: str | None) -> Project:
     if not source.is_file():
         raise ProjectError("cineyml.yml — Das Projektmanifest ist keine lesbare Datei.")
     doc = load_yaml(source, "cineyml.yml", exact=True)
-    doc.fields(("cineyml_version", "project", "files", "storage", "render"))
+    doc.fields(
+        ("cineyml_version", "project", "files", "storage", "render"), ("generation_profile",)
+    )
     if doc["cineyml_version"].text() != "1.1":
         doc["cineyml_version"].fail('Erwartet wird das Projektformat "1.1".')
     info = doc["project"]
@@ -54,7 +56,11 @@ def open_project(directory: str | None) -> Project:
     info["id"].text()
     info["title"].text()
     files = doc["files"]
-    files.fields(("screenplay", "timeline", "assets"))
+    files.fields(("screenplay", "timeline", "assets"), ("generation", "runs_dir"))
+    if "generation_profile" in doc.value:
+        doc["generation_profile"].text()
+        if "generation" not in files.value:
+            files.fail("generation_profile benötigt files.generation.")
     for name in files.value:
         resolve(root, files[name])
     storage = doc["storage"]

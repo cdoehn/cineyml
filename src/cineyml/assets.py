@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile
 from uuid import uuid4
 
 from .media import Media, fingerprint, probe
-from .project.data import Field, ProjectError, load_yaml, write_yaml
+from .project.data import Field, ProjectError, load_yaml, sync_directory, write_yaml
 from .project.loader import Project
 from .project.paths import resolve
 
@@ -93,12 +93,27 @@ class Candidate:
 def _candidate(project, asset, record):
     record.fields(
         ("id", "path", "sha256", "size_bytes", "mime_type", "origin", "created_at"),
-        ("width", "height", "duration", "fps", "audio_fps", "channels", "codec", "audio_codec"),
+        (
+            "width",
+            "height",
+            "duration",
+            "fps",
+            "audio_fps",
+            "channels",
+            "codec",
+            "audio_codec",
+            "run",
+        ),
     )
     record["id"].text()
     record["mime_type"].text()
-    if record["origin"].text() != "imported":
-        record["origin"].fail("Version 1.0 erwartet imported.")
+    if record["origin"].text() == "generated":
+        if "run" not in record.value or not re.fullmatch(
+            r"run-[A-Za-z0-9_-]+", record["run"].text()
+        ):
+            record.fail("Ein erzeugter Kandidat benötigt eine gültige Lauf-ID.")
+    elif record.value["origin"] != "imported" or "run" in record.value:
+        record["origin"].fail("Erwarte imported ohne Lauf oder generated mit Lauf.")
     _timestamp(record["created_at"])
     record["size_bytes"].positive(integer=True)
     if not re.fullmatch("[0-9a-f]{64}", record["sha256"].text()):
@@ -197,17 +212,20 @@ class Catalog:
         self._save()
         return candidate.id
 
-    def add(self, name: str, source: Path):
+    def add(self, name: str, source: Path, *, run_id=None, candidate_id=None):
         asset = self.get_asset(name)
         kind = asset["kind"].text()
         source = source.resolve()
         media = probe(source)
         if not media.fits(kind):
             asset["kind"].fail(f"Quelle passt nicht zur Medienart {kind} des Assets „{name}“.")
-        identifier = "cand-" + uuid4().hex
+        identifier = candidate_id or "cand-" + uuid4().hex
+        if identifier in self.candidates or not re.fullmatch(r"cand-[0-9a-f]{32}", identifier):
+            raise ProjectError("Die Kandidaten-ID ist ungültig oder bereits vergeben.")
         project = self.project
         reuse = (
-            source.is_relative_to(project.media)
+            run_id is None
+            and source.is_relative_to(project.media)
             and not self.registered(source)
             and not any(p.is_file() and source.samefile(p) for p in project.direct)
         )
@@ -241,6 +259,7 @@ class Catalog:
                 # Ein bereits vorhandener Name wird niemals überschrieben.
                 os.link(temporary, target)
                 created = True
+                sync_directory(target.parent)
             size, digest = fingerprint(target)
             record = {
                 "id": identifier,
@@ -248,12 +267,23 @@ class Catalog:
                 "sha256": digest,
                 "size_bytes": size,
                 "mime_type": media.mime,
-                "origin": "imported",
+                "origin": "generated" if run_id else "imported",
+                **({"run": run_id} if run_id else {}),
                 "created_at": _now(),
                 **media.properties,
             }
-            asset.value["candidates"] = [*asset.value["candidates"], record]
-            self._save()
+            previous = asset.value["candidates"]
+            asset.value["candidates"] = [*previous, record]
+            try:
+                self._save()
+            except BaseException:
+                asset.value["candidates"] = previous
+                raise
+            created = False
+            candidate = _candidate(project, asset, Field(record, self.manifest.file))
+            self.candidates[identifier] = candidate
+            self.paths[target] = candidate
+            self.files[_identity(target)] = candidate
         except BaseException:
             if created:
                 target.unlink(missing_ok=True)

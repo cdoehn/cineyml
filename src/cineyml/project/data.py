@@ -161,6 +161,15 @@ def write_yaml(path: Path, data: dict):
             out.flush()
             os.fsync(out.fileno())
         os.replace(temporary, path)
+        sync_directory(path.parent)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
+
+
+def sync_directory(path: Path):
+    directory = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)

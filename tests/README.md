@@ -1,4 +1,19 @@
-# Die Abnahme von CineYML 1.0 wiederholen
+# Die Abnahme von CineYML 1.1 wiederholen
+
+## Medienproduktion in 1.1
+
+Für den vollen Umfang verwende die [Csound-Installation](../README.md#produktion) und setze `CINEYML_REQUIRE_CSOUND=1`. Ohne das optionale Programm überspringt der lokale Testlauf die Synthesetests, sofern diese Variable fehlt. In GitHub Actions sind sie Pflicht. Die Anbieterprüfungen verwenden simulierte Antworten und lokal erzeugte Medien.
+
+| Fälle | Prüfung | Dateien |
+| --- | --- | --- |
+| AK-04, AK-05, AK-07, AK-08, AK-09, AK-18 | Prompts, Aufträge, neun Bilder, Start- und Endbilder, Referenzen, Sprachtext und Ton | [Anbieter](test_providers.py) |
+| AK-11, AK-12, AK-13, AK-14, AK-20, AK-21 | Freigabe, Kontowechsel, unterbrochene Abholung, Schutz von Zugangsdaten, Teilerfolg und frühere Laufdaten | [Läufe](test_production.py), [Anbieter](test_providers.py) |
+| AK-23, AK-24 | Zusätzliche Kling-Optionen, Mehrbildelemente für Figuren und Szenen und kontogebundene Löschbestätigung | [Anbieter](test_providers.py) |
+| AK-26 | WAV-Aufnahmen, Wechsel der gemessenen Frequenz nach Freigabe, Leitmotiv, Sample und unerlaubter Laufzeitzugriff | [Synthese](test_synthesis.py) |
+| AK-34, AK-56 | Kostenbindung vor dem Versand, unklare Annahme, Ablehnung, Budgetgrenze und Serie ohne neues Ergebnis | [Läufe](test_production.py) |
+| 1.1-13 | Übernahme eines 1.0-Films, neuer Take im fertigen Film und Folgeauftrag, Abgleich mit dem Restbudget | [Abnahmefilm](test_acceptance.py) |
+
+## Weiterhin gültige Basis aus 1.0
 
 Die [Prüffälle in SpecRoad](../spec/spec/tests/) legen fest, welches Verhalten zählt. Diese Übersicht zeigt, welche Tests die Fälle für 1.0 untersuchen. Für spätere Versionen gelten zusätzliche Anforderungen. Ein Eintrag in dieser Tabelle allein belegt kein erfolgreiches Ergebnis.
 

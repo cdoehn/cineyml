@@ -22,10 +22,21 @@ jobs:
       - name: Ubuntu-Pakete und CineYML installieren
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends python3.14-venv ffmpeg
+          sudo apt-get install -y --no-install-recommends python3.14-venv ffmpeg bubblewrap strace
           /usr/bin/python3.14 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/python" -m pip install '.[dev]'
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Csound 7 für die lokale Synthese prüfen und bereitstellen
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o csound.zip \
+            https://github.com/csound/csound/releases/download/7.0.0/csound-linux-minimal-x86_64-7.0.0.zip
+          echo 'f74e897cbd1f266d85aaa0dc9d331dfb8fe4b976d8724b44aefe7eb5f4f6a43f  csound.zip' | sha256sum --check
+          python -m zipfile -e csound.zip synth
+          folder="$RUNNER_TEMP/synth/csound-linux-minimal-x86_64-7.0.0"
+          chmod +x "$folder/csound"
+          echo "$folder" >> "$GITHUB_PATH"
+          echo "CINEYML_REQUIRE_CSOUND=1" >> "$GITHUB_ENV"
       - name: Format und statische Prüfung
         run: |
           ruff format --check src tests tools example

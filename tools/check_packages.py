@@ -25,6 +25,7 @@ def verify_member(name: str):
         ".js",
         ".html",
         ".css",
+        ".csd",
         ".cfg",
         "",
     }:
@@ -73,6 +74,9 @@ def check_packages(directory: Path):
             "LICENSE",
             "pyproject.toml",
             "example/bahnhof.py",
+            "example/produktion.py",
+            "example/gong.csd",
+            "example/motiv.csd",
             "spec/specroad.json",
             "spec/generated/CineYML.html",
             "spec/generated/CineYML-Implementierungsplan.html",

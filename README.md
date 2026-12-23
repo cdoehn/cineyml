@@ -1,6 +1,6 @@
 # CineYML
 
-[![Version 1.0.0](https://img.shields.io/badge/Release-1.0.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v1.0.0)
+[![Version 1.1.0](https://img.shields.io/badge/Release-1.1.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v1.1.0)
 [![Prüfungen auf main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Entwicklung auf dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
@@ -8,9 +8,9 @@
 [![FFmpeg 8.0.1](https://img.shields.io/badge/FFmpeg-8.0.1-237A34?logo=ffmpeg&logoColor=white)](#umgebung-pruefen)
 [![SpecRoad 1.2.0](https://img.shields.io/badge/SpecRoad-1.2.0-5937A4)](spec/README.md)
 
-CineYML schneidet aus lokalen Bildern, Videos und Tonaufnahmen einen Film. Im Drehbuch beschreibst du die Geschichte. Die Schnittliste legt fest, was wann zu sehen und zu hören ist. So kannst du eine Szene umstellen, ohne Bilddateien umzubenennen oder die Tonspur von Hand zu verschieben.
+Mit Version 1.1 kannst du neue Varianten über Csound, Kling und ElevenLabs erzeugen und das Budget für jeden Auftrag prüfen. CineYML schneidet aus lokalen Bildern, Videos und Tonaufnahmen einen Film. Im Drehbuch beschreibst du die Geschichte. Die Schnittliste legt fest, was wann zu sehen und zu hören ist. So kannst du eine Szene umstellen, ohne Bilddateien umzubenennen oder die Tonspur von Hand zu verschieben.
 
-**Version 1.0.0** arbeitet mit Filmprojekten im Format `1.1`. Du kannst allein, im Team oder mit Codex an den YAML-Dateien arbeiten. Das Storyboard zeigt den Schnitt schon vor dem ersten Import. Ein Animatic lässt dich Entwurfsbilder sichten, bevor du sie für den Film freigibst. Vorschau und Film entstehen lokal als getrennte MP4-Dateien mit H.264-Bild und AAC-Ton.
+**Version 1.1.0** arbeitet mit Filmprojekten im Format `1.1`. Du kannst allein, im Team oder mit Codex an den YAML-Dateien arbeiten. Das Storyboard zeigt den Schnitt schon vor dem ersten Import. Ein Animatic lässt dich Entwurfsbilder sichten, bevor du sie für den Film freigibst. Vorschau und Film entstehen lokal als getrennte MP4-Dateien mit H.264-Bild und AAC-Ton.
 
 [Installation](#installation) · [Verfügbare Befehle](#verfuegbar) · [Filmprojekt ab 1.0](#filmprojekt) · [Beispiel am Bahnhof](#bahnhof) · [Produktion ab 1.1](#produktion) · [Entwicklung und CI](#entwicklung)
 
@@ -21,7 +21,7 @@ Verwende Ubuntu 26.04 LTS und das mitgelieferte Python 3.14.x. Die virtuelle Umg
 ```bash
 sudo apt update
 sudo apt install git python3.14-venv ffmpeg
-git clone --branch v1.0.0 --depth 1 https://github.com/cdoehn/cineyml.git
+git clone --branch v1.1.0 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -32,15 +32,15 @@ cineyml doctor
 
 Falls du das Repository schon hast, beginne in dessen Stammverzeichnis mit dem Anlegen der Umgebung. Öffnest du später ein neues Terminal, genügt dort `source .venv/bin/activate`. Danach funktioniert `cineyml` auch außerhalb des Quellordners. Mit `deactivate` verlässt du die Umgebung.
 
-Für die reine CLI-Installation gibt es beim [GitHub-Release](https://github.com/cdoehn/cineyml/releases/tag/v1.0.0) das Wheel `cineyml-1.0.0-py3-none-any.whl`. Lade die Datei und `SHA256SUMS` in einen neuen Ordner, aktiviere dort eine Python-3.14-Umgebung und prüfe das Paket vor der Installation.
+Für die reine CLI-Installation gibt es beim [GitHub-Release](https://github.com/cdoehn/cineyml/releases/tag/v1.1.0) das Wheel `cineyml-1.1.0-py3-none-any.whl`. Lade die Datei und `SHA256SUMS` in einen neuen Ordner, aktiviere dort eine Python-3.14-Umgebung und prüfe das Paket vor der Installation.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
-python -m pip install ./cineyml-1.0.0-py3-none-any.whl
+python -m pip install ./cineyml-1.1.0-py3-none-any.whl
 cineyml doctor
 ```
 
-Das Quellpaket `cineyml-1.0.0.tar.gz` enthält zusätzlich das Bahnhofsbeispiel, die Tests und das SpecRoad-Projekt. Die Installation benötigt die YAML-Bibliothek `ruamel.yaml`. Nach der Installation funktionieren die Projektbefehle ohne Netzverbindung.
+Das Quellpaket `cineyml-1.1.0.tar.gz` enthält zusätzlich das Bahnhofsbeispiel, die Tests und das SpecRoad-Projekt. Die Installation benötigt die YAML-Bibliothek `ruamel.yaml`. Schnitt, Prüfung und Vorschau funktionieren offline. Die optionalen Produktionsadapter benötigen die unten beschriebenen Werkzeuge oder ein Konto beim jeweiligen Dienst.
 
 <a id="verfuegbar"></a>
 ## Heute verfügbare CLI
@@ -307,28 +307,203 @@ cineyml --project ../bahnhof-probe audio analyze assets/media/sounds
 Jede Zeile enthält Dateinamen, Dauer in Sekunden, integrierte Lautheit in LUFS und den höchsten Sample-Pegel in dBFS. Die Aufnahmen und Projektdateien bleiben unverändert. Fehlt der Ordner, führt ein Link nach außen oder enthält der Ordner keine lesbaren WAV-Dateien, endet der Befehl mit einer Fehlermeldung. Auch eine einzelne unlesbare WAV-Datei wird gemeldet.
 
 <a id="produktion"></a>
-## Geplant ab 1.1 · Medienproduktion
+## Medienproduktion mit Version 1.1
 
-Ein Prompt beschreibt das gewünschte Ergebnis. Ein Auftrag verbindet Eingaben, Ziel-Asset und Verfahren. Ein Lauf protokolliert die konkrete Ausführung. Lokale Synthese mit Csound verwendet eine separate `.csd`-Datei. Für bereits vorhandenen Ton ist Csound entbehrlich.
+Ein **Prompt** beschreibt Inhalt und Stil. Ein **Auftrag** bestimmt Ziel-Asset, Eingaben und Anzahl. Ein **Profil** wählt Modell, Konto, Stimme oder Klangprogramm. Ein **Lauf** hält die konkrete Ausführung fest. Auch die neueste Variante kommt erst nach Auswahl und Freigabe in den Film.
+
+**Bestehende Projekte aus CineYML 1.0** lassen sich direkt weiter schneiden. Nur für die Produktion ergänzt du in `cineyml.yml` die beiden Dateiverweise unter dem vorhandenen `files` und wählst das Profil auf der obersten Ebene.
+
+```yaml
+files:
+  screenplay: screenplay.yml
+  timeline: timeline.yml
+  assets: assets/manifest.yml
+  generation: generation.yml
+  runs_dir: generation-runs
+generation_profile: default
+```
+
+`runs_dir` und `generation_profile` haben die gezeigten Standardwerte. Behalte das Laufverzeichnis zusammen mit dem Film. Die Kostenübersicht liest diese Historie. Setze weder den Ordner noch die Laufdateien zurück, solange Bestellungen offen sind. Nimm die Textdateien samt `.csd` und Laufdaten ins Git auf. Kandidaten, Samples und Ausgabeordner bleiben ausgeschlossen.
+
+### Aufträge und Läufe bedienen
+
+Alle folgenden Aufrufe akzeptieren vor dem Befehl `--project ORDNER`. Ganz am Ende liefert `--json` einen maschinenlesbaren Bericht mit englischen Schlüsseln. Ohne diese Option erscheinen Listen und Status als lesbarer Text, Details und Probeläufe mit den aufgelösten Feldern. `--help` oder `-h` zeigt an jeder Befehlsstufe die Hilfe.
 
 | Aufruf | Zweck und Folgen |
 | --- | --- |
-| `cineyml prompt list` | Listet die beschriebenen Prompts auf. |
-| `cineyml prompt show <prompt-id>` | Zeigt einen einzelnen Prompt anhand seiner Kennung. |
-| `cineyml job list` | Listet die definierten Produktionsaufträge auf. |
-| `cineyml job show <job-id>` | Zeigt Eingaben und Ziel des Auftrags. |
-| `cineyml generate <job-id> --dry-run` | Prüft und zeigt die konkrete Anfrage mit Eingaben, Adapter, Parametern, Kandidatenzahl und gegebenenfalls Budget. Dabei wird kein Auftrag versandt und kein Klangprogramm ausgeführt. |
-| `cineyml generate <job-id>` | Startet die Ausführung. Onlineaufträge können Geld kosten. Erfolgreiche Ergebnisse werden als Kandidaten registriert. Auswahl und Freigabe bleiben getrennt. |
-| `cineyml run status <run-id>` | Zeigt den Laufzustand. Mit `--json` ist der Bericht maschinenlesbar. |
-| `cineyml run costs` | Trennt gemeldete Kosten, Schätzungen und offene Beträge nach Währung, Dienst, Auftrag und Lauf. Unbekannte Preise bleiben sichtbar. |
-| `cineyml run resume <run-id>` | Prüft bereits gesendete Aufträge beim ursprünglichen Konto und holt ausstehende Ergebnisse ab. Eine ungeklärte Bestellung wird nicht blind erneut versandt. |
+| `cineyml prompt list` | Listet IDs und Arten aller Prompts. |
+| `cineyml prompt show <prompt-id>` | Zeigt die Definition mit Text, optionalem Negativtext und Tags. |
+| `cineyml job list` | Listet die Auftrags-IDs und Operationen. |
+| `cineyml job show <job-id>` | Zeigt den gespeicherten Auftrag vor Auflösung der Eingaben. |
+| `cineyml generate <job-id> --dry-run` | Prüft Profil, Eingaben und Betriebsbereitschaft. Zeigt die konkrete Anfrage und das Budget. Schreibt keine Laufdatei, führt kein Klangprogramm aus und sendet nichts. |
+| `cineyml generate <job-id>` | Startet einen neuen Lauf mit eigener ID. Onlineaufträge können Geld kosten. Lokale Synthese oder erfolgreiche Downloads erzeugen Kandidaten. |
+| `cineyml run status <run-id>` | Liest den gespeicherten Lauf ohne Netzwerkzugriff. `--json` zeigt auch den früheren Prompt, die tatsächlichen Eingaben, die Bestellungen und ihre Zeitpunkte. |
+| `cineyml run costs` | Trennt tatsächliche Kosten, offene Beträge und Schätzungen nach Währung. Zeigt die Bestellungen je Dienst, Konto, Auftrag und Lauf. |
+| `cineyml run resume <run-id>` | Fragt einen übermittelten Auftrag beim ursprünglichen Konto ab und holt ausstehende Ergebnisse. Nach einem erfolgreichen Teilauftrag können bis zur gewünschten Anzahl weitere kostenpflichtige Bestellungen folgen. |
 
-Ein Beispiel für einen Probelauf ist `cineyml generate station-wide --dry-run`, wenn der Auftrag im Filmprojekt `station-wide` heißt. Die tatsächliche Ausführung ist ein eigener, bewusster Schritt.
+Jeder Aufruf von `generate` ohne `--dry-run` ist ein neuer Produktionswunsch. Verwende nach einer Unterbrechung die vorhandene Lauf-ID mit `run resume`. Während der Produktion schützt eine Schreibsperre im Filmordner die Kostenbindung und das Manifest. Gleichzeitige Änderungen im selben Projekt werden abgewiesen.
+
+### Ein eigenes Klangprogramm ausprobieren
+
+Das [Beispiel](example/produktion.py) ergänzt die Bahnhofsszene um [einen Gong](example/gong.csd) und [ein Leitmotiv](example/motiv.csd). Die Aufträge stammen direkt aus dem SpecRoad-Projekt. Die Synthese verwendet das offizielle [Csound-7.0.0-Paket für Linux x86-64](https://github.com/csound/csound/releases/tag/7.0.0). Dafür werden auf Ubuntu 26.04 die Werkzeuge `bubblewrap` und `strace` benötigt. Der Schnitt bereits vorhandener WAV-Dateien funktioniert ohne diese Erweiterung.
+
+Wechsle ins Quellverzeichnis und aktiviere die virtuelle Umgebung. Der folgende Ablauf legt die Csound-Dateien unter `.local` im Werkzeug-Repository ab.
+
+```bash
+sudo apt install bubblewrap strace curl
+mkdir -p .local
+curl -fLsS https://github.com/csound/csound/releases/download/7.0.0/csound-linux-minimal-x86_64-7.0.0.zip -o .local/csound.zip
+echo 'f74e897cbd1f266d85aaa0dc9d331dfb8fe4b976d8724b44aefe7eb5f4f6a43f  .local/csound.zip' | sha256sum --check
+python -m zipfile -e .local/csound.zip .local
+chmod +x .local/csound-linux-minimal-x86_64-7.0.0/csound
+export PATH="$PWD/.local/csound-linux-minimal-x86_64-7.0.0:$PATH"
+python example/produktion.py ../bahnhof-ton
+cd ../bahnhof-ton
+cineyml job list
+cineyml generate job-station-gong --dry-run
+cineyml generate job-station-gong
+cineyml generate job-main-motif
+cineyml asset show station-gong
+```
+
+Höre die WAV-Dateien unter `assets/media/sounds` und `assets/media/music` an. Ersetze in der nächsten Zeile `KANDIDAT` durch die gewünschte ID. Das Beispiel lässt den Gong bei Sekunde 3,4 erklingen. Das Leitmotiv steht für eine spätere Verwendung bereit.
+
+```bash
+cineyml asset select station-gong KANDIDAT
+cineyml asset approve station-gong
+cineyml render --animatic
+```
+
+Für eine zweite Variante änderst du in `generation.yml` den Wert `frequency_hz` von 440 auf 220 und startest denselben Auftrag erneut. Die bisherige Freigabe bleibt bestehen.
+
+`sound.synthesize` verwendet das Programm aus `content.program` und die gleichnamige Zuordnung unter `profiles.default.routes.sound.synthesize.programs`. Das Ziel-Asset ist `sound` oder `music`. Numerische `parameters` werden als Orchester- und Partiturmakros übergeben. `$frequency_hz`, `$tempo_bpm`, `$duration_seconds` aus `requirements` und die ab eins gezählte Variante `$take` sind Beispiele. Ein leeres `CsOptions` überlässt die WAV-Ausgabe dem Adapter. Über `inputs` deklarierte, freigegebene `source_audio`-Assets sind im isolierten Prozess in Listenreihenfolge als `sample_1`, `sample_2` usw. verfügbar. Projektfremde Dateien und fremde Ausgaben sind gesperrt. Schlägt die Isolierung oder Zugriffskontrolle fehl, entsteht kein Kandidat.
+
+### Onlineaufträge konfigurieren
+
+Das folgende Beispiel für `generation.yml` benötigt ein deklariertes Bild-Asset `station-wide`. Die Zahlen sind ein Rechenbeispiel. Ersetze sie vor einem echten Auftrag durch belastbare Preisobergrenzen deines Tarifs. Die Währung muss mit der Abrechnung übereinstimmen.
+
+```yaml
+budget: {EUR: "20.00"}
+prompts:
+  - id: bahnsteig
+    type: image
+    text: Bahnhofsvorplatz bei Nacht, Licht fällt aus den hohen Fenstern.
+    negative_text: Keine sichtbaren Schriftzüge.
+    tags: [aussen, nacht]
+jobs:
+  - id: ansicht
+    operation: image.generate
+    target_asset: station-wide
+    prompt: bahnsteig
+    candidate_count: 9
+    budget: {EUR: "12.00"}
+    requirements: {aspect_ratio: "16:9"}
+profiles:
+  default:
+    routes:
+      image.generate:
+        adapter: kling
+        account: studio
+        model: kling-3.0-omni
+        parameters: {resolution: 2k}
+        pricing: {currency: EUR, maximum: "3.00", estimate: "2.50"}
+      video.generate:
+        adapter: kling
+        account: studio
+        model: kling-3.0-omni
+        parameters: {resolution: 1080p, audio: "off"}
+      speech.generate:
+        adapter: elevenlabs
+        account: ton
+        model: eleven_multilingual_v2
+        output_format: wav
+      sound.generate:
+        adapter: elevenlabs
+        account: ton
+        model: eleven_text_to_sound_v3
+        output_format: wav
+      music.generate:
+        adapter: elevenlabs
+        account: ton
+        model: music_v2
+        output_format: wav
+    voices:
+      mara-main:
+        adapter: elevenlabs
+        account: ton
+        external_voice_id: ID_AUS_DEINEM_KONTO
+```
+
+`account` ist ein lokaler Name aus Kleinbuchstaben, Ziffern und Bindestrichen, beginnend mit einem Buchstaben. Verwende für jedes Anbieter-Konto eine eigene dauerhafte Kennung. Hinterlege die Zugangsdaten ausschließlich in der Umgebung des Prozesses. Das Beispiel erwartet `CINEYML_KLING_STUDIO_TOKEN` für den [Kling-API-Schlüssel](https://kling.ai/document-api/api/get-started/authentication) und `CINEYML_ELEVENLABS_TON_API_KEY` für ElevenLabs. Die Kontokennung erscheint in Großbuchstaben mit Unterstrichen anstelle von Bindestrichen. Speichere keine Schlüssel in Prompts, Profilen, URLs, Shell-Skripten oder Git.
+
+```bash
+cineyml validate --full
+cineyml prompt show bahnsteig
+cineyml job show ansicht
+cineyml generate ansicht --dry-run --json
+cineyml run costs --json
+```
+
+`validate` prüft die Projektkonfiguration und freigegebenen Eingaben ohne Anmeldung. Ein konkreter Probelauf prüft zusätzlich die lokale Verfügbarkeit der Zugangsdaten. Die Gültigkeit beim Dienst, Tarifrechte und das tatsächliche Guthaben kann er offline nicht feststellen. Nur `cineyml generate ansicht` bestellt die Bilder. Die übrigen Beispielrouten brauchen beim gezeigten Filmlimit vor einer Bestellung jeweils ihre eigene `pricing`-Angabe.
+
+| Operation | Vorgaben für die Route und den Auftrag |
+| --- | --- |
+| `image.generate` | [Kling Omni Image](https://kling.ai/document-api/apiReference/model/OmniImage) mit Text oder bis zu zehn Referenzbildern und Elementen zusammen. Optionale Auflösung `1k`, `2k` oder `4k`. CineYML fordert bis zu vier Einzelbilder je Bestellung an. |
+| `video.generate` | [Kling Omni Video](https://kling.ai/document-api/api/video/3-0-omni/video-omni) mit Text, Startbild, optionalem Endbild, Referenzbildern und optional einem Referenzvideo. Dauer als `duration_seconds` von 3 bis 15 ganzen Sekunden, standardmäßig 5. Auflösung `720p`, `1080p` oder `4k`, Ton `off` oder `native`. |
+| `speech.generate` | [ElevenLabs Sprache](https://elevenlabs.io/docs/api-reference/text-to-speech/convert). Der Auftrag benennt `voice: mara-main` sowie optional `content: {dialogue: dialogue-001}` oder `content: {text: "Der Zug kommt!"}`. Ohne `content` gilt der Prompttext. Ein Dialog kann die Stimme aus der Figur übernehmen. |
+| `sound.generate` | [ElevenLabs Geräusche](https://elevenlabs.io/docs/api-reference/text-to-sound-effects/convert) mit `requirements: {duration_seconds: 12, loop: true}`. Möglich sind 0,5 bis 30 Sekunden. Ohne Dauer bestimmt der Dienst die Länge. |
+| `music.generate` | [ElevenLabs Musik](https://elevenlabs.io/docs/api-reference/music/compose) mit optionalen 3 bis 600 Sekunden in Millisekundenschritten. |
+
+Der Prompttyp entspricht jeweils dem Wort vor `.generate`. Bei ElevenLabs wird standardmäßig `wav_44100` verwendet, ebenso bei `wav`. `mp3` wählt `mp3_44100_128`. Die Verfügbarkeit hängt vom Tarif ab. Mehrere Takes erhalten jeweils eine eigene Datei.
+
+Für `reference_video` benötigt Kling eine abrufbare URL. CineYML verwendet ausschließlich eine bereits von demselben Kling-Konto erzeugte und lokal freigegebene Variante. Vor der Bestellung ruft der Adapter das frühere Ergebnis neu ab und vergleicht die Bytes. Bei abgelaufenem oder verändertem Inhalt stoppt der Vorgang. Ein importierter Clip lässt sich weiterhin lokal schneiden. Es gibt keinen automatischen Upload zu einem weiteren Dienst.
+
+`inputs` ist eine geordnete Liste von Zuordnungen wie `{role: reference_image, asset: station-wide}`. Für Kling stehen auch `start_image`, `end_image` und beim Video `reference_video` zur Verfügung. Benutze freigegebene PNG- oder JPEG-Bilder mit mindestens 300 Pixeln je Seite und höchstens 10 MB. Der Adapter prüft Rollen, Maße und Kombinationen. Wähle eine unterstützte Auflösung und ein Seitenverhältnis. Exakte Pixelvorgaben wie `width` und `height` weist diese Route vor dem Versand zurück. Die Anmeldung und der Abruf erfolgen über die Singapur-API von Kling. Der Download erhält keinen Anmeldeschlüssel.
+
+### Figuren und Szenen als Kling-Elemente verwenden
+
+Das Projekt kann [Kling-Mehrbildelemente](https://kling.ai/document-api/api/video/3-0-omni/elements) für Figuren und Szenen anlegen. Ergänze `elements` auf der obersten Ebene von `generation.yml`. Gib eine bestehende Figuren-ID oder bei `kind: scene` eine Szenen-ID an. Die erste Referenz ist die Vorderansicht. Ein bis drei weitere freigegebene Bilder zeigen andere Ansichten. Bei einem Budget ergänze `element_pricing` nach demselben Muster wie `pricing` in der Bildroute.
+
+```yaml
+elements:
+  - id: mara
+    kind: character
+    local_id: figur-mara
+    name: Mara
+    description: Mara mit rotem Schal
+    references: [mara-front, mara-seite]
+```
+
+| Aufruf | Wirkung |
+| --- | --- |
+| `cineyml element list` | Zeigt die lokalen Zuordnungen im gewählten Konto. |
+| `cineyml element show <alias>` | Zeigt Drehbuch-ID, Kontokennung und externe ID oder den offenen Lauf. |
+| `cineyml element create <alias>` | Erstellt ein Element über die Kling-Bildroute. `--dry-run` prüft nur die Anfrage. |
+| `cineyml element delete <alias> --confirm <account>:<element-id>` | Löscht die bestätigte externe Zuordnung unwiderruflich beim Dienst. `--dry-run` prüft die Bestätigung ohne Versand. Drehbuch, Kandidaten und frühere Laufbelege bleiben erhalten. |
+
+Prüfe zuerst `cineyml element create mara --dry-run`. Sobald die Anlage erfolgreich abgeschlossen ist, kann ein Bild- oder Videoauftrag über `elements: [mara]` dieselbe Figur wiederverwenden. Eine Zuordnung gilt nur beim ursprünglichen Konto. Für eine geänderte Fassung lege ein weiteres Element mit eigenem Alias an. Der Adapter bietet keine direkte Bearbeitung bestehender externer Elemente.
+
+### Laufstatus, Abbruch und Budget verstehen
+
+`generation-runs/<run-id>.yml` enthält die tatsächliche Definition mit Eingaben, Profil, Modell, Bestellungen, SHA-256-Werten und Ergebnissen. Bei `keep_response: true` speichert die Route zusätzlich eine Zusammenfassung aus Status, Ergebnisanzahl und erlaubten Nutzungsfeldern. Zugangsdaten und signierte Downloadlinks gehören nicht in die Laufhistorie.
+
+| Status | Bedeutung und nächster Schritt |
+| --- | --- |
+| `created` | Der Lauf wurde angelegt. Bei Abbruch vor dem Versand beendet `run resume` den Lauf ohne Bestellung. |
+| `submission_unknown` | Die Annahme ist ungeklärt. Nur mit `run resume` abgleichen. Ohne eindeutige Rückmeldung bleibt der Betrag gebunden. Bei verlorener synchroner ElevenLabs-Antwort ist keine automatische Zuordnung möglich. |
+| `submitted`, `running` | Die Bestellung wurde bestätigt oder läuft. Später `cineyml run resume LAUF-ID` verwenden. |
+| `completed` | Die gewünschten Ergebnisse wurden übernommen. Mit `asset show` sichten und anschließend einzeln auswählen und freigeben. |
+| `partially_completed` | Erfolge bleiben registriert. Die Laufdatei nennt die Fehler. Prüfe vor einem neuen Auftrag die bereits vorhandenen Varianten. |
+| `failed` | Es wurde kein verwertbarer Kandidat übernommen. Prüfe Fehler und Kosten vor einem neuen Auftrag. |
+
+Der Vorgang endet bei einem offenen Versand, einem Fehler oder einer abgeschlossenen Bestellung ohne neue Ergebnisse. `generate` und `run resume` melden Fehler, Teilerfolge und unklare Annahmen mit Exitcode 1. Statusabfragen lesen die vorhandenen Daten und lösen keine Bestellung aus.
+
+Für jeden Teilauftrag gilt die Obergrenze `maximum` der Route. Selbst ein einzelner Teilauftrag kann mehrere Varianten liefern. Bei einem Limit von 20 Euro, 12 Euro Istkosten und 5 Euro offen bleiben 3 Euro. Eine Schätzung allein genügt unter einem Limit nicht. Ohne belastbare Obergrenze oder bei unklarer offener Höhe sperrt CineYML weitere Bestellungen im betroffenen Budget. Für eine Währung ohne festgelegtes Limit besteht keine Kostengrenze. Eine bestätigte Ablehnung löst die Bindung. Ein gemeldeter Istbetrag ersetzt sie genau einmal. Auch ein fertiger Take kann finanziell offen bleiben, etwa wenn der Dienst nur Verbrauchseinheiten meldet. Das Budget beruht auf den hinterlegten Preisgrenzen und den lokalen Laufdaten. Es ersetzt keine Ausgabensperre beim Anbieter.
 
 <a id="entwicklung"></a>
 ## Entwicklung und CI
 
-Die [Abnahme für Version 1.0](tests/README.md) verbindet die 28 Prüffälle aus SpecRoad mit den ausführbaren Tests und den reproduzierbaren Medienrezepten.
+Die [Abnahme für 1.0 und 1.1](tests/README.md) verbindet die Prüffälle in SpecRoad mit den ausführbaren Tests und den reproduzierbaren Medienrezepten. Die GitHub-CI installiert auch Csound 7 und verlangt die echte lokale Synthese. Alle externen Anfragen werden in den Tests simuliert.
 
 Der Entwicklungszweig ist `dev`. Installiere für die Mitarbeit in der aktivierten Umgebung auch die Prüfwerkzeuge. Führe die Tests nach jeder Änderung mit dem frisch installierten Paket aus.
 

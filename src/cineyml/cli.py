@@ -9,6 +9,10 @@ from pathlib import Path
 from .assets import Catalog
 from .cut import arrange
 from .diagnostics import environment_report
+from .generation.adapters import protected
+from .generation.cli import production_commands
+from .generation.ledger import Ledger, locked
+from .generation.model import Production
 from .output.analysis import analyze
 from .output.render import render
 from .project.create import create
@@ -62,6 +66,12 @@ def validate(args):
     project = open_project(args.project)
     shots, notes, scenes = resolve_clips(project, "validate", full=args.full)
     mix(arrange(project, shots, notes))
+    Production(project).validate()
+    if (
+        "generation" in project.manifest.value["files"]
+        or "runs_dir" in project.manifest.value["files"]
+    ):
+        Ledger(project).all()
     for note in notes:
         print(note)
     project.check_git()
@@ -133,6 +143,13 @@ def storyboard(args):
 
 def manage_assets(args):
     project = open_project(args.project)
+    if args.action in ("import", "select", "approve"):
+        with locked(project):
+            return _manage_assets(project, args)
+    return _manage_assets(project, args)
+
+
+def _manage_assets(project, args):
     catalog = Catalog(project)
     if args.action == "import":
         catalog.get_asset(args.id)
@@ -262,6 +279,7 @@ def main(argv: list[str] | None = None) -> int:
         title="Befehle", metavar="BEFEHL", required=True, dest="command"
     )
     asset_commands(commands)
+    production_commands(commands)
     sound = commands.add_parser(
         "audio",
         prog="cineyml audio",
@@ -377,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
         args.project = args.locations[0] if args.locations else getattr(args, "directory", None)
         return args.handler(args)
     except ProjectError as exc:
-        print(f"Fehler – {exc}", file=sys.stderr)
+        print(protected(f"Fehler – {exc}"), file=sys.stderr)
         return 1
     except OSError as exc:
         print(f"Fehler – Dateizugriff fehlgeschlagen (Systemfehler {exc.errno}).", file=sys.stderr)

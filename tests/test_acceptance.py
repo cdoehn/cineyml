@@ -1,14 +1,107 @@
 """Abnahme des lokalen Projekts mit reproduzierbaren Bild- und Tonrezepten."""
 
 import json
+import os
 import subprocess
+from unittest.mock import patch
 
 from material import MANIFEST, MaterialCase
 from test_audio import magnitude, waveform
 from test_render import pixels, streams
 
+from cineyml.generation.engine import Engine
+from cineyml.project.loader import open_project
+
 
 class OfflineFilm(MaterialCase):
+    def test_new_take_in_film_and_next_request(self):
+        """1.1-13. Ein 1.0-Projekt übernimmt erst nach Freigabe den neuen Take."""
+        settings = self.get()
+        settings["render"].update(width=128, height=72)
+        self.put("cineyml.yml", settings)
+        first = self.material("rot.png", "color=red:s=640x360:d=0.1")
+        second = self.material("blau.png", "color=blue:s=640x360:d=0.1")
+        old = self.register("ort", first)
+        self.approve("ort", old)
+        self.scene({"asset": "ort"}, duration=1)
+        movie = self.root / "output/film.mp4"
+        self.cli("render")
+        original = pixels(movie)
+        self.assertGreater(original[0], 200)
+        settings["files"]["generation"] = "generation.yml"
+        self.put("cineyml.yml", settings)
+        route = dict(
+            adapter="kling",
+            account="studio",
+            model="kling-3.0-omni",
+            pricing={"maximum": 3, "currency": "EUR"},
+        )
+        job = dict(
+            id="new", operation="image.generate", candidate_count=1, target_asset="ort", prompt="p"
+        )
+        self.put(
+            "generation.yml",
+            dict(
+                budget={"EUR": 3},
+                profiles={"default": {"routes": {"image.generate": route}}},
+                prompts=[dict(id="p", text="Bahnhof", type="image")],
+                jobs=[
+                    job,
+                    job
+                    | dict(
+                        id="next",
+                        target_asset="blick",
+                        inputs=[dict(asset="ort", role="reference_image")],
+                    ),
+                ],
+            ),
+        )
+        engine = Engine(open_project(str(self.root)))
+        secret = {"CINEYML_KLING_STUDIO_TOKEN": "sample-key"}
+        replies = [
+            {"id": "task", "status": "submitted"},
+            [{"id": "task", "status": "processing"}],
+            [
+                {
+                    "id": "task",
+                    "status": "succeeded",
+                    "outputs": [{"id": "n", "url": "https://host.klingai.com/i"}],
+                    "billing": [{"charge_type": "cash", "amount": "2.2", "currency": "EUR"}],
+                }
+            ],
+        ]
+        with (
+            patch.dict(os.environ, secret),
+            patch(
+                "cineyml.generation.transport.api",
+                side_effect=[
+                    (json.dumps(dict(code=0, data=item)).encode(), {}) for item in replies
+                ],
+            ) as api,
+            patch("cineyml.generation.transport.download", return_value=second.read_bytes()),
+        ):
+            run = engine.generate("new")
+            self.assertEqual(engine.costs()["totals"]["EUR"]["reserved"], "3")
+            done = engine.resume(run["id"])
+            self.assertEqual(done["status"], "completed")
+            self.assertEqual(api.call_count, 3)
+            new = done["candidates"][0]
+            self.choose("ort", new)
+            self.assertEqual(engine.preview("next")["resolved_inputs"][0]["candidate"], old)
+        self.cli("render")
+        self.assertEqual(pixels(movie), original)
+        self.cli("asset", "approve", "ort")
+        self.cli("render")
+        self.assertGreater(pixels(movie)[2], 200)
+        with patch.dict(os.environ, secret):
+            preview = engine.preview("next")
+        self.assertEqual(preview["resolved_inputs"][0]["candidate"], new)
+        self.assertEqual(preview["budget"]["project"]["remaining"], "0.8")
+        self.assertFalse(preview["budget"]["allowed"])
+        self.assertEqual([c["id"] for c in self.asset("ort")["candidates"]], [old, new])
+        self.assertEqual(json.loads(self.cli("run", "costs", "--json")), engine.costs())
+        self.cli("validate", "--full")
+
     def test_move_three_scenes_and_swap_alternate_take(self):
         """AK-30 misst die neuen Nachbarn in der fertigen Bildfolge."""
         self.put(
