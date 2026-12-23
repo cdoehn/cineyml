@@ -4,13 +4,17 @@ import argparse
 import json
 import sys
 from importlib.metadata import version
+from pathlib import Path
 
+from .assets import Catalog
+from .cut import arrange
 from .diagnostics import environment_report
 from .project.create import create
 from .project.data import ProjectError
-from .project.loader import check_assets, open_project
+from .project.loader import open_project
 from .runtime import inspect_environment
 from .screenplay import describe_character, describe_scene, read_screenplay, scene_title
+from .sources import resolve_clips
 from .timeline import load_shots
 
 
@@ -49,18 +53,144 @@ def initialize(args):
 
 def validate(args):
     project = open_project(args.project)
-    script = read_screenplay(project)
-    assets = check_assets(project, full=args.full)
-    shots = load_shots(project, script, assets)
+    shots, notes, scenes = resolve_clips(project, "validate", full=args.full)
+    arrange(project, shots, notes)
+    for note in notes:
+        print(note)
     project.check_git()
     if not shots:
         print(
             "Hinweis – Die Timeline ist leer. Ergänze vor dem Rendern mindestens eine Einstellung."
         )
     print(
-        f"Geprüft – {project.manifest.value['project']['title']} · {len(script.scenes)} Szenen · {len(shots)} Einstellungen"
+        f"Geprüft – {project.manifest.value['project']['title']} · {scenes} Szenen · {len(shots)} Einstellungen"
     )
     return 0
+
+
+def storyboard(args):
+    project = open_project(args.project)
+    clips, notes, _ = resolve_clips(project, "storyboard")
+    if all(c.duration is not None for c in clips):
+        arrange(project, clips, notes)
+        for note in notes:
+            print(note, file=sys.stderr)
+    rows = [
+        {
+            "scene": c.shot.scene,
+            "id": c.shot.id,
+            "description": c.description,
+            "duration": float(c.duration) if c.duration is not None else None,
+            "asset": c.picture.asset,
+            "candidate": c.picture.candidate,
+            "status": c.picture.status,
+        }
+        for c in clips
+    ]
+    if args.json:
+        print(json.dumps({"shots": rows}, ensure_ascii=False))
+        return 0
+    labels = {
+        "open": "Bild offen",
+        "approved": "freigegeben",
+        "preview": "Entwurf für Animatic",
+        "direct": "Projektdatei",
+    }
+    for row in rows:
+        length = f"{row['duration']:g} s" if row["duration"] is not None else "Dauer offen"
+        asset = f" · Asset {row['asset']}" if row["asset"] else ""
+        variant = f" · {row['candidate']}" if row["candidate"] else ""
+        print(
+            f"{row['scene']} · {row['id']} · {length} · {row['description']}{asset} · {labels[row['status']]}{variant}"
+        )
+    if not rows:
+        print("Die Timeline ist leer.")
+    return 0
+
+
+def manage_assets(args):
+    project = open_project(args.project)
+    catalog = Catalog(project)
+    if args.action == "import":
+        catalog.get_asset(args.id)
+        load_shots(project, read_screenplay(project), catalog)
+        candidate = catalog.add(args.id, Path(args.file))
+        print(f"Importiert · {args.id} · {candidate}")
+    elif args.action in {"select", "approve"}:
+        candidate = catalog.decide(args.id, getattr(args, "candidate", None))
+        print(
+            f"{'Ausgewählt' if args.action == 'select' else 'Freigegeben'} · {args.id} · {candidate}"
+        )
+    else:
+        rows = (
+            [catalog.get_asset(args.id)] if args.action == "show" else list(catalog.assets.values())
+        )
+        if args.json:
+            print(json.dumps({"assets": [row.value for row in rows]}, ensure_ascii=False))
+            return 0
+        if not rows:
+            print("Noch keine Assets deklariert.")
+        for row in rows:
+            data = row.value
+            print(f"{data['id']} · {data['kind']} · {data['description']}")
+            print(f"  Kandidaten · {len(data['candidates'])}")
+            if args.action == "show":
+                for item in data["candidates"]:
+                    print(
+                        f"    {item['id']} · {item['path']} · {item['mime_type']} · {item['size_bytes']} Bytes"
+                    )
+            for key, caption, when in (
+                ("selection", "Auswahl", "selected_at"),
+                ("approval", "Freigabe", "approved_at"),
+            ):
+                decision = data.get(key)
+                value = (
+                    f"{decision['candidate']} · {decision['actor']} · {decision[when]}"
+                    if decision
+                    else "offen"
+                )
+                print(f"  {caption} · {value}")
+    return 0
+
+
+def asset_commands(commands):
+    group = commands.add_parser(
+        "asset",
+        prog="cineyml asset",
+        syntax="BEFEHL",
+        description="Medien und Entscheidungen im Filmprojekt verwalten.",
+        help="Medien importieren, auswählen und freigeben.",
+    )
+    group.set_defaults(handler=manage_assets)
+    actions = group.add_subparsers(title="Befehle", metavar="BEFEHL", dest="action", required=True)
+    for action, syntax, description in (
+        ("list", "[--json]", "Alle Assets und ihren Bearbeitungsstand anzeigen."),
+        ("show", "ASSET-ID [--json]", "Varianten, Auswahl und Freigabe anzeigen."),
+        ("import", "ASSET-ID DATEI", "Eine lokale Datei als neuen Kandidaten registrieren."),
+        (
+            "select",
+            "ASSET-ID KANDIDATEN-ID",
+            "Eine Variante auswählen. Die Freigabe bleibt erhalten.",
+        ),
+        ("approve", "ASSET-ID", "Die ausgewählte Datei prüfen und freigeben."),
+    ):
+        command = actions.add_parser(
+            action,
+            prog=f"cineyml asset {action}",
+            syntax=syntax,
+            description=description,
+            help=description,
+        )
+        if action != "list":
+            command.add_argument("id", help=argparse.SUPPRESS)
+        if action in ("list", "show"):
+            command.options.add_argument(
+                "--json", action="store_true", help="Assetdaten als JSON ausgeben."
+            )
+        elif action in ("import", "select"):
+            command.add_argument(
+                "file" if action == "import" else "candidate", help=argparse.SUPPRESS
+            )
 
 
 def screenplay(args):
@@ -108,6 +238,18 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(
         title="Befehle", metavar="BEFEHL", required=True, dest="command"
     )
+    asset_commands(commands)
+    board = commands.add_parser(
+        "storyboard",
+        prog="cineyml storyboard",
+        syntax="[--json]",
+        description="Zeigt Einstellungen in Schnittreihenfolge mit Bildstatus und Dauer.",
+        help="Storyboard in Schnittreihenfolge lesen.",
+    )
+    board.options.add_argument(
+        "--json", action="store_true", help="Einstellungen als JSON ausgeben."
+    )
+    board.set_defaults(handler=storyboard)
     check = commands.add_parser(
         "doctor",
         prog="cineyml doctor",

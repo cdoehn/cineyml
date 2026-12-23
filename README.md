@@ -8,9 +8,9 @@
 
 CineYML soll aus einem Drehbuch, einer Schnittliste und lokalen Medien einen Film machen. Die Schnittliste legt fest, was wann zu sehen und zu hören ist. So lässt sich eine Szene umstellen, ohne dafür Bilddateien umzubenennen oder die Tonspur von Hand zu verschieben.
 
-> **Entwicklungsstand auf `dev` · 1.0.0.dev2**
+> **Entwicklungsstand auf `dev` · 1.0.0.dev3**
 >
-> Du kannst ein Filmprojekt anlegen, das Drehbuch lesen, Szenen in Teilen anordnen und die Projektgrenzen sowie Git-Ausschlüsse prüfen. Der Import von Material, das Storyboard und das Rendern folgen in den nächsten Schritten.
+> Du kannst einen Film anlegen, sein Drehbuch lesen, Szenen schneiden, Material importieren und freigeben. Das Storyboard zeigt den Schnitt auch vor dem ersten Import. Der MP4-Export folgt im nächsten Schritt.
 
 [Installation](#installation) · [Verfügbare Befehle](#verfuegbar) · [Filmprojekt ab 1.0](#filmprojekt) · [Beispiel am Bahnhof](#bahnhof) · [Produktion ab 1.1](#produktion) · [Entwicklung und CI](#entwicklung)
 
@@ -163,9 +163,31 @@ timeline:
 
 Jede eingebundene Datei beginnt wieder mit `timeline:` und enthält eine Liste von Shots oder weiteren `include`-Einträgen. Auch verschachtelte Pfade gelten ab dem Filmordner. Vertausche die beiden Einträge, um den Blick vor die Totale zu schneiden. Du kannst einen Eintrag durch eine andere Fassung ersetzen. Unbenutzte Varianten bleiben aus dem Schnitt. `validate` meldet fehlende Teile, Zyklen und doppelte Shot-IDs.
 
-## Geplant für 1.0 · Storyboard, Medien und Ausgabe
+## Storyboard und Medien
 
-`cineyml storyboard` zeigt die tatsächliche Shotfolge mit Szenen- und Shot-IDs, Beschreibungen, Dauer, Asset und offenen Bildern. Schon vor dem ersten Import helfen die Bildbeschreibungen. Übergänge können über Dateigrenzen hinweg wirken. Beim Umschnitt werden die neuen Nachbarn und ihre Überlappungen geprüft.
+`cineyml storyboard` zeigt die tatsächliche Shotfolge mit Szenen- und Shot-IDs, Beschreibungen, Dauer, Asset und offenen Bildern. Mit `cineyml storyboard --json` bekommst du eine Liste `shots` mit englischen Schlüsseln. Der Status `open` kennzeichnet ein offenes Bild, `direct` eine freie Projektdatei, `preview` einen ausdrücklich bezeichneten Entwurf und `approved` eine Freigabe. Fehlt bei einem offenen Video die Dauer, siehst du „Dauer offen“ bzw. `null`. Die Anzeige verändert keine Entscheidung.
+
+Für das kurze Drehbuch oben kannst du den folgenden Bedarf in `assets/manifest.yml` beschreiben.
+
+```yaml
+assets:
+  - id: station-wide
+    kind: image
+    description: Totale des Bahnsteigs, kurz vor Mitternacht
+    candidates: []
+```
+
+Trage in `timeline.yml` zunächst eine einzelne Einstellung ein.
+
+```yaml
+timeline:
+  - id: shot-wide
+    scene: scene-001
+    source: {asset: station-wide}
+    duration: 4
+```
+
+`cineyml storyboard` zeigt jetzt bereits die Beschreibung und die vier Sekunden der Einstellung. Bei einem Bild ohne Zeitangabe gelten fünf Sekunden. Für Videos beschränken `start` und `end` den Quellausschnitt in Sekunden, `duration` kann ihn verkürzen. Eine Bildüberblendung liegt am ausgehenden Shot. Vier und drei Sekunden mit einer Sekunde Überlappung ergeben sechs Sekunden Film. Eine gleichzeitige Tonüberblendung nutzt denselben Zeitraum. Das gilt auch zwischen Teildateien. `validate` prüft nach jedem Umschnitt die neuen Nachbarn und die Bildgrenzen.
 
 ### Material importieren, auswählen und freigeben
 
@@ -176,11 +198,33 @@ Ein Asset ist der Platz für ein benötigtes Bild, Video oder Geräusch. Ein Kan
 | `cineyml asset list` | Zeigt die bekannten Assets und ihren Bearbeitungsstand. |
 | `cineyml asset list --json` | Gibt die Liste mit englischen Schlüsseln aus. |
 | `cineyml asset show <asset-id>` | Zeigt die Varianten eines Assets mit ihren IDs sowie Auswahl und Freigabe getrennt. |
+| `cineyml asset show <asset-id> --json` | Gibt das vollständige Asset einschließlich Prüfsummen und technischen Daten unter `assets` aus. |
 | `cineyml asset import <asset-id> <file>` | Übernimmt eine Datei für ein zuvor deklariertes Asset. Registriert eine neue Variante und gibt deren ID aus. Das Original bleibt erhalten. |
 | `cineyml asset select <asset-id> <candidate-id>` | Markiert den genannten Kandidaten als menschliche Auswahl. Die bisherige Freigabe gilt weiterhin. |
 | `cineyml asset approve <asset-id>` | Prüft die ausgewählte Datei und gibt genau diese Variante frei. Bei fehlender Auswahl oder beschädigter Datei bleibt die frühere Freigabe erhalten. |
 
-### Vorschau und fertiger Film
+`kind` steht für `image`, `video`, `speech`, `sound` oder `music`. Die drei Tonarten unterscheiden sich durch ihre Verwendung. Die Datei beim Import bezieht sich auf dein aktuelles Arbeitsverzeichnis. Auch absolute Pfade sind hier möglich. Falsche Medienarten und unbekannte Assets führen vor dem Kopieren zu einem Fehler.
+
+```bash
+cineyml asset list
+cineyml asset import station-wide ../material/vorplatz.png
+cineyml asset show station-wide
+cineyml storyboard --json
+```
+
+Der Import meldet die neue Kandidaten-ID. Lege auch neue Fassungen als eigene Kandidaten an. Dateien außerhalb des Medienordners werden kopiert. Eine freie Datei im Medienordner kann ihren Platz behalten. Ein direkter Verweis auf einen registrierten Kandidaten ist auch über einen zweiten Dateinamen unzulässig. Verwende dafür `source: {asset: station-wide}`.
+
+Sichte die Datei im Bildbetrachter. Ersetze in der nächsten Befehlsfolge `cand-beispiel` durch die tatsächliche ID und triff Auswahl und Freigabe getrennt.
+
+```bash
+cineyml asset select station-wide cand-beispiel
+cineyml asset approve station-wide
+cineyml validate --full
+```
+
+Beide Entscheidungen speichern die Person und den Zeitpunkt. Setze bei Bedarf `actor: Regie` in `~/.config/cineyml/config.yml` oder unter `$XDG_CONFIG_HOME/cineyml/config.yml`. Sonst gilt der lokale Benutzername. Eine abweichende Auswahl wird bei der Prüfung als Hinweis angezeigt. Eine beschädigte Datei bleibt über ihre alte Prüfsumme nachweisbar. Registriere eine intakte Fassung neu, wähle sie aus und gib sie frei. `validate --full` zeigt auch den früheren Schaden weiter an.
+
+## Geplant für 1.0 · Vorschau und fertiger Film
 
 | Aufruf | Quellen und Standardziel |
 | --- | --- |

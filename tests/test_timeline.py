@@ -7,8 +7,9 @@ from pathlib import Path
 
 from project_support import FilmCase
 
+from cineyml.assets import Catalog
 from cineyml.project.data import ProjectError
-from cineyml.project.loader import check_assets, open_project
+from cineyml.project.loader import open_project
 from cineyml.screenplay import read_screenplay
 from cineyml.timeline import load_shots
 
@@ -52,7 +53,7 @@ class TimelineTests(FilmCase):
 
     def read(self):
         project = open_project(str(self.root))
-        return load_shots(project, read_screenplay(project), check_assets(project, full=False))
+        return load_shots(project, read_screenplay(project), Catalog(project))
 
     def test_story_and_beat_order_independent_of_cut(self):
         first = shot("B", 1, beats=["BAnfang", "BEnde"])

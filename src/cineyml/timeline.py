@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from .assets import Catalog
 from .project.data import Field
 from .project.loader import Project
 from .project.paths import resolve
@@ -38,7 +39,7 @@ def _expand(project: Project):
             if path in active:
                 reference.fail(f"Zyklus bei include „{reference.value}“.")
             active.add(path)
-            doc = project.document(reference)
+            doc = project.document(reference, exact=True)
             doc.fields(("timeline",))
             iterator = iter(doc["timeline"].items())
         for entry in iterator:
@@ -59,6 +60,7 @@ def _expand(project: Project):
 def _source(project: Project, assets: dict[str, Field], ref: Field, *, picture: bool):
     if isinstance(ref.value, str):
         path = project.media_path(ref)
+        project.direct[path] = ref
         if not path.is_file():
             ref.fail(f"Medienquelle „{ref.value}“ fehlt.")
         return
@@ -171,11 +173,11 @@ def _settings(row: Field):
             row[name].fields(("type",), ("duration",))
 
 
-def load_shots(project: Project, script: Screenplay, assets: dict[str, Field]) -> list[Shot]:
+def load_shots(project: Project, script: Screenplay, catalog: Catalog) -> list[Shot]:
     seen = {}
     shots = []
     for shot in _expand(project):
-        _links(project, script, assets, shot)
+        _links(project, script, catalog.assets, shot)
         _settings(shot.source)
         if shot.id in seen:
             first = seen[shot.id]
@@ -184,4 +186,7 @@ def load_shots(project: Project, script: Screenplay, assets: dict[str, Field]) -
             )
         seen[shot.id] = shot.source
         shots.append(shot)
+    for path, ref in project.direct.items():
+        if candidate := catalog.registered(path):
+            ref.fail(f"Registrierter Kandidat. Verwende das Asset „{candidate.asset}“.")
     return shots

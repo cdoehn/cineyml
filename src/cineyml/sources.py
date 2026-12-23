@@ -1,0 +1,195 @@
+"""Für Prüfung, Storyboard und beide Ausgaben dieselben Quellen und Zeitbereiche ableiten."""
+
+from dataclasses import dataclass
+from decimal import Decimal
+from fractions import Fraction
+from pathlib import Path
+from typing import Literal
+
+from .assets import Catalog
+from .media import Media, fingerprint, probe
+from .project.data import Field, ProjectError
+from .project.loader import Project
+from .screenplay import read_screenplay
+from .timeline import Shot, load_shots
+
+Purpose = Literal["validate", "storyboard", "film", "animatic"]
+
+
+@dataclass(frozen=True)
+class Source:
+    kind: str
+    status: str
+    asset: str | None = None
+    candidate: str | None = None
+    path: Path | None = None
+    sha256: str | None = None
+    media: Media | None = None
+
+
+@dataclass(frozen=True)
+class Sound:
+    group: str
+    settings: Field
+    source: Source
+
+
+@dataclass(frozen=True)
+class Clip:
+    shot: Shot
+    picture: Source
+    description: str
+    source_start: Fraction
+    duration: Fraction | None
+    sounds: tuple[Sound, ...]
+
+
+def number(row: Field, key: str, default=0, *, negative=False) -> Fraction:
+    if key not in row.value:
+        return Fraction(default)
+    value = row[key].value
+    if type(value) not in (int, float, Decimal):
+        row[key].fail("Erwarte eine Zahl.")
+    result = Fraction(str(value))
+    if not negative and result < 0:
+        row[key].fail("Negative Werte sind nicht zulässig.")
+    return result
+
+
+def _range(shot: Shot, source: Source, purpose: Purpose):
+    row = shot.source
+    duration = number(row, "duration") if "duration" in row.value else None
+    start = number(row, "start")
+    end = number(row, "end") if "end" in row.value else None
+    if source.kind == "image":
+        if "start" in row.value or end is not None or row.value.get("video_audio"):
+            row.fail("Start, Ende und Videoton sind nur bei Videos zulässig.")
+        return Fraction(0), duration or Fraction(5)
+    if source.media:
+        if row.value.get("video_audio") and not source.media.properties.get("channels"):
+            row["video_audio"].fail("Das Video hat keine Tonspur.")
+        if source.media.duration is None:
+            row["source"].fail("Videolänge nicht bestimmbar.")
+        length = Fraction(str(source.media.duration))
+        if start >= length or (end is not None and end > length):
+            row.fail("Gewählter Bereich liegt außerhalb des Videos.")
+        if end is None:
+            end = length
+    if end is not None:
+        if start >= end:
+            row["end"].fail("Das Videoende muss nach start liegen.")
+        if duration and duration > end - start:
+            row["duration"].fail("Dauer überschreitet den gewählten Videobereich.")
+        duration = duration or end - start
+    if duration is None and purpose != "storyboard":
+        row.fail("Dauer nicht bestimmbar. Ergänze duration oder ein begrenztes Videointervall.")
+    return start, duration
+
+
+class Resolver:
+    def __init__(self, catalog: Catalog, purpose: Purpose):
+        self.catalog = catalog
+        self.project = catalog.project
+        self.purpose = purpose
+        self.warnings = []
+        self.cache = {}
+
+    def resolve(self, ref: Field, *, picture: bool, preview: Field | None = None) -> Source:
+        if isinstance(ref.value, dict) and "file" in ref.value:
+            ref = ref["file"]
+        if isinstance(ref.value, str):
+            if preview:
+                preview.fail("Die Vorschau benötigt ein Bild-Asset.")
+            path = self.project.media_path(ref)
+            if path not in self.cache:
+                try:
+                    media = probe(path)
+                    self.cache[path] = Source(
+                        media.kind, "direct", path=path, sha256=fingerprint(path)[1], media=media
+                    )
+                except (ProjectError, OSError) as exc:
+                    ref.fail(f"„{ref.value}“ ist keine lesbare Mediendatei. {exc}")
+            source = self.cache[path]
+            if (source.kind in ("image", "video")) != picture:
+                ref.fail(f"„{ref.value}“ hat die falsche Medienart.")
+            return source
+        name = ref["asset"].text()
+        asset = self.catalog.get_asset(name)
+        kind = asset["kind"].text()
+        if preview:
+            if kind != "image":
+                preview.fail("Vorschaukandidaten sind nur bei Bild-Assets zulässig.")
+            candidate = self.catalog.get_candidate(name, preview)
+        elif "approval" in asset.value:
+            candidate = self.catalog.get_candidate(name, asset["approval"]["candidate"])
+        else:
+            status = "open"
+            if self.purpose in {"film", "animatic"}:
+                reason = f"Asset „{name}“ hat keine Freigabe."
+                if "selection" in asset.value:
+                    reason += f" Auswahl „{asset.value['selection']['candidate']}“ ist unwirksam."
+                if self.project.manifest.value["render"]["strict"]:
+                    ref.fail(reason)
+                status = "black" if picture else "silent"
+                self.warnings.append(
+                    reason + (" Verwende Schwarz." if picture else " Ton entfällt.")
+                )
+            return Source(kind, status, asset=name)
+        status = "preview" if preview else "approved"
+        key = (candidate.id, status)
+        if key not in self.cache:
+            media = candidate.verify(full=preview is not None or self.purpose != "validate")
+            self.cache[key] = Source(
+                kind,
+                status,
+                name,
+                candidate.id,
+                candidate.path,
+                candidate.record.value["sha256"],
+                media,
+            )
+        return self.cache[key]
+
+    def clip(self, shot: Shot) -> Clip:
+        row = shot.source
+        preview = None
+        if self.purpose != "film" and "preview_candidate" in row.value:
+            preview = row["preview_candidate"]
+        picture = self.resolve(row["source"], picture=True, preview=preview)
+        description = row.value.get("description")
+        if not description:
+            description = (
+                self.catalog.get_asset(picture.asset).value["description"]
+                if picture.asset
+                else Path(row.value["source"]).name
+            )
+        start, duration = _range(shot, picture, self.purpose)
+        sounds = []
+        for group in ("ambience", "sfx", "j_cut"):
+            if group not in row.value:
+                continue
+            for track in [row[group]] if group == "j_cut" else row[group].items():
+                for key in ("at", "before", "volume", "fade_in", "fade_out"):
+                    if key in track.value:
+                        number(track, key)
+                if "loop" in track.value:
+                    track["loop"].boolean()
+                sounds.append(Sound(group, track, self.resolve(track, picture=False)))
+        if "l_cut" in row.value:
+            number(row["l_cut"], "duration")
+        return Clip(shot, picture, description, start, duration, tuple(sounds))
+
+
+def resolve_clips(project: Project, purpose: Purpose, *, full=False):
+    script = read_screenplay(project)
+    catalog = Catalog(project)
+    resolver = Resolver(catalog, purpose)
+    shots = load_shots(project, script, catalog)
+    if purpose == "validate":
+        resolver.warnings.extend(catalog.validate(full=full))
+    if not shots and purpose in {"film", "animatic"}:
+        raise ProjectError(
+            "Die Timeline ist leer. Ergänze vor dem Rendern mindestens eine Einstellung."
+        )
+    clips = [resolver.clip(shot) for shot in shots]
+    return clips, resolver.warnings, len(script.scenes)

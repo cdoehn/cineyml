@@ -1,6 +1,5 @@
 """Das Projektmanifest ist der gemeinsame Einstieg für alle Projektbefehle."""
 
-import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -19,13 +18,14 @@ class Project:
     preview: Path
     metadata: set[Path] = field(default_factory=set)
     sources: set[Path] = field(default_factory=set)
+    direct: dict[Path, Field] = field(default_factory=dict)
 
-    def document(self, ref: Field) -> Field:
+    def document(self, ref: Field, *, exact=False) -> Field:
         path = resolve(self.root, ref)
         if not path.is_file():
             ref.fail(f"Projektdatei „{ref.value}“ fehlt oder ist nicht lesbar.")
         self.metadata.add(path.relative_to(self.root))
-        return load_yaml(path, ref.value)
+        return load_yaml(path, ref.value, exact=exact)
 
     def media_path(self, ref: Field) -> Path:
         path = resolve(self.root, ref)
@@ -45,7 +45,7 @@ def open_project(directory: str | None) -> Project:
     source = resolve(root, Field("cineyml.yml", "cineyml.yml"))
     if not source.is_file():
         raise ProjectError("cineyml.yml — Das Projektmanifest ist keine lesbare Datei.")
-    doc = load_yaml(source, "cineyml.yml")
+    doc = load_yaml(source, "cineyml.yml", exact=True)
     doc.fields(("cineyml_version", "project", "files", "storage", "render"))
     if doc["cineyml_version"].text() != "1.1":
         doc["cineyml_version"].fail('Erwartet wird das Projektformat "1.1".')
@@ -85,36 +85,3 @@ def open_project(directory: str | None) -> Project:
     project = Project(root, doc, media, output, film, preview)
     project.metadata.update({Path("cineyml.yml"), source.relative_to(root)})
     return project
-
-
-def check_assets(project: Project, *, full: bool) -> dict[str, Field]:
-    manifest = project.document(project.file("assets"))
-    manifest.fields(("assets",))
-    assets = {}
-    for asset in manifest["assets"].items():
-        asset.fields(("id", "kind", "description", "candidates"), ("selection", "approval"))
-        name = asset["id"].text()
-        if name in assets:
-            asset["id"].fail(f"Doppelte Asset-ID „{name}“.")
-        assets[name] = asset
-        if asset["kind"].text() not in ("image", "video", "speech", "sound", "music"):
-            asset["kind"].fail("Unbekannte Medienart.")
-        asset["description"].text()
-        for candidate in asset["candidates"].items():
-            if not isinstance(candidate.value, dict) or "path" not in candidate.value:
-                candidate.fail("Kandidat ohne Dateipfad.")
-            ref = candidate["path"]
-            path = project.media_path(ref)
-            if not path.is_relative_to(project.media) or not path.is_file():
-                ref.fail(f"„{ref.value}“ ist keine Datei im Medienordner.")
-            if full:
-                with path.open("rb") as stream:
-                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
-                if (
-                    candidate.value.get("size_bytes") != path.stat().st_size
-                    or candidate.value.get("sha256") != digest
-                ):
-                    ref.fail(
-                        f"Asset {name}, Kandidat {candidate.value.get('id', '?')} — Größe oder SHA-256 von „{ref.value}“ stimmt nicht."
-                    )
-    return assets
