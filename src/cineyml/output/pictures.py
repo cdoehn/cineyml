@@ -75,6 +75,30 @@ def _effect(graph, item, i):
             [f"overlay=x='{x}':y='{y}':eval=frame:format=yuv444:shortest=1", "format=yuv444p"],
             f"move{i}",
         )
+    from dataclasses import replace
+
+    from .grading import grade
+
+    for n, layer in enumerate(graph.cut.layout.video):
+        start = max(layer.first, item.first_frame)
+        stop = min(layer.stop, item.end_frame)
+        if stop <= start:
+            continue
+        rel = (start - layer.first) / fps
+        matte = layer.mask
+        if matte:
+            matte = (matte[0], matte[1] + rel, *matte[2:])
+        local = replace(
+            layer,
+            first=start - item.first_frame,
+            stop=stop - item.first_frame,
+            offset=layer.offset + rel,
+            mask=matte,
+        )
+        video = composite(graph, video, local, f"{i}_{n}")
+    video = grade(
+        graph, video, graph.cut.finish.sequences.get(item.clip.direction.sequence), f"seq{i}"
+    )
     effect = item.transition
     if effect and effect.kind in FADE:
         fade_in = "_from_" in effect.kind
@@ -94,11 +118,14 @@ def _effect(graph, item, i):
 
 
 def composite(graph, under, layer, index):
+    from .grading import corrections, pair
+
     fps = graph.cut.fps
     count = layer.stop - layer.first
     operations = ["setpts=PTS-STARTPTS"]
     if layer.source.kind == "video":
         operations.extend([f"trim=start={float(layer.offset):.9f}", "setpts=PTS-STARTPTS"])
+    operations.extend(corrections(layer.correction))
     operations.extend(
         [
             f"scale={layer.width}:{layer.height}",
@@ -113,6 +140,32 @@ def composite(graph, under, layer, index):
         ]
     )
     foreground = graph.chain(f"[{graph.input(layer.source.path)}:v:0]", operations, f"layer{index}")
+    if layer.mask:
+        src, start, inv, softness = layer.mask
+        rgb, alpha = pair(graph, foreground, f"hasAlpha{index}")
+        alpha = graph.chain(alpha, ["alphaextract", "format=gray"], f"alpha{index}")
+        maskops = ["setpts=PTS-STARTPTS"]
+        if src.kind == "video":
+            maskops.extend([f"trim=start={float(start):.9f}", "setpts=PTS-STARTPTS"])
+        maskops.extend(
+            [
+                f"scale={layer.width}:{layer.height}",
+                "format=gray",
+                "setsar=1",
+                f"fps=fps={fps}:eof_action=pass",
+                f"tpad=stop_mode=clone:stop={count}",
+                f"trim=end_frame={count}",
+                f"settb=expr={1 / fps}",
+                f"setpts=N+{layer.first}",
+            ]
+        )
+        if inv:
+            maskops.append("negate")
+        if softness:
+            maskops.append(f"gblur=sigma={softness}")
+        matte = graph.chain(f"[{graph.input(src.path)}:v:0]", maskops, f"matte{index}")
+        masked = graph.chain(alpha + matte, ["blend=all_mode=multiply"], f"masked{index}")
+        foreground = graph.chain(rgb + masked, ["alphamerge"], f"merged{index}")
     return graph.chain(
         under + foreground,
         [
@@ -150,8 +203,9 @@ def pictures(graph):
         )
     # Erst nach Bewegung und Überblendung zuschneiden. Damit behalten beide
     # Seiten eines Schnitts ihre Phase und verwenden dasselbe Pixelraster.
-    for index, layer in enumerate(graph.cut.layout.video):
-        result = composite(graph, result, layer, index)
+    from .grading import finish
+
+    result = finish(graph, result)
     window = graph.window
     operations = [f"trim=start_frame={window.first_frame}:end_frame={window.end_frame}", "setpts=N"]
     if (window.width, window.height) != (graph.width, graph.height):

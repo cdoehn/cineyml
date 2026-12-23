@@ -8,6 +8,37 @@ from ..sound import mix
 
 def _track(graph, track, label):
     rate = graph.cut.audio_fps
+    if track.tempo:
+        pieces = []
+        for i, s in enumerate(track.tempo):
+            length = boundary(s.stop, rate) - boundary(s.first, rate)
+            index = graph.input(track.source.path)
+            pieces.append(
+                graph.chain(
+                    f"[{index}:a:0]",
+                    [
+                        f"aresample={rate}",
+                        "aformat=sample_fmts=fltp:channel_layouts=stereo",
+                        f"atrim=start_sample={boundary(s.start, rate)}:end_sample={boundary(s.end, rate)}",
+                        "asetpts=N/SR/TB",
+                        f"asetrate={boundary(s.rate, rate)}",
+                        f"aresample={rate}",
+                        "asetpts=N/SR/TB",
+                        f"apad=whole_len={length}",
+                        f"atrim=end_sample={length}",
+                    ],
+                    f"{label}part{i}",
+                )
+            )
+        ops = [
+            f"concat=n={len(pieces)}:v=0:a=1",
+            "asetpts=N/SR/TB",
+            f"apad=whole_len={track.stop - track.first}",
+            f"atrim=end_sample={track.stop - track.first}",
+        ]
+        if track.first:
+            ops.append(f"adelay={track.first}S:all=1")
+        return graph.chain("".join(pieces), ops, label)
     index = graph.input(track.source.path)
     length = track.stop - track.first
     ops = [

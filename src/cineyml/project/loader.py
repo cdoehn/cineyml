@@ -28,6 +28,7 @@ class Project:
     reporting: bool = False
     review: Field | None = None
     layout: Field | None = None
+    finish: Field | None = None
 
     @property
     def fps(self):

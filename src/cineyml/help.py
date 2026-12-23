@@ -5,6 +5,7 @@ from itertools import groupby
 from textwrap import fill
 
 ARGS = {
+    "SPRACHE": "Sprachkennung aus finish.subtitles, etwa de oder en.",
     "ORDNER": "Projektordner mit cineyml.yml.",
     "DATEI": "Lokale Quelldatei. Ein Import übernimmt sie in den Medienordner.",
     "ASSET-ID": "ID des Assets aus dem Medienverzeichnis.",
@@ -18,6 +19,7 @@ ARGS = {
     "ALIAS": "Lokaler Alias des Kling-Elements.",
 }
 EXAMPLES = {
+    "subtitles export": "de --cut main",
     "": "doctor --json",
     "asset import": "station-wide ../vorplatz.png",
     "asset show": "station-wide --json",

@@ -13,11 +13,12 @@ from .audio import audio
 from .pictures import pictures
 
 
-def _command(command, *, fds=(), timeout=None):
+def _command(command, *, fds=(), timeout=None, cwd=None):
     try:
         result = subprocess.run(
             command,
             pass_fds=fds,
+            cwd=cwd,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -52,8 +53,15 @@ class Graph:
         self.sources = []
         self.filters = set()
         self.graph = []
+        self.files = {}
+        self.language = None
         self.solo = set()
         self.mute = set()
+
+    def resource(self, content, suffix):
+        name = f"input{len(self.files)}.{suffix}"
+        self.files[name] = content
+        return name
 
     def input(self, path: Path):
         index = len(self.sources)
@@ -77,10 +85,17 @@ class Graph:
                 ops.extend(
                     [
                         "setpts=PTS-STARTPTS",
-                        f"trim=start={_seconds(item.clip.source_start)}:duration={_seconds(item.clip.duration)}",
+                        f"trim=start={_seconds(item.clip.source_start)}:duration={_seconds(item.clip.source_length)}",
                         "setpts=PTS-STARTPTS",
                     ]
                 )
+                if item.clip.tempo:
+                    from ..tempo import pts
+
+                    ops.extend(["settb=AVTB", pts(item.clip)])
+            from .grading import corrections
+
+            ops.extend(corrections(self.cut.finish.shots.get(item.clip.shot.id)))
             ops.extend(
                 [
                     f"scale={w}:{h}:force_original_aspect_ratio=increase:reset_sar=1",
@@ -142,7 +157,9 @@ class Graph:
             script = folder / "filters.txt"
             script.write_text(";\n".join(self.graph), encoding="utf-8")
             command.extend(["-/filter_complex", str(script), *outputs])
-            _command(command, fds=fds)
+            for name, data in self.files.items():
+                (folder / name).write_bytes(data)
+            _command(command, fds=fds, cwd=folder)
 
     def encode(self, target: Path):
         pix_fmt = "yuv444p" if self.window.width % 2 or self.window.height % 2 else "yuv420p"
@@ -161,6 +178,7 @@ class Graph:
                 "veryfast",
                 "-crf",
                 "18",
+                *color_flags(self.cut),
                 "-pix_fmt",
                 pix_fmt,
                 "-r",
@@ -213,3 +231,12 @@ class Graph:
         except ValueError, TypeError, KeyError, ZeroDivisionError:
             pass
         raise ProjectError("Bild- oder Tonspur entspricht nicht dem berechneten Schnitt.")
+
+
+def color_flags(cut):
+    profile = cut.finish.output
+    return (
+        ["-colorspace", profile, "-color_primaries", profile, "-color_trc", profile]
+        if cut.finish.active
+        else []
+    )

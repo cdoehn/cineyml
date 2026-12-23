@@ -1,4 +1,8 @@
-# Die Abnahme von CineYML 2.0 wiederholen
+# Die Abnahme von CineYML 2.1 wiederholen
+
+## Bildgestaltung und Sprache in 2.1
+
+[AK-43 und AK-44](test_finishing.py) prüfen die Pixelwerte beider Seiten einer Blende, die Wiederholbarkeit der Körnung, Masken, Farbprofile, Abnahmen und den Text über dem Bild. Eine Zweifarbenquelle mit Testton prüft variable Geschwindigkeit und drei Bindungsarten. Die Tests kopieren DejaVu Sans aus dem Ubuntu-Paket `fonts-dejavu-core` in jedes Testprojekt und vergleichen Deutsch, Englisch und die Ausgabe ohne Untertitel.
 
 ## Mehrspurmontage und Ton in 2.0
 

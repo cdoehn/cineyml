@@ -110,6 +110,7 @@ def export_film(args):
         approval=args.approved,
         solo=args.solo,
         mute=args.mute,
+        subtitles=args.subtitles,
         shot=args.shot,
         scene=args.scene,
         sequence=args.sequence,
@@ -357,7 +358,7 @@ def build_parser():
     movie = commands.add_parser(
         "render",
         prog="cineyml render",
-        syntax="[--cut FASSUNG | --approved FASSUNG] [--animatic] [--shot ID | --scene ID | --sequence ID | --range VON BIS] [--passage N] [--scale FAKTOR] [--solo NAME] [--mute NAME]",
+        syntax="[--cut FASSUNG | --approved FASSUNG] [--animatic] [--shot ID | --scene ID | --sequence ID | --range VON BIS] [--passage N] [--scale FAKTOR] [--solo NAME] [--mute NAME] [--subtitles SPRACHE]",
         description="Erstellt eine MP4 mit H.264-Bild und AAC-Ton. Im Film gelten die Freigaben.",
         help="Lokale MP4-Datei erstellen.",
     )
@@ -367,6 +368,35 @@ def build_parser():
         help="Eigene Vorschau mit gewählten Bildentwürfen und provisorischem Ton erstellen.",
     )
     area = movie.options.add_mutually_exclusive_group()
+    movie.options.add_argument(
+        "--subtitles",
+        metavar="SPRACHE",
+        help="Eine Sprachfassung mit Projekt-Schrift ins Bild einbrennen. Ohne Angabe keine Untertitel.",
+    )
+    from .output import subtitles
+
+    subs = commands.add_parser(
+        "subtitles",
+        prog="cineyml subtitles",
+        syntax="BEFEHL",
+        help="Untertitel ausgeben.",
+        description="Sprachfassungen der gewählten Montage separat ausgeben.",
+    )
+    subcommand = subs.add_subparsers(
+        title="Befehle", metavar="BEFEHL", dest="action", required=True
+    )
+    text = subcommand.add_parser(
+        "export",
+        prog="cineyml subtitles export",
+        syntax="SPRACHE [--cut FASSUNG | --approved FASSUNG]",
+        help="SRT-Datei einer Sprache erstellen.",
+        description="Zeitcodierten UTF-8-Text einer Sprachfassung als neue SRT-Datei im Ausgabeordner speichern.",
+    )
+    text.add_argument("language", help=argparse.SUPPRESS)
+    ref = text.options.add_mutually_exclusive_group()
+    ref.add_argument("--cut", metavar="FASSUNG", help="Schnittfassung wählen. Standard ist main.")
+    ref.add_argument("--approved", metavar="FASSUNG", help="Abgenommene Fassung verwenden.")
+    text.set_defaults(handler=subtitles.export)
     area.add_argument(
         "--shot",
         metavar="ID",

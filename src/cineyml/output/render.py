@@ -19,6 +19,7 @@ def render(
     approval=None,
     solo=(),
     mute=(),
+    subtitles=None,
     **selection,
 ):
     if (solo or mute) and not animatic:
@@ -33,10 +34,12 @@ def render(
     profile = project.manifest.value["render"]
     window = select(cut, profile, **selection)
     graph = Graph(cut, profile, window)
+    graph.language = subtitles
     graph.solo, graph.mute = set(solo), set(mute)
     graph.compose()
     env = graph.preflight()
     report = render_report(project, cut, env)
+    report["subtitles"] = subtitles
     if solo or mute:
         report["monitor"] = {"solo": sorted(graph.solo), "mute": sorted(graph.mute)}
     kind = "animatic" if animatic else "film"

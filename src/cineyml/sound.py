@@ -19,6 +19,7 @@ class Track:
     fade_in: int
     fade_out: int
     group: str = "effects"
+    tempo: tuple = ()
 
 
 @dataclass
@@ -54,6 +55,7 @@ def _sources(cut, item):
             Fraction(1),
             0,
             0,
+            tempo=clip.tempo,
         )
     for sound in clip.sounds:
         ref = sound.settings

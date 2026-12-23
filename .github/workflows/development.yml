@@ -22,7 +22,7 @@ jobs:
       - name: Ubuntu-Pakete und CineYML installieren
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends python3.14-venv ffmpeg bubblewrap strace
+          sudo apt-get install -y --no-install-recommends python3.14-venv ffmpeg bubblewrap strace fonts-dejavu-core
           /usr/bin/python3.14 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/python" -m pip install '.[dev]'
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"

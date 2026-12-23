@@ -40,7 +40,9 @@ class Placement:
         return film_time - self.start
 
     def source_time(self, film_time: Fraction):
-        return self.clip.source_start + self.shot_time(film_time)
+        from .tempo import source_time
+
+        return source_time(self.clip, self.shot_time(film_time))
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,7 @@ class Cut:
     frames: int
     samples: int
     layout: object = None
+    finish: object = None
 
     @property
     def duration(self):
@@ -144,4 +147,7 @@ def arrange(project: Project, clips: list[Clip], notes: list[str]) -> Cut:
     from .tracks import layout
 
     cut = Cut(placements, fps, audio_fps, frames, boundary(frames / fps, audio_fps))
-    return replace(cut, layout=layout(project, cut, notes))
+    from .finishing import finishing
+
+    cut = replace(cut, layout=layout(project, cut, notes))
+    return replace(cut, finish=finishing(project, cut))

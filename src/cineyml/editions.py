@@ -87,7 +87,22 @@ def positions(cut):
                 first_frame=item.first_frame,
                 end_frame=item.end_frame,
                 source_first_frame=source,
-                source_end_frame=boundary(clip.source_start + clip.duration, cut.fps),
+                source_end_frame=boundary(clip.source_start + clip.source_length, cut.fps),
+                speed=[
+                    {
+                        "source_start": str(s.start),
+                        "source_end": str(s.end),
+                        "start": str(s.first),
+                        "end": str(s.stop),
+                        "rate": str(s.rate),
+                    }
+                    for s in clip.tempo
+                ],
+                events=[
+                    dict(id=k, bind=cut.layout.anchors[(a, k)], frame=f)
+                    for (a, k), f in cut.layout.events.items()
+                    if a == clip.shot.id
+                ],
                 timecode=code(item.first_frame, cut.fps),
                 source_timecode=code(source, cut.fps),
             )

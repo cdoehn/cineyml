@@ -44,6 +44,11 @@ class Clip:
     duration: Fraction | None
     sounds: tuple[Sound, ...]
     direction: Direction | None = None
+    tempo: tuple = ()
+
+    @property
+    def source_length(self):
+        return self.tempo[-1].end - self.source_start if self.tempo else self.duration
 
 
 def number(row: Field, key: str, default=0, *, negative=False) -> Fraction:
@@ -214,7 +219,19 @@ class Resolver:
                 )
         if "l_cut" in row.value:
             number(row["l_cut"], "duration")
-        return Clip(shot, picture, description, start, duration, tuple(sounds), direction)
+        from .tempo import mapping
+
+        tempo = mapping(row, start, duration, self.project.fps, picture.kind)
+        return Clip(
+            shot,
+            picture,
+            description,
+            start,
+            tempo[-1].stop if tempo else duration,
+            tuple(sounds),
+            direction,
+            tempo,
+        )
 
 
 def resolve_clips(project: Project, purpose: Purpose, *, full=False, inspect_only=False):

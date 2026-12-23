@@ -27,6 +27,8 @@ class Overlay:
     y: int
     rank: int
     opacity: float
+    mask: object = None
+    correction: object = None
 
 
 @dataclass
@@ -43,6 +45,7 @@ class Layout:
     audio: list = field(default_factory=list)
     groups: dict = field(default_factory=dict)
     events: dict = field(default_factory=dict)
+    anchors: dict = field(default_factory=dict)
     issues: list = field(default_factory=list)
 
 
@@ -198,10 +201,12 @@ def layout(project, cut, notes):
             if not isinstance(points.value, dict):
                 points.fail("Ereignis-ID und Zeitangabe erwartet.")
             for key in points.value:
-                pos = instant(points, key, cut)
-                frame = boundary(item.start + pos, cut.fps)
-                if not key.strip() or pos < 0 or frame >= item.end_frame:
-                    points[key].fail("Ereignis liegt außerhalb des Shots.")
+                from .tempo import events
+
+                anchor, frame = events(points, key, item, cut)
+                if not key.strip():
+                    points[key].fail("Ereignis-ID fehlt.")
+                result.anchors[(item.clip.shot.id, key)] = anchor
                 result.events[(item.clip.shot.id, key)] = frame
     root = getattr(project, "layout", None)
     if not root:
@@ -244,6 +249,9 @@ def layout(project, cut, notes):
                 "y",
                 "rank",
                 "opacity",
+                "mask",
+                "color",
+                "profile",
             ),
         )
         key = name(row)
@@ -254,6 +262,10 @@ def layout(project, cut, notes):
         w, h = (integer(row, k, profile[k]) for k in ("width", "height"))
         if min(w, h) < 1:
             row.fail("Ungültige Ebenengröße.")
+        from .finishing import correction, mask
+
+        matte = mask(project, row, cut, off, a, b)
+        grade = correction(project, row)
         if b > a and media.path:
             result.video.append(
                 Overlay(
@@ -268,6 +280,8 @@ def layout(project, cut, notes):
                     integer(row, "y"),
                     integer(row, "rank"),
                     param(row, "opacity", 1, 0, 1),
+                    matte,
+                    grade,
                 )
             )
     result.video.sort(key=lambda v: v.rank)

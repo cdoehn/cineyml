@@ -50,6 +50,11 @@ def render_report(project, cut, environment):
         },
         "settings": {**project.manifest.value["render"], "fps": str(cut.fps)},
         "frames": cut.frames,
+        "finishing": cut.finish.report(),
+        "events": [
+            dict(occurrence=a, id=k, bind=cut.layout.anchors[(a, k)], frame=f)
+            for (a, k), f in cut.layout.events.items()
+        ],
         "samples": cut.samples,
         "media": dict(project.bindings),
         "layers": [source(layer.source) for layer in cut.layout.video],
@@ -62,6 +67,8 @@ def render_report(project, cut, environment):
                 "definition": item.clip.shot.definition,
                 "source_start": str(item.clip.source_start),
                 "duration": str(item.clip.duration),
+                "source_length": str(item.clip.source_length),
+                "speed": [{k: str(v) for k, v in vars(seg).items()} for seg in item.clip.tempo],
                 "scene": item.clip.shot.scene,
                 "file": item.clip.shot.source.file,
                 "includes": [f.value for f in item.clip.shot.includes],

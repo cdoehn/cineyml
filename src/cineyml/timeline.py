@@ -45,7 +45,9 @@ def _expand(project: Project):
                 reference.fail(f"Zyklus bei include „{reference.value}“.")
             active.add(path)
             doc = project.document(reference, exact=True)
-            doc.fields(("timeline",), () if chain else ("review", "tracks"))
+            doc.fields(("timeline",), () if chain else ("review", "tracks", "finish"))
+            if not chain and "finish" in doc.value:
+                project.finish = doc["finish"]
             if not chain and "tracks" in doc.value:
                 project.layout = doc["tracks"]
             if not chain and "review" in doc.value:
@@ -55,7 +57,7 @@ def _expand(project: Project):
             if not isinstance(entry.value, dict):
                 entry.fail("Erwarte einen Shot oder eine Einbindung.")
             if "use" in entry.value:
-                entry.fields(("use",), ("occurrence", "duration", "start", "end"))
+                entry.fields(("use",), ("occurrence", "duration", "start", "end", "speed"))
                 definition = project.document(entry["use"], exact=True)
                 definition.fields(("timeline",))
                 items = definition["timeline"].items()
@@ -114,6 +116,9 @@ def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot:
             "duration",
             "occurrence",
             "events",
+            "speed",
+            "color",
+            "profile",
             "start",
             "end",
             "beats",
@@ -237,7 +242,7 @@ def load_shots(project: Project, script: Screenplay, catalog: Catalog) -> list[S
         signature = {
             k: v
             for k, v in shot.source.value.items()
-            if k not in ("start", "end", "duration", "occurrence")
+            if k not in ("start", "end", "duration", "occurrence", "speed")
         }
         if shot.definition in definitions:
             previous, original = definitions[shot.definition]

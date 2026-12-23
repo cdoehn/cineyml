@@ -1,6 +1,6 @@
 # ![CineYML](docs/branding/cineyml-lichtband.jpg)
 
-[![Version 2.0.0](https://img.shields.io/badge/Release-2.0.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.0.0)
+[![Version 2.1.0](https://img.shields.io/badge/Release-2.1.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.1.0)
 [![Checks on main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Checks on dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
@@ -12,7 +12,7 @@
 
 CineYML keeps the screenplay, shot order and production decisions in text files. Start with a few stills, add temporary dialogue, then replace a shot or move a scene without renaming media. A person or a coding assistant such as Codex can edit the files. CineYML resolves the edit and renders locally. It does not call ChatGPT image generation.
 
-**New in 2.0** · Layer pictures over a cut, sync a sound to a visual event and export the complete mix, individual tracks and dialogue-free audio.
+**New in 2.1** · Grade a sequence, mask a layer, retime video with its sound and deliver subtitles in multiple languages.
 
 [Installation](#installation) · [First film](#first-film) · [Command reference](#command-reference) · [Cuts and approvals](#cuts-and-approvals) · [Production](#production) · [Development](#development)
 
@@ -23,7 +23,7 @@ The supported environment is Ubuntu 26.04 LTS with its Python 3.14.x and FFmpeg 
 ```bash
 sudo apt update
 sudo apt install git python3.14-venv ffmpeg
-git clone --branch v2.0.0 --depth 1 https://github.com/cdoehn/cineyml.git
+git clone --branch v2.1.0 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -32,15 +32,15 @@ cineyml --version
 cineyml doctor
 ```
 
-In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.0.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
+In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.1.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
-python -m pip install ./cineyml-2.0.0-py3-none-any.whl
+python -m pip install ./cineyml-2.1.0-py3-none-any.whl
 cineyml doctor --json
 ```
 
-The source distribution `cineyml-2.0.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
+The source distribution `cineyml-2.1.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
 
 <a id="bahnhof"></a>
 <a id="regie"></a>
@@ -320,6 +320,41 @@ cineyml audio export [--cut <cut-id> | --approved <cut-id>]
 ```
 
 Repeat `--solo` to hear the union of tracks or groups. Repeat `--mute` to silence tracks or groups, including soloed ones. These options require `--animatic`. Legacy shot sounds use `shot-N-M`, counting shots and active sounds from 1. `audio export` takes a working cut or a frozen approval and ignores monitoring. It creates a new folder under the output directory with 24-bit stereo WAV files from sample zero through the end of the film. Find the full mix in `mix.wav`, music and effects without dialogue in `me.wav`, and aligned groups and tracks in `group-*.wav` and `track-*.wav`. `mix.json` records channel order, processing, routing and digests.
+
+## Color, timing and languages
+
+Place `finish` alongside `timeline` in a cut. The example uses a project font for both titles and burned-in text.
+
+```yaml
+finish:
+  output: bt709
+  sequences:
+    memory:
+      color: {contrast: 1.1, saturation: 0.6}
+      lut: {file: assets/media/look.cube, input: bt709, output: bt709, intensity: 0.7}
+  look: {color: {temperature: 6300}}
+  grain: {strength: 5, seed: 42}
+  titles:
+    - {text: "The station", at: 0, duration: 2, font: assets/media/type.ttf, size: 44, color: "FFFFFF", fade_in: 0.3}
+  subtitles:
+    de:
+      - {text: "Der Zug kommt.", at: 0.2, duration: 1.6, font: assets/media/type.ttf}
+    en:
+      - {text: "Here comes the train.", at: 0.2, duration: 1.6, font: assets/media/type.ttf}
+```
+
+Set `profile` on a shot or overlay and `finish.output` on the cut. Use `bt709` (default), `smpte170m` or `{file: profiles/source.yml}` pointing to project YAML with one `profile` field. `color` can set `exposure` in stops, `temperature` in kelvin, `contrast` and `saturation` as factors. CineYML converts into BT.709, corrects the source, applies framing and motion, then combines layers. Add `mask: {file: assets/media/matte.png, start: 0, invert: false, softness: 2}` to a video layer. White reveals the layer. The mask multiplies existing alpha and opacity. Softness is in pixels.
+
+Each side of a transition gets its own sequence look before mixing. A global look and seeded grain follow. Use 3D CUBE files in the BT.709 working space. Titles and optional subtitles come last before output conversion. Set `x`, `y`, `size`, six hexadecimal RGB digits, `fade_in`, `fade_out` and `roll: true` for scrolling credits. Store fonts, masks and LUTs under the ignored media directory. Use a project TTF or OTF to draw text. A text-only subtitle export can omit the font.
+
+For a video shot use `speed: 0.5` for half speed or `speed: [{until: 1, rate: 0.5}, {until: 2, rate: 2}]` for a variable rate. The second example plays two seconds of source in 2.5 seconds. Each `until` is an absolute source position. The last must match the end of the source interval. `duration` sets source length. Rates range from 1/16 to 16. Coupled `video_audio` changes speed and pitch with the picture. Music on its own track keeps its timing. Choose an event binding with `events: {bell: {bind: source, time: 1}}`. Use `source` for a point in the original, `shot` for elapsed playback time (default) or `film` for a fixed time in the edit. Read the mapping with `cineyml cut status main --json`.
+
+```text
+cineyml render [--subtitles <language>]
+cineyml subtitles export <language> [--cut <cut-id> | --approved <cut-id>]
+```
+
+For example, `cineyml render --subtitles de` burns German captions into the selected render. Omit the option for a clean picture. `cineyml subtitles export en --approved cinema` writes a new UTF-8 SRT file in the output folder with times measured from the beginning of the approved film. Without either selector the command uses the working `main` cut. A missing language, missing required font or invalid time range fails before export.
 
 ## Production
 
