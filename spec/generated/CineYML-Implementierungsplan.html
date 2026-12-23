@@ -2,7 +2,7 @@
 <html lang="de-DE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lXp3AggMl4mRsmn+5beH6PJ2H7Wtv4GegRMHV3uqRhk='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="generator" content="SpecRoad 1.2.0 · CineYML">
-<meta name="specroad-model-sha256" content="462b2471365c8736c23f59552b70ce7422db5076f621cb80a0f04aac60004389">
+<meta name="specroad-model-sha256" content="15b56e4d4ef51cc439d2103149cf85b0878d0c1ecb04dc3dce8c3c9cf4100c95">
 <title>CineYML 1.0 bis 2.3 – Implementierungsplan · Entwurf</title><style>:root{
   --paper:#fdfdfb;--ink:#172a2c;--text:#2c4144;--sub:#576c6d;--rule:#d8e2df;--sea:#00695e;--pale:#e5f3ed;--aqua:#9de4cf;--orange:#ac5216;
   --mono:"JetBrains Mono","Cascadia Mono",ui-monospace,monospace;--bar:4rem;--width:77rem;
@@ -213,8 +213,8 @@ nav a{padding:.68rem}
 <p>Zuerst entsteht ein lokal nutzbarer Filmschnitt. Die Bahnhofsszene begleitet die Entwicklung vom leeren Projekt über das Storyboard bis zur fertigen MP4. Spätere Versionen verwenden denselben Film als Vergleich und erweitern ihn bis zur Übergabe an die Postproduktion.</p>
 <div class="totals"><span><b>56</b> Schritte</span><span><b>4</b> davon optional</span>
 <span><b>161</b> Anforderungen</span><span><b>57</b> Prüffälle</span></div>
-<div class="meter"><progress value="34" max="52" aria-label="Fortschritt"></progress>
-34 von 52 regulären Schritten erledigt</div></div>
+<div class="meter"><progress value="39" max="52" aria-label="Fortschritt"></progress>
+39 von 52 regulären Schritten erledigt</div></div>
 <div id="weg"><h2>Zwischenstände für 1.0</h2>
 <ol><li><a href="#p-1-0-04" title="Medien auch vor dem ersten Git-Commit ausschließen">1.0-04</a> <span>Ein neues Filmprojekt lässt sich anlegen, prüfen und ohne Medien versionieren.</span></li><li><a href="#p-1-0-09" title="Auswahl, Freigabe und Integrität absichern">1.0-09</a> <span>Das Team kann Material importieren, sichten und mit nachvollziehbaren Entscheidungen freigeben.</span></li><li><a href="#p-1-0-10" title="Das Storyboard mit den wirksamen Quellen anzeigen">1.0-10</a> <span>Der Schnitt ist als Text prüfbar, auch bevor alle Bilder fertig sind.</span></li><li><a href="#p-1-0-12" title="Den ersten lokalen Film sicher als MP4 ausgeben">1.0-12</a> <span>Erste abspielbare MP4 aus lokalen Quellen mit harten Schnitten und stiller Tonspur.</span></li><li><a href="#p-1-0-15" title="Die Bahnhofsszene als Animatic und Film ausgeben">1.0-15</a> <span>Der erste vollständige Animatic kann mit extern erstellten Bildern über Codex oder von Hand geschnitten werden.</span></li><li><a href="#p-1-0-17" title="Den ersten Film offline abnehmen">1.0-17</a> <span>Abnahme 1.0</span></li></ol>
 <details class="example"><summary>Arbeitsweise und Abnahme</summary>
@@ -583,49 +583,49 @@ nav a{padding:.68rem}
         </article><a class="toplink" href="#anfang">Zur Übersicht ↑</a></section><section id="p-2-0"><div class="opening">
         <h2><span>2.0</span>Mehrspurmontage und Tonmischung</h2><p>Die Hauptspur bleibt das Maß für die Filmlänge. Zusätzliche Bilder und Töne erhalten unabhängige Positionen. Die fertige Mischung lässt sich in synchron startende Bestandteile ausgeben.</p>
         <p class="goal"><strong>Versionsziel</strong> Mehrere Spuren lassen sich nach dem Umschnitt wiedergeben und getrennt exportieren. Laufzeit, Ereignisbezüge und stille Abschnitte bleiben erhalten.</p>
-        <p class="modules">0 von 5 regulären Schritten erledigt · 0 optional</p></div>
+        <p class="modules">5 von 5 regulären Schritten erledigt · 0 optional</p></div>
         <article class="entry must" id="p-2-0-01" data-terms="Mehrere Bildspuren gleichzeitig zeigen Ein Bild überlagern und Musik durchlaufen lassen">
         <div class="entryline"><a href="#p-2-0-01">2.0-01</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Bildspuren über die Hauptmontage legen</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-1-3-04" title="Kinofassung und Trailer unabhängig abnehmen">1.3-04</a></div>
         <p>Zeitbereich, Quellausschnitt, Position, Größe, Rang und Deckkraft jeder Ebene auflösen. Die einfache Timeline als Hauptspur übernehmen. Überstände an deren Grenzen melden und beschneiden.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Zwei versetzte Ebenen überlappen genau 50 Frames. Bei gleichem Rang liegt die später aufgeführte Ebene oben.</li><li>Zusatzspuren verlängern den Film nicht. Das bisherige Einspurprojekt bleibt bildgleich.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Zwei versetzte Ebenen überlappen genau 50 Frames. Bei gleichem Rang liegt die später aufgeführte Ebene oben.</li><li>Zusatzspuren verlängern den Film nicht. Das bisherige Einspurprojekt bleibt bildgleich.</li></ul></div><p class="note">Nachweis für 2.0-01 · tracks.py und output/pictures.py berechnen die Zusatzebenen. test_tracks.py prüft 50 Bilder Überlappung, Deckkraft, Grenzbeschnitt und Reihenfolge.</p>
         <p class="modules">Vorgesehene Bereiche · <code>timeline.tracks · render.layers</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-17-01" title="Mehrere Bildspuren gleichzeitig zeigen">CY-17.01</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-41" title="Ein Bild überlagern und Musik durchlaufen lassen">AK-41</a></div>
         </article><article class="entry must" id="p-2-0-02" data-terms="Dialog, Musik, Atmosphäre und Geräusche getrennt führen Geräusche an Ereignisse binden Ein Bild überlagern und Musik durchlaufen lassen Eine Dialogmischung getrennt ausgeben">
         <div class="entryline"><a href="#p-2-0-02">2.0-02</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Musik durchlaufen lassen und Geräusche an Motive binden</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-2-0-01" title="Bildspuren über die Hauptmontage legen">2.0-01</a></div>
         <p>Zeitlich unabhängige Audioclips, Gruppen und Abhörzustände mit den bisherigen Shot-Tönen verbinden. Ereignisse pro Vorkommen mit positivem oder negativem Frameversatz auflösen.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Die Musik läuft über drei Szenengrenzen ohne Neustart. Nach Verschieben des Blitzes um 40 Frames folgt der Donner wieder zwölf Frames nach dem Blitz.</li><li>Ein verlorener oder mehrdeutiger Bezug wird gemeldet. Die Stummschaltung hat beim Abhören Vorrang vor Solo.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Die Musik läuft über drei Szenengrenzen ohne Neustart. Nach Verschieben des Blitzes um 40 Frames folgt der Donner wieder zwölf Frames nach dem Blitz.</li><li>Ein verlorener oder mehrdeutiger Bezug wird gemeldet. Die Stummschaltung hat beim Abhören Vorrang vor Solo.</li></ul></div><p class="note">Nachweis für 2.0-02 · sound.py, tracks.py und output/mixer.py führen Ereignisse, Gruppen und Abhören zusammen. test_tracks.py misst den Einsatz nach einem Umschnitt um 40 Bilder und die durchlaufende Musik.</p>
         <p class="modules">Vorgesehene Bereiche · <code>timeline.events · audio.tracks · audio.monitor</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-17-02" title="Dialog, Musik, Atmosphäre und Geräusche getrennt führen">CY-17.02</a> <a href="CineYML.html#cy-17-03" title="Geräusche an Ereignisse binden">CY-17.03</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-41" title="Ein Bild überlagern und Musik durchlaufen lassen">AK-41</a> <a href="CineYML.html#ak-42" title="Eine Dialogmischung getrennt ausgeben">AK-42</a></div>
         </article><article class="entry must" id="p-2-0-03" data-terms="Lautstärke und Raumposition verändern Klänge und Musik mischen Eine Dialogmischung getrennt ausgeben">
         <div class="entryline"><a href="#p-2-0-03">2.0-03</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Pegel, Panorama und Effekte in der Mischung berechnen</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-2-0-02" title="Musik durchlaufen lassen und Geräusche an Motive binden">2.0-02</a></div>
         <p>Pegelkurven und Stereoposition interpolieren. Die Absenkung der Musik aus dem Dialogsignal ableiten. Hall, Echo, Equalizer und Kompression je Spur oder Gruppe in definierter Reihenfolge zuschaltbar machen.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Regelzeiten und Tiefe der Absenkung sind im Vergleich messbar. Das Geräusch wandert wie vorgegeben von links nach rechts.</li><li>Jeder Effekt lässt sich einzeln umgehen. Bereits erzeugte Csound-Aufnahmen brauchen keine erneute Synthese.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Regelzeiten und Tiefe der Absenkung sind im Vergleich messbar. Das Geräusch wandert wie vorgegeben von links nach rechts.</li><li>Jeder Effekt lässt sich einzeln umgehen. Bereits erzeugte Csound-Aufnahmen brauchen keine erneute Synthese.</li></ul></div><p class="note">Nachweis für 2.0-03 · output/mixer.py steuert Pegel, Panorama und die gemeinsamen Detektoren. test_tracks.py vergleicht vier Effekte, Regelzeiten und ausgeschaltete Absenkung.</p>
         <p class="modules">Vorgesehene Bereiche · <code>audio.automation · audio.effects · render.mix</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-17-04" title="Lautstärke und Raumposition verändern">CY-17.04</a> <a href="CineYML.html#cy-17-05" title="Klänge und Musik mischen">CY-17.05</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-42" title="Eine Dialogmischung getrennt ausgeben">AK-42</a></div>
         </article><article class="entry must" id="p-2-0-04" data-terms="Dialog, Musik, Atmosphäre und Geräusche getrennt führen Einzelspuren und Gruppen synchron exportieren Eine Dialogmischung getrennt ausgeben">
         <div class="entryline"><a href="#p-2-0-04">2.0-04</a>
-        <span class="force">Arbeitsschritt</span><span class="status">Offen</span></div>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
         <h3>Einzelspuren und Gruppen synchron ausgeben</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-2-0-03" title="Pegel, Panorama und Effekte in der Mischung berechnen">2.0-03</a></div>
         <p>Die einzelnen unkomprimierten Spuren und Gruppen aus dem vollständigen Mischkontext ableiten. Absenkungen, Effekte und Kanalbelegung übernehmen. Vorübergehende Abhörschalter vom Export trennen.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Gesamtmischung und Einzeldateien beginnen bei Sample 0 und enden gemeinsam, auch bei Stille vor dem ersten Einsatz.</li><li>Die Musik behält die in der Gesamtmischung berechnete Absenkung. Solo und Stummschaltung beim Abhören ändern die Dateien nicht.</li></ul></div>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Gesamtmischung und Einzeldateien beginnen bei Sample 0 und enden gemeinsam, auch bei Stille vor dem ersten Einsatz.</li><li>Die Musik behält die in der Gesamtmischung berechnete Absenkung. Solo und Stummschaltung beim Abhören ändern die Dateien nicht.</li></ul></div><p class="note">Nachweis für 2.0-04 · output/stems.py prüft jeden WAV-Kopf vor der gemeinsamen Veröffentlichung. test_tracks.py gleicht neun Ausgaben, Stereokanäle und den Musikanteil ab.</p>
         <p class="modules">Vorgesehene Bereiche · <code>audio.stems · render.mix · render.targets</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-17-02" title="Dialog, Musik, Atmosphäre und Geräusche getrennt führen">CY-17.02</a> <a href="CineYML.html#cy-17-06" title="Einzelspuren und Gruppen synchron exportieren">CY-17.06</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-42" title="Eine Dialogmischung getrennt ausgeben">AK-42</a></div>
         </article><article class="entry must" id="p-2-0-05" data-terms="Einzelspuren und Gruppen synchron exportieren Ein Bild überlagern und Musik durchlaufen lassen Eine Dialogmischung getrennt ausgeben">
         <div class="entryline"><a href="#p-2-0-05">2.0-05</a>
-        <span class="force">Abnahme</span><span class="status">Offen</span></div>
+        <span class="force">Abnahme</span><span class="status">Erledigt</span></div>
         <h3>Mehrspurfilm und getrennte Mischungen vergleichen</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-2-0-04" title="Einzelspuren und Gruppen synchron ausgeben">2.0-04</a></div>
         <p>Eine durchgehende Musikaufnahme, zwei Bildebenen, Dialog und ereignisgebundene Geräusche im Vergleichsfilm kombinieren. Die Spuren nach einem Umschnitt erneut ausgeben.</p>
-        <div class="checks"><strong>Prüfung</strong><ul><li>Ebenenfolge und Ereignisse sind reproduzierbar. Alle exportierten Dateien haben den dokumentierten Start, die erwartete Kanalbelegung und dieselbe Länge.</li><li>Die Einspurfassung und die früheren Tonanschlüsse bestehen weiterhin ihre Abnahme.</li></ul></div><p class="note">Zwischenstand · Abnahme 2.0</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Ebenenfolge und Ereignisse sind reproduzierbar. Alle exportierten Dateien haben den dokumentierten Start, die erwartete Kanalbelegung und dieselbe Länge.</li><li>Die Einspurfassung und die früheren Tonanschlüsse bestehen weiterhin ihre Abnahme.</li></ul></div><p class="note">Zwischenstand · Abnahme 2.0</p><p class="note">Nachweis für 2.0-05 · test_tracks.py verbindet AK-41 und AK-42 mit dem Wiederaufruf einer Abnahme. test_audio.py und test_render.py prüfen die bisherigen Anschlüsse und Filme.</p>
         <p class="modules">Vorgesehene Bereiche · <code>tests.acceptance · tests.regression · docs</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-17-06" title="Einzelspuren und Gruppen synchron exportieren">CY-17.06</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-41" title="Ein Bild überlagern und Musik durchlaufen lassen">AK-41</a> <a href="CineYML.html#ak-42" title="Eine Dialogmischung getrennt ausgeben">AK-42</a></div>
@@ -762,7 +762,7 @@ nav a{padding:.68rem}
 <footer id="stand"><h2>Planstand</h2>
 <p>Der Fortschritt stammt aus dem SpecRoad-Projekt. Die Kennungen öffnen die zugehörigen Regeln und Prüffälle in der <a href="CineYML.html">Produktspezifikation</a>.</p>
 <dl><dt>Quelle · SpecRoad 1.2.0</dt><dd>spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md</dd>
-<dt>Plan · SHA-256</dt><dd>e9e45e2afbb7f084be195d1fe0bce9bfcab746d8cf352a499cafb1e6526113dc</dd><dt>Modell · SHA-256</dt><dd>462b2471365c8736c23f59552b70ce7422db5076f621cb80a0f04aac60004389</dd></dl>
+<dt>Plan · SHA-256</dt><dd>c60177ca25855dc38bbc7b3558a1bef5b52e5d9224cdf030f2aa443bfc37417f</dd><dt>Modell · SHA-256</dt><dd>15b56e4d4ef51cc439d2103149cf85b0878d0c1ecb04dc3dce8c3c9cf4100c95</dd></dl>
 <a class="toplink" href="#anfang">Zur Übersicht ↑</a></footer>
 </main></div><script>(() => {
   const menu = document.getElementById('menue');

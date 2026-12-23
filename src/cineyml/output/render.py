@@ -11,7 +11,18 @@ from .report import render_report
 from .window import select
 
 
-def render(directory: str | None, *, animatic=False, cut_id=None, approval=None, **selection):
+def render(
+    directory: str | None,
+    *,
+    animatic=False,
+    cut_id=None,
+    approval=None,
+    solo=(),
+    mute=(),
+    **selection,
+):
+    if (solo or mute) and not animatic:
+        raise ProjectError("Solo und Stumm sind nur beim Abhören mit --animatic möglich.")
     if approval and animatic:
         raise ProjectError("Eine abgenommene Fassung erlaubt keine Entwürfe.")
     project = (
@@ -22,9 +33,12 @@ def render(directory: str | None, *, animatic=False, cut_id=None, approval=None,
     profile = project.manifest.value["render"]
     window = select(cut, profile, **selection)
     graph = Graph(cut, profile, window)
+    graph.solo, graph.mute = set(solo), set(mute)
     graph.compose()
     env = graph.preflight()
     report = render_report(project, cut, env)
+    if solo or mute:
+        report["monitor"] = {"solo": sorted(graph.solo), "mute": sorted(graph.mute)}
     kind = "animatic" if animatic else "film"
     if any(selection.get(k) is not None for k in ("shot", "scene", "sequence", "interval")):
         kind += ".section"

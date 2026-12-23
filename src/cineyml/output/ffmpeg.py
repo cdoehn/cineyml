@@ -52,6 +52,8 @@ class Graph:
         self.sources = []
         self.filters = set()
         self.graph = []
+        self.solo = set()
+        self.mute = set()
 
     def input(self, path: Path):
         index = len(self.sources)
@@ -109,7 +111,7 @@ class Graph:
         _check_features("-encoders", {"libx264", "aac"}, "Encoder")
         return environment
 
-    def encode(self, target: Path):
+    def run_graph(self, folder, outputs):
         with ExitStack() as stack:
             command = [
                 "ffmpeg",
@@ -137,45 +139,47 @@ class Graph:
                         "fd:",
                     ]
                 )
-            script = target.with_name("filters.txt")
+            script = folder / "filters.txt"
             script.write_text(";\n".join(self.graph), encoding="utf-8")
-            pix_fmt = "yuv444p" if self.window.width % 2 or self.window.height % 2 else "yuv420p"
-            command.extend(
-                [
-                    "-/filter_complex",
-                    str(script),
-                    "-map",
-                    "[video]",
-                    "-map",
-                    "[audio]",
-                    "-map_metadata",
-                    "-1",
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "veryfast",
-                    "-crf",
-                    "18",
-                    "-pix_fmt",
-                    pix_fmt,
-                    "-r",
-                    str(self.cut.fps),
-                    "-threads",
-                    "4",
-                    "-c:a",
-                    "aac",
-                    "-b:a",
-                    "192k",
-                    "-ar",
-                    str(self.cut.audio_fps),
-                    "-movflags",
-                    "+faststart",
-                    "-movie_timescale",
-                    str(self.cut.audio_fps),
-                    str(target),
-                ]
-            )
+            command.extend(["-/filter_complex", str(script), *outputs])
             _command(command, fds=fds)
+
+    def encode(self, target: Path):
+        pix_fmt = "yuv444p" if self.window.width % 2 or self.window.height % 2 else "yuv420p"
+        self.run_graph(
+            target.parent,
+            [
+                "-map",
+                "[video]",
+                "-map",
+                "[audio]",
+                "-map_metadata",
+                "-1",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "18",
+                "-pix_fmt",
+                pix_fmt,
+                "-r",
+                str(self.cut.fps),
+                "-threads",
+                "4",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-ar",
+                str(self.cut.audio_fps),
+                "-movflags",
+                "+faststart",
+                "-movie_timescale",
+                str(self.cut.audio_fps),
+                str(target),
+            ],
+        )
         self.verify(target)
 
     def verify(self, target: Path):

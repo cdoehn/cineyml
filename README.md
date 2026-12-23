@@ -1,6 +1,6 @@
 # ![CineYML](docs/branding/cineyml-lichtband.jpg)
 
-[![Version 1.3.0](https://img.shields.io/badge/Release-1.3.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v1.3.0)
+[![Version 2.0.0](https://img.shields.io/badge/Release-2.0.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.0.0)
 [![Checks on main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Checks on dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
@@ -12,7 +12,7 @@
 
 CineYML keeps the screenplay, shot order and production decisions in text files. Start with a few stills, add temporary dialogue, then replace a shot or move a scene without renaming media. A person or a coding assistant such as Codex can edit the files. CineYML resolves the edit and renders locally. It does not call ChatGPT image generation.
 
-**New in 1.3** · Keep a theatrical cut and a trailer in the same project. Address individual uses of a shot, review by frame, and reproduce an approved edit after the working timeline changes.
+**New in 2.0** · Layer pictures over a cut, sync a sound to a visual event and export the complete mix, individual tracks and dialogue-free audio.
 
 [Installation](#installation) · [First film](#first-film) · [Command reference](#command-reference) · [Cuts and approvals](#cuts-and-approvals) · [Production](#production) · [Development](#development)
 
@@ -23,7 +23,7 @@ The supported environment is Ubuntu 26.04 LTS with its Python 3.14.x and FFmpeg 
 ```bash
 sudo apt update
 sudo apt install git python3.14-venv ffmpeg
-git clone --branch v1.3.0 --depth 1 https://github.com/cdoehn/cineyml.git
+git clone --branch v2.0.0 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -32,15 +32,15 @@ cineyml --version
 cineyml doctor
 ```
 
-In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v1.3.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
+In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.0.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
-python -m pip install ./cineyml-1.3.0-py3-none-any.whl
+python -m pip install ./cineyml-2.0.0-py3-none-any.whl
 cineyml doctor --json
 ```
 
-The source distribution `cineyml-1.3.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
+The source distribution `cineyml-2.0.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
 
 <a id="bahnhof"></a>
 <a id="regie"></a>
@@ -276,6 +276,51 @@ cineyml render --cut trailer --shot arrival-2
 Commit the approval text to the film repository. Back up the media separately. Playback reads the saved edit and checks the original files, even if the working cut or the selected candidate has changed. A missing or modified bound file stops the export. `output/cinema.approved.mp4` stays separate from the active edit.
 
 <a id="produktion"></a>
+## Layers, sound and stems
+
+Keep `timeline` as the primary edit. Add `tracks` beside it in the cut’s root timeline file. This example uses a three-second still, an overlay from 1 to 3 seconds and a cue 12 frames after the flash.
+
+```yaml
+timeline:
+  - id: storm
+    scene: station
+    source: assets/media/rain.png
+    duration: 3
+    events: {flash: 0.6}
+tracks:
+  video:
+    - {id: inset, file: assets/media/window.png, at: 1, duration: 2, width: 320, height: 180, x: 20, y: 30, opacity: 0.8, rank: 1}
+  audio:
+    - id: score
+      group: music
+      clips: [{file: assets/media/theme.wav, duration: 3, loop: true}]
+      volume: [{time: 0, value: 0}, {time: 1, value: 0.6}]
+    - id: speech
+      group: dialogue
+      clips: [{file: assets/media/line.wav, at: 1}]
+    - id: thunder
+      group: effects
+      pan: [{time: 1, value: -1}, {time: 2, value: 1}]
+      clips:
+        - file: assets/media/thunder.wav
+          event: {occurrence: storm, id: flash, offset_frames: 12}
+      effects: [{type: reverb, delay_ms: 21, decay: 0.35}]
+  groups:
+    music:
+      duck: {threshold: 0.02, ratio: 6, attack_ms: 10, release_ms: 150}
+```
+
+Use unique IDs made of letters, digits, hyphens and underscores. Choose `file` or `asset`. Set `at` in film time, `start` in source time and `duration` in seconds, frames or timecode. Stills need a duration. The primary edit sets the length. Validation reports overhangs and rendering clips them. Higher ranks appear on top, with later entries on top for ties. Size defaults to the full frame. Position is in pixels from the top left. Opacity ranges from 0 to 1.
+
+A sound clip can follow a shot occurrence with a signed `offset_frames` instead of `at`. The four groups are `dialogue`, `music`, `ambience` and `effects`. Set `volume` (0 to 8) and `pan` (−1 to 1) per track or group as numbers or linearly interpolated points in film time. Track processing precedes group processing. List `effects` in application order. Use `enabled: false` to bypass a step. `echo` and `reverb` take `delay_ms` and `decay`, `equalizer` takes `hz`, `gain_db` and `q`. `compressor` uses the same four controls as `duck` above. Ducking follows the dialogue signal even when listening to music in isolation.
+
+```text
+cineyml render --animatic [--solo <name>] [--mute <name>]
+cineyml audio export [--cut <cut-id> | --approved <cut-id>]
+```
+
+Repeat `--solo` to hear the union of tracks or groups. Repeat `--mute` to silence tracks or groups, including soloed ones. These options require `--animatic`. Legacy shot sounds use `shot-N-M`, counting shots and active sounds from 1. `audio export` takes a working cut or a frozen approval and ignores monitoring. It creates a new folder under the output directory with 24-bit stereo WAV files from sample zero through the end of the film. Find the full mix in `mix.wav`, music and effects without dialogue in `me.wav`, and aligned groups and tracks in `group-*.wav` and `track-*.wav`. `mix.json` records channel order, processing, routing and digests.
+
 ## Production
 
 A prompt describes content. A job selects the operation, source assets, target asset and number of candidates. A profile chooses the account, model, voice or Csound program. A run records the resolved request and its results. Add the optional production fields under `files` in the project manifest. Keep the existing paths.

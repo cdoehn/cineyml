@@ -108,6 +108,8 @@ def export_film(args):
         animatic=args.animatic,
         cut_id=args.cut,
         approval=args.approved,
+        solo=args.solo,
+        mute=args.mute,
         shot=args.shot,
         scene=args.scene,
         sequence=args.sequence,
@@ -327,8 +329,8 @@ def build_parser():
         "audio",
         prog="cineyml audio",
         syntax="BEFEHL",
-        description="Tonaufnahmen im Filmprojekt prüfen.",
-        help="Tonaufnahmen analysieren.",
+        description="Tonaufnahmen prüfen oder synchrone Mischungen und Einzelspuren ausgeben.",
+        help="Ton prüfen und exportieren.",
     )
     actions = sound.add_subparsers(title="Befehle", metavar="BEFEHL", dest="action", required=True)
     analysis = actions.add_parser(
@@ -340,10 +342,22 @@ def build_parser():
     )
     analysis.add_argument("folder", help=argparse.SUPPRESS)
     analysis.set_defaults(handler=audio_report)
+    from .output.stems import export
+
+    stems = actions.add_parser(
+        "export",
+        prog="cineyml audio export",
+        syntax="[--cut FASSUNG | --approved FASSUNG]",
+        description="Erzeugt einen neuen Ordner mit synchronen WAV-Dateien für Mischung, Ton ohne Dialog, Gruppen und Einzelspuren sowie einen Mischbericht.",
+        help="Stereomischung, Gruppen und Einzelspuren als WAV ausgeben.",
+    )
+    source = stems.options.add_mutually_exclusive_group()
+    source.add_argument("--approved", metavar="FASSUNG", help="Eine abgenommene Fassung verwenden.")
+    stems.set_defaults(handler=export)
     movie = commands.add_parser(
         "render",
         prog="cineyml render",
-        syntax="[--cut FASSUNG | --approved FASSUNG] [--animatic] [--shot ID | --scene ID | --sequence ID | --range VON BIS] [--passage N] [--scale FAKTOR]",
+        syntax="[--cut FASSUNG | --approved FASSUNG] [--animatic] [--shot ID | --scene ID | --sequence ID | --range VON BIS] [--passage N] [--scale FAKTOR] [--solo NAME] [--mute NAME]",
         description="Erstellt eine MP4 mit H.264-Bild und AAC-Ton. Im Film gelten die Freigaben.",
         help="Lokale MP4-Datei erstellen.",
     )
@@ -437,12 +451,26 @@ def build_parser():
     )
     inspect.set_defaults(handler=validate)
     edition = movie.options.add_mutually_exclusive_group()
+    movie.options.add_argument(
+        "--solo",
+        metavar="NAME",
+        action="append",
+        default=[],
+        help="Mit --animatic nur diese Spur oder Gruppe hören. Wiederholbar.",
+    )
+    movie.options.add_argument(
+        "--mute",
+        metavar="NAME",
+        action="append",
+        default=[],
+        help="Mit --animatic Spur oder Gruppe stummschalten. Wiederholbar, hat Vorrang vor Solo.",
+    )
     edition.add_argument(
         "--approved",
         metavar="FASSUNG",
         help="Gesicherte Fassung mit allen Medienprüfungen ausgeben. Nicht mit --animatic kombinierbar.",
     )
-    for group in (inspect.options, board.options, edition):
+    for group in (inspect.options, board.options, edition, source):
         group.add_argument(
             "--cut", metavar="FASSUNG", help="Fassungs-ID aus cuts wählen. Standard ist main."
         )

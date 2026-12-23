@@ -24,6 +24,7 @@ EXAMPLES = {
     "asset select": "station-wide cand-beispiel",
     "asset approve": "station-wide",
     "audio analyze": "assets/media/speech",
+    "audio export": "--cut main",
     "cut approve": "kino",
     "cut status": "kino --json",
     "element create": "mara --dry-run",

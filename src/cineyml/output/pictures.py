@@ -93,6 +93,38 @@ def _effect(graph, item, i):
     return video
 
 
+def composite(graph, under, layer, index):
+    fps = graph.cut.fps
+    count = layer.stop - layer.first
+    operations = ["setpts=PTS-STARTPTS"]
+    if layer.source.kind == "video":
+        operations.extend([f"trim=start={float(layer.offset):.9f}", "setpts=PTS-STARTPTS"])
+    operations.extend(
+        [
+            f"scale={layer.width}:{layer.height}",
+            "setsar=1",
+            "format=rgba",
+            f"colorchannelmixer=aa={layer.opacity}",
+            f"fps=fps={fps}:eof_action=pass",
+            f"tpad=stop_mode=clone:stop={count}",
+            f"trim=end_frame={count}",
+            f"settb=expr={1 / fps}",
+            f"setpts=N+{layer.first}",
+        ]
+    )
+    foreground = graph.chain(f"[{graph.input(layer.source.path)}:v:0]", operations, f"layer{index}")
+    return graph.chain(
+        under + foreground,
+        [
+            f"overlay=x={layer.x}:y={layer.y}:eof_action=pass:format=yuv444:enable='between(n,{layer.first},{layer.stop - 1})'",
+            "format=yuv444p",
+            f"settb=expr={1 / fps}",
+            "setpts=N",
+        ],
+        f"composite{index}",
+    )
+
+
 def pictures(graph):
     fps = graph.cut.fps
     elements = graph.cut.placements
@@ -118,6 +150,8 @@ def pictures(graph):
         )
     # Erst nach Bewegung und Überblendung zuschneiden. Damit behalten beide
     # Seiten eines Schnitts ihre Phase und verwenden dasselbe Pixelraster.
+    for index, layer in enumerate(graph.cut.layout.video):
+        result = composite(graph, result, layer, index)
     window = graph.window
     operations = [f"trim=start_frame={window.first_frame}:end_frame={window.end_frame}", "setpts=N"]
     if (window.width, window.height) != (graph.width, graph.height):

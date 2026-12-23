@@ -45,7 +45,9 @@ def _expand(project: Project):
                 reference.fail(f"Zyklus bei include „{reference.value}“.")
             active.add(path)
             doc = project.document(reference, exact=True)
-            doc.fields(("timeline",), () if chain else ("review",))
+            doc.fields(("timeline",), () if chain else ("review", "tracks"))
+            if not chain and "tracks" in doc.value:
+                project.layout = doc["tracks"]
             if not chain and "review" in doc.value:
                 project.review = doc["review"]
             iterator = iter(doc["timeline"].items())
@@ -111,6 +113,7 @@ def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot:
         (
             "duration",
             "occurrence",
+            "events",
             "start",
             "end",
             "beats",

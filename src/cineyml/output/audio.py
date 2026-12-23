@@ -36,6 +36,11 @@ def _track(graph, track, label):
 
 def audio(graph):
     cut = graph.cut
+    if cut.layout.audio or cut.layout.groups or graph.solo or graph.mute:
+        from .mixer import Mixer
+
+        Mixer(graph).output()
+        return
     buses = mix(cut)
     silence = graph.chain(
         "",

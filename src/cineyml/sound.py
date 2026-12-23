@@ -18,6 +18,7 @@ class Track:
     volume: Fraction
     fade_in: int
     fade_out: int
+    group: str = "effects"
 
 
 @dataclass
@@ -89,6 +90,11 @@ def _sources(cut, item):
             number(ref, "volume", 1),
             min(fade_in, stop - first),
             fade_out,
+            "dialogue"
+            if "dialogue" in ref.value
+            else "ambience"
+            if sound.group == "ambience"
+            else "effects",
         )
 
 

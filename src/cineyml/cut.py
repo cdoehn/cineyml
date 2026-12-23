@@ -1,6 +1,6 @@
 """Exakte Filmpositionen und die davon abgeleiteten Bild- und Samplegrenzen."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
 from .camera import Camera, camera
@@ -50,6 +50,7 @@ class Cut:
     audio_fps: int
     frames: int
     samples: int
+    layout: object = None
 
     @property
     def duration(self):
@@ -140,4 +141,7 @@ def arrange(project: Project, clips: list[Clip], notes: list[str]) -> Cut:
             )
         )
     frames = boundary(cursor, fps)
-    return Cut(placements, fps, audio_fps, frames, boundary(frames / fps, audio_fps))
+    from .tracks import layout
+
+    cut = Cut(placements, fps, audio_fps, frames, boundary(frames / fps, audio_fps))
+    return replace(cut, layout=layout(project, cut, notes))

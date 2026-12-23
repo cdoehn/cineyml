@@ -1,4 +1,8 @@
-# Die Abnahme von CineYML 1.3 wiederholen
+# Die Abnahme von CineYML 2.0 wiederholen
+
+## Mehrspurmontage und Ton in 2.0
+
+[AK-41 und AK-42](test_tracks.py) vergleichen Bildüberlagerung und Beschnitt, durchgehende Musik, versetzten Donner, Stereo-Panorama, Ein- und Ausregelzeit der Absenkung, einzeln abschaltbare Effekte und neun synchrone WAV-Ausgaben. Ein Wiederaufruf prüft die gespeicherte Abnahme einschließlich der neuen Tonquellen.
 
 ## Schnittfassungen und Abnahme in 1.3
 

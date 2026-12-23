@@ -51,6 +51,11 @@ def render_report(project, cut, environment):
         "settings": {**project.manifest.value["render"], "fps": str(cut.fps)},
         "frames": cut.frames,
         "samples": cut.samples,
+        "media": dict(project.bindings),
+        "layers": [source(layer.source) for layer in cut.layout.video],
+        "audio_tracks": {
+            lane.name: [source(t.source) for t in lane.tracks] for lane in cut.layout.audio
+        },
         "shots": [
             {
                 "id": item.clip.shot.id,

@@ -221,6 +221,7 @@ def resolve_clips(project: Project, purpose: Purpose, *, full=False, inspect_onl
     script = read_screenplay(project)
     catalog = Catalog(project)
     resolver = Resolver(catalog, purpose)
+    project.resolver = resolver
     shots = load_shots(project, script, catalog)
     if purpose == "validate" and not inspect_only:
         resolver.warnings.extend(catalog.validate(full=full))

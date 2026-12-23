@@ -159,6 +159,7 @@ def review(project, cut):
         scenes={k: meta.value.get("scenes", {}).get(k, "open") for k in scenes},
         shots=shots,
         comments=comments,
+        tracks=cut.layout.issues,
     )
 
 
@@ -232,6 +233,12 @@ def execute(args):
         for group, label in (("pending", "Freigabe offen"), ("missing", "Medium fehlt")):
             if row[group]:
                 print(label, "·", ", ".join(row[group]))
+    for issue in data["tracks"]:
+        print(
+            issue["track"],
+            "· Medium fehlt" if issue["status"] == "missing" else "· Freigabe offen",
+            issue["source"],
+        )
     for c in data["comments"]:
         location = f"[{c['first_frame']}, {c['stop']})" if c["resolved"] else "ungeklärt"
         print(f"{c['id']} · {c['author']} · {c['status']} · {location} · {c['text']}")
