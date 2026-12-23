@@ -8,9 +8,9 @@
 
 CineYML soll aus einem Drehbuch, einer Schnittliste und lokalen Medien einen Film machen. Die Schnittliste legt fest, was wann zu sehen und zu hören ist. So lässt sich eine Szene umstellen, ohne dafür Bilddateien umzubenennen oder die Tonspur von Hand zu verschieben.
 
-> **Entwicklungsstand auf `dev` · 1.0.0.dev1**
+> **Entwicklungsstand auf `dev` · 1.0.0.dev2**
 >
-> Du kannst das Paket installieren, die Hilfe öffnen und deine Medienwerkzeuge prüfen. Die Filmbefehle sind im Anschluss als **geplant** beschrieben. In dieser Fassung kannst du noch keinen Film rendern.
+> Du kannst ein Filmprojekt anlegen, das Drehbuch lesen, Szenen in Teilen anordnen und die Projektgrenzen sowie Git-Ausschlüsse prüfen. Der Import von Material, das Storyboard und das Rendern folgen in den nächsten Schritten.
 
 [Installation](#installation) · [Verfügbare Befehle](#verfuegbar) · [Filmprojekt ab 1.0](#filmprojekt) · [Beispiel am Bahnhof](#bahnhof) · [Produktion ab 1.1](#produktion) · [Entwicklung und CI](#entwicklung)
 
@@ -74,10 +74,10 @@ Mit `--json` erhältst du beispielsweise bei fehlendem `ffprobe` folgenden Beric
 | `failed` | Der Start, der Rückgabecode oder die Versionsausgabe war fehlerhaft. Prüfe das betreffende Programm mit `-version` und die Paketinstallation. |
 | `timeout` | Das Programm hat innerhalb von fünf Sekunden keine vollständige Antwort geliefert. Prüfe, welches Programm im `PATH` zuerst gefunden wird. |
 
-Der **Exitcode** ist `0` bei Erfolg, `1` bei mindestens einem fehlerhaften Werkzeug und `2` bei falschen oder fehlenden Argumenten. In Bash zeigt `echo $?` direkt nach dem Aufruf den letzten Exitcode. Bei einem Aufruffehler steht der Hinweis auf dem Fehlerkanal. Der Text wiederholt keine möglicherweise vertraulichen Argumente.
+Der **Exitcode** ist `0` bei Erfolg, `1` bei einem Problem mit einem Werkzeug oder Projekt und `2` bei einem Syntaxfehler im Aufruf. In Bash zeigt `echo $?` direkt nach dem Aufruf den letzten Exitcode. Die deutsche Fehlermeldung steht auf dem Fehlerkanal. Mit `-h` oder `--help` nach jedem Befehl bekommst du seine Hilfe, zum Beispiel `cineyml screenplay list --help`.
 
 <a id="filmprojekt"></a>
-## Geplant für 1.0 · Lokaler Filmschnitt
+## Filmprojekt anlegen und bearbeiten
 
 Die folgenden Beispiele beschreiben die Schnittstelle aus der [Spezifikation](spec/generated/CineYML.html). `<…>` steht für einen einzusetzenden Wert und `[…]` für einen optionalen Teil. Die Klammern gehören nicht zur Eingabe. Alle Pfade in den YAML-Dateien beziehen sich auf das Verzeichnis mit `cineyml.yml`.
 
@@ -88,8 +88,7 @@ Die folgenden Beispiele beschreiben die Schnittstelle aus der [Spezifikation](sp
 | `cineyml init <directory>` | Legt einen neuen Film im neuen oder leeren Zielordner an. Erzeugt ein eigenes Git-Repository, die YAML-Dateien und Ausschlussregeln. Bestehende Inhalte bleiben erhalten. Es gibt keinen automatischen Commit. |
 | `cineyml --project <directory> <command>` | Wählt vor einem Projektbefehl den Ordner mit `cineyml.yml` aus. Relative und absolute Ordnerangaben sind möglich. Ohne Angabe sucht CineYML im aktuellen Ordner und aufwärts nach dem nächsten Projekt. `init` verwendet sein eigenes Ziel. |
 | `cineyml validate [project-directory] [--full]` | Prüft das gewählte Projekt. Nur hier ist der Projektordner auch als Positionsargument zulässig. Zusammen mit `--project` wäre das eine doppelte Angabe und damit ein Fehler. Eine leere Timeline führt zu einem Hinweis. |
-| `--full` | Ergänzt bei `validate` die Prüfung von Größe und SHA-256 aller registrierten Kandidaten, auch ungenutzter früherer Varianten. Die normale Prüfung umfasst bereits Pfade, Zuordnungen, Dateiexistenz und Medientyp. |
-| `--json` | Gibt Listen und Statusberichte mit englischen Schlüsseln aus, beispielsweise `cineyml asset list --json`. Ohne diese Option erscheinen die Meldungen auf Deutsch. |
+| `--full` | Ergänzt bei `validate` die Prüfung von Größe und SHA-256 aller registrierten Kandidaten, auch ungenutzter früherer Varianten. Die normale Prüfung umfasst bereits Pfade, Zuordnungen, Dateiexistenz und die deklarierte Medienart. |
 
 Die drei folgenden Prüfungen wählen denselben Film. Die letzte vergleicht zusätzlich alle Kandidaten mit ihren registrierten Prüfsummen.
 
@@ -115,17 +114,44 @@ bahnhof/
 └── .gitignore           Ausschlüsse des Filmprojekts
 ```
 
-**Projektgrenze.** Ein gespeicherter absoluter Pfad oder ein Verweis, der über `..` oder einen symbolischen Link nach außen führt, ist ein Fehler. Das gilt auch bei `strict: false` und ohne `--full`. Externe Dateien gelangen über `asset import` als Kopie ins Projekt.
+Speichere die Dokumente als YAML 1.2 in UTF-8. `validate` meldet Fehler mit Datei und Feld, zum Beispiel `screenplay.yml · scenes[0].content[1].character` bei einer unbekannten Figur. Es gibt pro Datei ein Dokument mit eindeutigen Feldnamen. `strict: false` ist ein Wahrheitswert, `strict: "false"` wäre Text.
 
-**Git.** Texte und Verweise bleiben versionierbar. Sämtliche Medien, Kandidaten, Vorschauen, Ausgaben und Caches bleiben lokal. Das gilt auch für umbenannte Dateien und andere Medienordner. Die Prüfung kontrolliert den Git-Index und die Ausschlussregeln. Sie verändert weder Originale noch den Index.
+**Projektgrenze.** Ein gespeicherter absoluter Pfad oder ein Verweis, der über `..` oder einen symbolischen Link nach außen führt, ist ein Fehler. Das gilt auch bei `strict: false` und ohne `--full`. Interne symbolische Links sind möglich.
+
+**Git.** Texte und Verweise bleiben versionierbar. Sämtliche Medien, Kandidaten, Vorschauen, Ausgaben und Caches bleiben lokal. Passe beim Wechsel der Ordner auch die `.gitignore` im Filmprojekt an. Ergänze für ein Video mit unbekannter Endung zum Beispiel `/takes/aufnahme.dat`. Eine nur persönliche Git-Regel reicht dafür nicht aus. `validate` untersucht auch bisher unreferenzierte Dateien und prüft beim Git-Index den tatsächlich vorgemerkten Inhalt. Sieh dir vor dem ersten Commit das Ergebnis im Filmprojekt an.
+
+```bash
+cineyml validate
+git status --short --ignored
+```
+
+Die Prüfung verändert weder Originale noch den Index. Eine bereits erfasste Mediendatei musst du zusätzlich aus dem Index entfernen. Eine neue Ausschlussregel allein lässt sie in der Versionsverwaltung.
 
 ### Drehbuch und Schnitt
 
 | Aufruf | Was du siehst |
 | --- | --- |
-| `cineyml screenplay list` | Szenen des Drehbuchs in ihrer erzählerischen Reihenfolge. |
-| `cineyml screenplay show <scene-id>` | Angaben zu einer Szene, etwa `cineyml screenplay show scene-001`. |
-| `cineyml storyboard` | Die tatsächlich angeordnete Shotfolge mit Szenen- und Shot-IDs, Beschreibungen, Dauer, Asset und offenen Bildern. Schon vor dem ersten Import helfen die Bildbeschreibungen. |
+| `cineyml screenplay list` | Nummer, ID und Titel in Erzählreihenfolge. Ohne Nummern gilt die Reihenfolge der Liste, sonst benötigt jede Szene eine eindeutige positive ganze `number`. |
+| `cineyml screenplay list --json` | Liefert ein Objekt mit der Liste `scenes` und den englischen Feldern `number`, `id` und `title`. Eine leere Liste ist zulässig. |
+| `cineyml screenplay show <scene-id>` | Zeigt die Szene mit Handlung und Dialogen, etwa `cineyml screenplay show scene-001`. |
+| `cineyml screenplay character <character-id>` | Zeigt Namen und freiwillige Figurenangaben, etwa `cineyml screenplay character mara`. Eine logische Stimme braucht hierfür kein Anbieterprofil. |
+
+Die Drehbuchbefehle lesen die Projektdateien und ändern sie dabei nicht. Eine unbekannte ID führt zu einem Fehler. Zum Ausprobieren kannst du `screenplay.yml` im neu angelegten Film durch dieses kurze Drehbuch ersetzen.
+
+```yaml
+screenplay:
+  logline: Mara wartet auf den letzten Zug.
+characters:
+  - id: mara
+    name: Mara
+    role: Reisende
+scenes:
+  - id: scene-001
+    title: Am Bahnsteig
+    content:
+      - {type: action, text: Der Zug hält.}
+      - {type: dialogue, id: frage, character: mara, text: "Fährt er noch weiter?"}
+```
 
 Die sechs Ebenen reichen von der Filmidee über Akt, Sequenz, Szene und Beat bis zum **Shot**. Ein Shot ist eine renderbare Einstellung. Akte, Sequenzen und Beats sind optional. Für längere Szenen kannst du die Einstellungen in Unterordnern verteilen. In `timeline.yml` bestimmt die Reihenfolge der Verweise den Schnitt.
 
@@ -135,7 +161,11 @@ timeline:
   - include: scenes/bahnhof/blick.yml
 ```
 
-Vertausche die beiden Einträge, um den Blick vor die Totale zu schneiden. Übergänge können über diese Dateigrenze hinweg wirken. Beim Umschnitt werden die neuen Nachbarn und ihre Überlappungen geprüft. Ein Dateiname legt keine Reihenfolge fest.
+Jede eingebundene Datei beginnt wieder mit `timeline:` und enthält eine Liste von Shots oder weiteren `include`-Einträgen. Auch verschachtelte Pfade gelten ab dem Filmordner. Vertausche die beiden Einträge, um den Blick vor die Totale zu schneiden. Du kannst einen Eintrag durch eine andere Fassung ersetzen. Unbenutzte Varianten bleiben aus dem Schnitt. `validate` meldet fehlende Teile, Zyklen und doppelte Shot-IDs.
+
+## Geplant für 1.0 · Storyboard, Medien und Ausgabe
+
+`cineyml storyboard` zeigt die tatsächliche Shotfolge mit Szenen- und Shot-IDs, Beschreibungen, Dauer, Asset und offenen Bildern. Schon vor dem ersten Import helfen die Bildbeschreibungen. Übergänge können über Dateigrenzen hinweg wirken. Beim Umschnitt werden die neuen Nachbarn und ihre Überlappungen geprüft.
 
 ### Material importieren, auswählen und freigeben
 
@@ -144,6 +174,7 @@ Ein Asset ist der Platz für ein benötigtes Bild, Video oder Geräusch. Ein Kan
 | Aufruf | Wirkung |
 | --- | --- |
 | `cineyml asset list` | Zeigt die bekannten Assets und ihren Bearbeitungsstand. |
+| `cineyml asset list --json` | Gibt die Liste mit englischen Schlüsseln aus. |
 | `cineyml asset show <asset-id>` | Zeigt die Varianten eines Assets mit ihren IDs sowie Auswahl und Freigabe getrennt. |
 | `cineyml asset import <asset-id> <file>` | Übernimmt eine Datei für ein zuvor deklariertes Asset. Registriert eine neue Variante und gibt deren ID aus. Das Original bleibt erhalten. |
 | `cineyml asset select <asset-id> <candidate-id>` | Markiert den genannten Kandidaten als menschliche Auswahl. Die bisherige Freigabe gilt weiterhin. |

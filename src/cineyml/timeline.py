@@ -1,0 +1,187 @@
+"""Szenenteile in Schnittreihenfolge auflösen. Eine Datei bestimmt keine Reihenfolge."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from .project.data import Field
+from .project.loader import Project
+from .project.paths import resolve
+from .screenplay import Screenplay
+
+
+@dataclass(frozen=True)
+class Shot:
+    source: Field
+    includes: tuple[Field, ...]
+
+    @property
+    def id(self) -> str:
+        return self.source.value["id"]
+
+    @property
+    def scene(self) -> str:
+        return self.source.value["scene"]
+
+    @property
+    def beats(self) -> tuple[str, ...]:
+        return tuple(self.source.value.get("beats", ()))
+
+
+def _expand(project: Project):
+    start = project.file("timeline")
+    active: set[Path] = set()
+    pending = [(start, (), None)]
+    while pending:
+        reference, chain, iterator = pending.pop()
+        path = resolve(project.root, reference)
+        if iterator is None:
+            if path in active:
+                reference.fail(f"Zyklus bei include „{reference.value}“.")
+            active.add(path)
+            doc = project.document(reference)
+            doc.fields(("timeline",))
+            iterator = iter(doc["timeline"].items())
+        for entry in iterator:
+            if not isinstance(entry.value, dict):
+                entry.fail("Erwarte einen Shot oder eine Einbindung.")
+            if "include" not in entry.value:
+                yield Shot(entry, chain)
+                continue
+            entry.fields(("include",))
+            ref = entry["include"]
+            pending.append((reference, chain, iterator))
+            pending.append((ref, (*chain, ref), None))
+            break
+        else:
+            active.remove(path)
+
+
+def _source(project: Project, assets: dict[str, Field], ref: Field, *, picture: bool):
+    if isinstance(ref.value, str):
+        path = project.media_path(ref)
+        if not path.is_file():
+            ref.fail(f"Medienquelle „{ref.value}“ fehlt.")
+        return
+    if picture:
+        ref.fields(("asset",))
+    if "asset" not in ref.value or "file" in ref.value:
+        ref.fail("Erwarte entweder file oder asset.")
+    name = ref["asset"].text()
+    if name not in assets:
+        ref["asset"].fail(f"Unbekanntes Asset „{name}“.")
+    kinds = ("image", "video") if picture else ("sound", "speech", "music")
+    if assets[name].value["kind"] not in kinds:
+        ref["asset"].fail(f"Asset „{name}“ hat die falsche Medienart.")
+
+
+def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot: Shot):
+    row = shot.source
+    row.fields(
+        ("id", "scene", "source"),
+        (
+            "duration",
+            "start",
+            "end",
+            "beats",
+            "description",
+            "motion",
+            "shake",
+            "transition",
+            "audio_transition",
+            "ambience",
+            "sfx",
+            "j_cut",
+            "l_cut",
+            "preview_candidate",
+            "video_audio",
+        ),
+    )
+    row["id"].text()
+    if row["scene"].text() not in script.scenes:
+        row["scene"].fail(f"Unbekannte Szene „{shot.scene}“.")
+    if "beats" in row.value:
+        for unit in row["beats"].items():
+            if unit.text() not in script.beats[shot.scene]:
+                unit.fail(f"Beat gehört nicht zur Szene „{shot.scene}“.")
+    if "source" in row.value and not isinstance(row.value["source"], (str, dict)):
+        row["source"].fail("Bildquelle oder Asset erwartet.")
+    _source(project, assets, row["source"], picture=True)
+    for name in ("ambience", "sfx", "j_cut"):
+        if name not in row.value:
+            continue
+        tracks = [row[name]] if name == "j_cut" else row[name].items()
+        for track in tracks:
+            settings = {"ambience": ("loop",), "sfx": ("at", "dialogue"), "j_cut": ("before",)}
+            track.fields(
+                optional=("file", "asset", "volume", "fade_in", "fade_out", *settings[name])
+            )
+            if ("file" in track.value) == ("asset" in track.value):
+                track.fail("Erwarte genau eine Tonquelle mit file oder asset.")
+            if "file" in track.value:
+                track["file"].text()
+                _source(project, assets, track["file"], picture=False)
+            else:
+                _source(project, assets, track, picture=False)
+            if "dialogue" in track.value:
+                dialogue = track["dialogue"].text()
+                if not any(
+                    item.get("id") == dialogue
+                    for item in script.scenes[shot.scene].value.get("content", [])
+                ):
+                    track["dialogue"].fail("Unbekannter Dialog in dieser Szene.")
+                if (
+                    "asset" in track.value
+                    and assets[track.value["asset"]].value["kind"] != "speech"
+                ):
+                    track["asset"].fail("Ein Dialog benötigt ein Sprach-Asset.")
+
+
+def _settings(row: Field):
+    if "video_audio" in row.value:
+        row["video_audio"].boolean()
+    if "duration" in row.value:
+        row["duration"].positive()
+    if "description" in row.value:
+        row["description"].text()
+    if "motion" in row.value:
+        motion = row["motion"]
+        allowed = (
+            "zoom_start",
+            "zoom_min",
+            "zoom_max",
+            "zoom_speed",
+            "anchor_x",
+            "anchor_y",
+            "move_x_start",
+            "move_x_speed",
+            "move_y_start",
+            "move_y_speed",
+        )
+        motion.fields(optional=("keyframes", *allowed))
+        if "keyframes" in motion.value:
+            motion.fields(("keyframes",))
+            for frame in motion["keyframes"].items():
+                frame.fields(("time",), ("zoom", "x", "y", "anchor_x", "anchor_y"))
+    if "shake" in row.value:
+        row["shake"].fields(optional=("start", "duration", "strength", "fps", "seed"))
+    if "l_cut" in row.value:
+        row["l_cut"].fields(("duration",))
+    for name in ("transition", "audio_transition"):
+        if name in row.value:
+            row[name].fields(("type",), ("duration",))
+
+
+def load_shots(project: Project, script: Screenplay, assets: dict[str, Field]) -> list[Shot]:
+    seen = {}
+    shots = []
+    for shot in _expand(project):
+        _links(project, script, assets, shot)
+        _settings(shot.source)
+        if shot.id in seen:
+            first = seen[shot.id]
+            shot.source["id"].fail(
+                f"Doppelte Shot-ID „{shot.id}“, zuerst in {first.file} · {first.key}."
+            )
+        seen[shot.id] = shot.source
+        shots.append(shot)
+    return shots
