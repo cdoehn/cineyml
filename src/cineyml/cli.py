@@ -45,6 +45,12 @@ class Parser(argparse.ArgumentParser):
 
         return page(self)
 
+    def print_help(self, file=None):
+        from .help import page
+
+        stream = sys.stdout if file is None else file
+        stream.write(page(self, stream=stream))
+
     def error(self, message):
         # argparse enthält in Fehlertexten möglicherweise vertrauliche Eingaben.
         self.exit(

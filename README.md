@@ -1,6 +1,6 @@
 # ![CineYML](docs/branding/cineyml-lichtband.jpg)
 
-[![Version 2.3.0](https://img.shields.io/badge/Release-2.3.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.3.0)
+[![Version 2.4.0](https://img.shields.io/badge/Release-2.4.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.4.0)
 [![Checks on main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Checks on dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
@@ -12,9 +12,9 @@
 
 CineYML keeps the screenplay, shot order and production decisions in text files. Start with a few stills, add temporary dialogue, then replace a shot or move a scene without renaming media. A person or a coding assistant such as Codex can edit the files. CineYML resolves the edit and renders locally. It does not call ChatGPT image generation.
 
-**New in 2.3** · Create a checked delivery from an approved cut. Export a lossless or ProRes master, synchronized mixes and an editable OpenTimelineIO timeline.
+**New in 2.4** · Explore the color-coded terminal help and find an example for [every command](#all-commands-at-a-glance).
 
-[Installation](#installation) · [First film](#first-film) · [Command reference](#command-reference) · [Cuts and approvals](#cuts-and-approvals) · [Production](#production) · [Development](#development)
+[Installation](#installation) · [First film](#first-film) · [Command reference](#command-reference) · [Cuts and approvals](#cuts-and-approvals) · [Production](#production) · [Development](#development) · [Music tools](#free-music-tools-for-the-command-line) · [Audio analysis](#audio-analysis)
 
 ## Installation
 
@@ -23,7 +23,7 @@ The supported environment is Ubuntu 26.04 LTS with its Python 3.14.x and FFmpeg 
 ```bash
 sudo apt update
 sudo apt install git python3.14-venv ffmpeg
-git clone --branch v2.3.0 --depth 1 https://github.com/cdoehn/cineyml.git
+git clone --branch v2.4.0 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -32,15 +32,15 @@ cineyml --version
 cineyml doctor
 ```
 
-In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.3.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
+In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.4.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
-python -m pip install ./cineyml-2.3.0-py3-none-any.whl
+python -m pip install ./cineyml-2.4.0-py3-none-any.whl
 cineyml doctor --json
 ```
 
-The source distribution `cineyml-2.3.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
+The source distribution `cineyml-2.4.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
 
 <a id="bahnhof"></a>
 <a id="regie"></a>
@@ -64,24 +64,74 @@ Open `output/film.storyboard.html` in a browser. In `output/film.animatic.mp4`, 
 
 Run `cineyml --help` or `cineyml -h` to see the command tree. Every group and every command also accepts `--help` and `-h`. Try `cineyml asset --help` and `cineyml asset import --help`. The terminal help and diagnostics are in German. Commands, option names and JSON keys are in English. Angle brackets denote values to replace. Square brackets denote optional arguments. A vertical bar separates alternatives.
 
+Help uses SpecRoad’s terminal colors for headings, commands, options, values and notes. It adapts to the width of the terminal. Set `NO_COLOR` to disable colors. Pipes, redirected files and terminals with `TERM=dumb` receive plain text automatically.
+
+```bash
+cineyml --help
+cineyml audio --help
+cineyml audio export -h
+NO_COLOR=1 cineyml render --help
+cineyml deliver create --help > delivery-help.txt
+```
+
 | Global syntax | Behavior |
 | --- | --- |
 | `cineyml --version` | Print the installed package version without opening a film project. |
-| `cineyml --project <directory> <command>` | Use this root instead of searching the current directory and its parents. Supply it once, **before** the command. Do not combine it with a directory argument to `validate`, `init` or `doctor`. |
+| `cineyml --project <directory> <command>` | Use this root instead of searching the current directory and its parents. Supply it once, **before** the command. Omit it for `init`, `doctor` and `validate` with a directory argument. |
 | `cineyml doctor [--json]` | Inspect Python and query both media tools on `PATH`. Reports `ok`, `missing`, `failed` or `timeout` per executable. A version probe times out after five seconds. Check the first matching executable with `command -v ffmpeg` or `command -v ffprobe`. |
 
 Commands return **0** for success, **1** for project, tool or execution failures and **2** for invalid syntax. Diagnostics go to stderr. On commands that support `--json`, the option follows the command and selects structured stdout. A failed `doctor --json` still prints the diagnostic object.
 
-| Task | Commands |
+### All commands at a glance
+
+Each row is a separate example. Replace paths and IDs with values from your project. A command group needs a subcommand to do work. Use the group’s `--help` example to explore it without opening a film. Read the linked sections for options, defaults and file locations.
+
+| Example | What it does |
 | --- | --- |
-| [Set up a project](#project-and-screenplay) | `doctor`, `init`, `validate`, `screenplay list`, `screenplay show`, `screenplay character`, `audio analyze` |
-| [Manage media](#assets-and-approvals) | `asset list`, `asset import`, `asset show`, `asset select`, `asset approve` |
-| [Review an edit](#cuts-and-approvals) | `cut list`, `cut status`, `cut approve` |
-| [Preview and render](#storyboard-and-previews) | `storyboard`, `render` with [monitoring](#layers-sound-and-stems), [captions](#color-timing-and-languages) and [resumable sections](#resuming-a-render) |
-| [Export sound](#layers-sound-and-stems) and [subtitles](#color-timing-and-languages) | `audio export`, `subtitles export` |
-| [Deliver a film](#master-and-editorial-delivery) | `deliver create`, `deliver check` |
-| [Produce media](#production) | `prompt list`, `prompt show`, `job list`, `job show`, `generate`, `run status`, `run costs`, `run resume` |
-| [Manage provider elements](#reusable-kling-elements) | `element list`, `element show`, `element create`, `element delete` |
+| `cineyml --help` | Show all commands and subcommands, grouped by initial letter. |
+| `cineyml doctor --json` | Check the [installation](#installation) and print a machine-readable report. |
+| `cineyml init ../new-film` | Create a [film project](#project-and-screenplay) and its Git repository in a new or empty folder. |
+| `cineyml validate --full` | Check the edit and Git exclusions and verify every candidate against its recorded size and digest. |
+| `cineyml screenplay --help` | **[Screenplay](#project-and-screenplay)** · Browse scenes in story order and look up characters. |
+| `cineyml screenplay list` | List scene numbers, identifiers and headings. |
+| `cineyml screenplay show bahnhof` | Read the action and dialogue of the station scene. |
+| `cineyml screenplay character mara` | Inspect Mara’s role, appearance, voice and notes. |
+| `cineyml asset --help` | **[Assets](#assets-and-approvals)** · Manage source files and human decisions about takes. |
+| `cineyml asset list` | List assets and their decision states. |
+| `cineyml asset show station-wide` | Compare candidates with the current selection and approval. |
+| `cineyml asset import station-wide ../station.png` | Copy an external image into the project and register a candidate. |
+| `cineyml asset select station-wide cand-example` | Choose a take while keeping the existing approval. |
+| `cineyml asset approve station-wide` | Verify the selected file and approve it for the film. |
+| `cineyml cut --help` | **[Cuts](#cuts-and-approvals)** · Review alternate edits and freeze a version. |
+| `cineyml cut list` | List available cuts and show which have an approval. |
+| `cineyml cut status main` | Inspect shot boundaries, open comments and missing media. |
+| `cineyml cut approve main` | Save the edit and its media bindings once under `approvals/`. |
+| `cineyml storyboard --html` | Write an [offline storyboard](#storyboard-and-previews) with thumbnails in edit order. |
+| `cineyml render --animatic` | Render a [preview](#storyboard-and-previews) using draft takes. Omit `--animatic` for the film. See also [resumable renders](#resuming-a-render). |
+| `cineyml audio --help` | **[Audio](#audio-analysis)** · Measure recordings or export the finished mix. |
+| `cineyml audio analyze assets/media/sounds` | Report duration, integrated loudness and sample peak for each WAV in the folder. |
+| `cineyml audio export --cut main` | Write [synchronized WAV files](#layers-sound-and-stems) for the mix, music and effects, groups and tracks. |
+| `cineyml subtitles --help` | **[Subtitles](#color-timing-and-languages)** · Export captions separately from the picture. |
+| `cineyml subtitles export en --cut main` | Write the English captions as a new UTF-8 SRT file. |
+| `cineyml deliver --help` | **[Delivery](#master-and-editorial-delivery)** · Create or verify a handoff from an approved cut. |
+| `cineyml deliver create main --fps 24` | Produce a 24 fps master, review copy, mixes, editable timeline and report. |
+| `cineyml deliver check output/delivery-main-EXAMPLE` | Recheck a delivery against its report and original media. |
+| `cineyml prompt --help` | **[Prompts](#production)** · Inspect descriptions used for media generation. |
+| `cineyml prompt list` | List prompt IDs and types. |
+| `cineyml prompt show platform` | Read the prompt, negative prompt and tags. |
+| `cineyml job --help` | **[Jobs](#production)** · Inspect production requests before submitting them. |
+| `cineyml job list` | List job IDs and operations. |
+| `cineyml job show view` | Inspect the stored inputs, target and settings of a job. |
+| `cineyml generate view --dry-run` | Check a [generation request](#production) locally. Omitting `--dry-run` starts a new run and may incur charges. |
+| `cineyml run --help` | **[Runs](#recovering-a-run)** · Track progress, costs and interrupted work. |
+| `cineyml run status run-example` | Read a saved run without contacting the provider. |
+| `cineyml run costs --json` | Report actual, reserved and estimated costs by currency. |
+| `cineyml run resume run-example` | Resume on the original account and collect results. Further variants can cost money. |
+| `cineyml element --help` | **[Kling elements](#reusable-kling-elements)** · Manage reusable character and scene references. |
+| `cineyml element list` | List local bindings for the active account. |
+| `cineyml element show mara` | Inspect an alias, its account and external ID or pending run. |
+| `cineyml element create mara --dry-run` | Check a new element before submitting a potentially billable request. |
+| `cineyml element delete mara --confirm studio:42 --dry-run` | Check the deletion target. Omitting `--dry-run` permanently removes the confirmed remote element. |
 
 ### Project and screenplay
 
@@ -608,3 +658,222 @@ python -m unittest discover -s tests -v
 ```
 
 The [native SpecRoad project](spec/specroad.json) is the source of truth. The [specification](spec/generated/CineYML.html) and [implementation plan](spec/generated/CineYML-Implementierungsplan.html) are German offline documents. Open them from the source distribution or download them together from the release. The [plan source](spec/spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md) lists acceptance criteria, dependencies and the completed milestones through 2.3. See the [SpecRoad guide](spec/README.md) and [contributor instructions](AGENTS.md).
+
+## Free music tools for the command line
+
+Write the notes as text, listen to a draft and fit the cue to a scene before importing it. The following tools are free and open source. They work from a terminal on Ubuntu 26.04 LTS. The file-based examples work over SSH without a sound card or a desktop.
+
+| Task | Ubuntu packages | How to use them |
+| --- | --- | --- |
+| Compose a theme | `abcmidi`, `abcm2ps` | [abc2midi](https://manpages.ubuntu.com/manpages/resolute/man1/abc2midi.1.html) turns ABC notation into MIDI. `midi2abc` goes the other way. `abcm2ps` prints a score to PostScript. |
+| Arrange a backing track | `mma` | [MMA](https://manpages.ubuntu.com/manpages/resolute/man1/mma.1.html) creates MIDI accompaniment from chords, a groove and a tempo. |
+| Prepare sheet music | `lilypond` | `lilypond` turns a text score into printable music. Include a MIDI block to audition it. |
+| Check note timing | `midicsv` | [midicsv](https://manpages.ubuntu.com/manpages/resolute/man1/midicsv.1.html) exposes note events, velocity and tempo as CSV. `csvmidi` writes the edited events back to MIDI. |
+| Record or route MIDI | `midish`, `alsa-utils` | `midish` sequences and filters MIDI. `aconnect`, `arecordmidi` and `aplaymidi` use ALSA MIDI ports when available. |
+| Render MIDI to audio | `fluidsynth`, `timgm6mb-soundfont`, `timidity` | [FluidSynth](https://manpages.ubuntu.com/manpages/resolute/man1/fluidsynth.1.html) plays MIDI through an instrument bank called a SoundFont. The example uses [TimGM6mb](https://packages.ubuntu.com/resolute/all/timgm6mb-soundfont/filelist). `timidity` is a second MIDI renderer. |
+| Use tracker music | `openmpt123` | Listen to or render tracker modules such as MOD, XM and IT from a shell. |
+| Fit a cue to a shot | `rubberband-cli`, `soundstretch` | `rubberband` adjusts duration or pitch. `soundstretch` can change tempo, pitch or playback rate. |
+| Edit and mix | `sox`, `ecasound` | Use `sox` to trim, fade or combine takes. `ecasound` processes multiple tracks and effect chains. |
+| Share a listening copy | `flac`, `lame`, `vorbis-tools` | Use `flac` for lossless audio, `lame` for MP3 or `oggenc` for Ogg Vorbis. Keep the WAV for editing. |
+
+For a custom synthesizer or a recurring motif, see [local Csound synthesis](#local-csound-synthesis). CineYML can run Csound 7 as a production job. The tools above run independently. You can install just the packages you need or the whole set.
+
+```bash
+sudo apt install --no-install-recommends \
+  abcmidi abcm2ps mma lilypond midicsv midish fluidsynth timgm6mb-soundfont \
+  timidity openmpt123 rubberband-cli soundstretch ecasound sox alsa-utils \
+  flac lame vorbis-tools
+```
+
+### Write a ten-second cue
+
+Run this in Bash. It writes four bars in D minor to a fresh temporary directory. MIDI stores performance instructions. FluidSynth supplies the sound, including the release of the final note. Rubber Band then fits the whole recording to ten seconds.
+
+```bash
+score=$(mktemp -d)
+cat > "$score/cue.abc" <<'ABC'
+X:1
+T:Last platform
+M:4/4
+L:1/8
+Q:1/4=100
+K:Dm
+D2 A2 d2 e2 | f2 e2 d4 | A2 G2 F2 E2 | D4 z4 |]
+ABC
+abc2midi "$score/cue.abc" -o "$score/cue.mid"
+fluidsynth -ni -r 48000 -T wav -F "$score/cue.wav" \
+  /usr/share/sounds/sf2/TimGM6mb.sf2 "$score/cue.mid"
+rubberband --duration 10 "$score/cue.wav" "$score/cue-10s.wav"
+soxi "$score/cue-10s.wav"
+echo "$score"
+```
+
+Check the `soxi` report for two channels and 480,000 samples per channel at 48 kHz. Listen to the ending and check that the accents still line up with the picture. To change only the notes, edit `cue.abc` and render it again. Keep each take under a new filename.
+
+### Add an accompaniment
+
+In the same shell, create a four-bar backing track and inspect the first few MIDI events. The chord names in this example are instructions to the arranger. To find the beat or pitch in an existing recording, use the [audio analysis tools](#find-beats-and-estimate-notes).
+
+```bash
+cat > "$score/bed.mma" <<'MMA'
+Tempo 100
+Groove Swing
+1 Dm
+2 Gm
+3 A7
+4 Dm
+MMA
+mma -f "$score/bed.mid" "$score/bed.mma"
+midicsv "$score/bed.mid" "$score/bed.csv"
+head "$score/bed.csv"
+```
+
+To hear the accompaniment, repeat the FluidSynth command with `bed.mid` as input and `bed.wav` as output. Mix the parts before applying a final duration change so they stay in sync.
+
+For a CineYML project, declare a music asset such as `platform-theme` in the [asset manifest](#assets-and-approvals). From the project directory, import the rendered file with `cineyml asset import platform-theme "$score/cue-10s.wav"`. Review the candidate before selection and approval. Keep the text score in version control and rendered takes out of Git.
+
+## Audio analysis
+
+Start with **FFmpeg** for loudness and silence, **aubio** for the timing of sudden sounds, and **Vamp** for a text spectrum with timestamps. These tools run locally without a desktop session. The examples below use Ubuntu 26.04 LTS and work with a film clip or a separate recording.
+
+| Editing question | First tool | What to look for |
+| --- | --- | --- |
+| Where does a bang or a cut in the sound occur? | `aubioonset`, then FFmpeg `astats` | A sudden rise in a short window, followed by a peak |
+| When does dialogue get too quiet? | FFmpeg `ebur128` and `silencedetect` | A dip in momentary loudness or a sustained interval below a threshold |
+| Is the bright sound hiss, a cymbal or a sibilant? | FFmpeg `aspectralstats` and a high-pass measurement | High-frequency energy, its duration and its relationship to speech |
+| Which frequencies dominate at a given moment? | `vamp-simple-host` or SoX | Power by time and frequency, or a list of frequency and power pairs |
+| Where can I cut to the music? | `aubiotrack`, `bpm`, `aubiopitch` | Beat positions, tempo and a prominent pitch |
+| Which take is this? | `ffprobe`, `mediainfo`, `fpcalc` | Stream details and an acoustic fingerprint |
+
+### Choose the right source
+
+Inside a CineYML project, run the built-in command on a project-relative directory of WAV files.
+
+```bash
+cineyml audio analyze assets/media/sounds
+```
+
+This reports duration, integrated loudness in LUFS and sample peak in dBFS for each WAV directly in the directory. For an event timeline, use the commands below. Run `cineyml audio export --cut main` to create [synchronized WAV files](#layers-sound-and-stems). Analyse a dialogue or music stem to isolate one source. Choose `mix.wav` in the printed directory to check what the audience hears.
+
+### Install the command-line tools
+
+The following Ubuntu packages cover the walkthrough below. Skip installation if they are already available. For the built-in command above, follow the [CineYML installation guide](#installation).
+
+```bash
+sudo apt install --no-install-recommends ffmpeg sox aubio-tools vamp-examples bpm-tools bs1770gain
+```
+
+### Prepare a working copy
+
+Run the following examples in the same Bash session. Replace `clip.mp4` with a local MP4 or WAV file. Inspect the audio streams first. The selector `0:a:0` means the first audio stream in the first input. For another language track, change the selector, for example to `0:a:1`.
+
+```bash
+export LC_ALL=C
+input="$PWD/clip.mp4"
+stream=0:a:0
+work=$(mktemp -d)
+echo "$work"
+ffprobe -v error -select_streams a \
+  -show_entries stream=index,codec_name,start_time,duration,sample_rate,channels,channel_layout \
+  -of json "$input"
+mono="$work/analysis.wav"
+ffmpeg -nostdin -v error -n -i "$input" -map "$stream" -vn \
+  -ac 1 -ar 48000 -c:a pcm_s16le "$mono"
+```
+
+The new directory holds the reports and a 48 kHz mono copy. Mixing to mono can cancel out-of-phase signals. Keep the original channels for loudness and final peak measurements. If an event disappears in mono, check the channels separately.
+
+### Find impacts and sudden changes
+
+```bash
+aubioonset "$mono" > "$work/onsets.txt"
+ffmpeg -nostdin -v error -i "$mono" \
+  -af 'asetnsamples=n=480:p=0,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level+RMS_level,ametadata=mode=print:file=-' \
+  -f null - > "$work/peaks.txt"
+head "$work/onsets.txt"
+```
+
+`aubioonset` lists candidate times in seconds. In `peaks.txt`, `pts_time` starts a 10 ms window. Compare its peak and RMS level with nearby windows. A sharp increase can be a door slam, a drum hit or the start of a word. Listen around the candidate before cutting.
+
+For example, a test tone starting at 0.300 s produced an aubio onset near 0.293 s. The peak report showed the rise at 0.300 s. At 25 fps, a 10 ms window spans one quarter of a frame.
+
+### Measure loudness and quiet intervals
+
+```bash
+ffmpeg -nostdin -hide_banner -nostats -i "$input" -map "$stream" \
+  -af 'ebur128=peak=true' -f null - 2> "$work/summary.txt"
+ffmpeg -nostdin -v error -i "$input" -map "$stream" \
+  -af 'ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.M:file=-' \
+  -f null - > "$work/loudness.txt"
+ffmpeg -nostdin -hide_banner -nostats -i "$input" -map "$stream" \
+  -af 'silencedetect=noise=-40dB:duration=0.25' -f null - 2> "$work/silence.txt"
+grep 'silence_' "$work/silence.txt" || true
+```
+
+- `summary.txt` contains the integrated programme loudness, loudness range and true peak. True peak estimates inter-sample peaks. CineYML's WAV summary reports sample peak.
+- `loudness.txt` reports momentary loudness every 100 ms using a 400 ms window. Use it for changes in perceived level. A brief transient is easier to locate in `peaks.txt`.
+- `silence.txt` lists the start, end and duration of quiet intervals. The example uses −40 dB for at least 0.25 seconds. Adjust both settings to the room tone. An empty match list is valid.
+
+### Read the spectrum as text
+
+```bash
+export VAMP_PATH="/usr/lib/x86_64-linux-gnu/vamp:/usr/lib/vamp"
+vamp-simple-host -l
+vamp-simple-host vamp-example-plugins:powerspectrum "$mono" \
+  > "$work/spectrum.txt" 2> "$work/spectrum-settings.txt"
+sox "$mono" -n stat -freq 2> "$work/frequencies.txt"
+```
+
+For **Vamp**, each row starts with a timestamp in seconds followed by power values in ascending frequency order. Check the block size and step size in `spectrum-settings.txt`. With a 1,024-sample block at 48 kHz, bin 0 is DC and bin 32 is 1,500 Hz. The spacing is `48000 / 1024 = 46.875 Hz`. A step of 512 samples yields a new row roughly every 10.7 ms.
+
+For **SoX**, `stat -freq` prints frequency in Hz and power in successive 4,096-sample blocks, followed by summary statistics on stderr. These are linear spectral values. Use the loudness report for LUFS.
+
+For long films, extract a short passage first. A full text spectrum can be much larger than the audio file.
+
+### Investigate hiss and sibilance
+
+```bash
+ffmpeg -nostdin -v error -i "$mono" \
+  -af 'aspectralstats=measure=centroid+flatness+rolloff,ametadata=mode=print:file=-' \
+  -f null - > "$work/brightness.txt"
+ffmpeg -nostdin -v error -i "$mono" \
+  -af 'highpass=f=5000,asetnsamples=n=2400:p=0,astats=metadata=1:reset=1,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=-' \
+  -f null - > "$work/high-band.txt"
+```
+
+The first report tracks the spectral centre of gravity, flatness and roll-off. The second measures the signal after a 5 kHz high-pass filter in 50 ms windows. Compare passages with and without speech. A continuous elevated noise floor suggests hiss. Short bright bursts aligned with words can indicate sibilance. Wind, cymbals and effects can produce similar readings.
+
+### Find beats and estimate notes
+
+```bash
+aubiotrack "$mono" > "$work/beats.txt"
+aubiopitch -u Hz "$mono" > "$work/pitch.txt"
+aubionotes "$mono" > "$work/notes.txt"
+```
+
+`aubiotrack` returns beat times. `aubiopitch` estimates a prominent pitch, and `aubionotes` suggests note events. A clip with no clear pulse can yield an empty beat list. A solo instrument or isolated voice is easier to analyse than a full mix.
+
+**Can these tools identify chords?** A dominant pitch alone cannot identify a chord. For automatic chord estimates, [Chordino](https://isophonics.net/nnls-chroma) is a dedicated Vamp plugin. It is absent from the Ubuntu 26.04 package selection used here. The commands above make no claim to recognise chord progressions.
+
+### Transfer a cue to the edit
+
+The WAV copy starts at zero. For an untrimmed clip with aligned picture and sound, a cue at 2.37 s belongs to zero-based frame `floor(2.37 × 25) = 59` at 25 fps. Use the actual frame rate, including fractions such as `24000/1001`. Account for stream offsets, trims, speed changes, overlaps and repeated shots. Measuring the exported mix directly is the simplest way to get final cut times.
+
+When recording a cue, keep the source or cut ID, measured time, frame rate, frame number and the observation. Mark the interpretation separately, for example “peak at 2.37 s, possible door slam, needs listening check”.
+
+### More Ubuntu CLI packages
+
+| Packages | Useful commands and purpose |
+| --- | --- |
+| `mediainfo`, `audiofile-tools`, `sndfile-programs` | `mediainfo`, `sfinfo`, `sndfile-info` and `sndfile-cmp` inspect tracks or compare files. |
+| `vamp-examples`, `rubberband-vamp`, `cava` | `vamp-simple-host` runs spectral, onset and timing plugins. `cava` provides a live terminal spectrum. |
+| `aubio-tools`, `bpm-tools`, `speech-tools`, `sphinxbase-utils` | `aubioquiet`, `aubiomfcc`, `bpm`, `pda`, `sig2fv` and `sphinx_pitch` cover segmentation, tempo and speech features. |
+| `bs1770gain`, `loudgain`, `rsgain`, `mp3gain` | Measure loudness and compare tracks. `bs1770gain recording.wav` prints a report. |
+| `libchromaprint-tools`, `shntool` | `fpcalc` creates a local acoustic fingerprint. `shninfo` and `shncmp` help inspect PCM audio. |
+| `sox`, `libsox-fmt-opus`, `sndfile-tools` | `soxi` inspects audio. `sndfile-spectrogram` and `sndfile-waveform` can export images from the command line. |
+| `flac`, `wavpack`, `opus-tools`, `vorbis-tools`, `oggz-tools` | `metaflac`, `wvunpack`, `opusinfo`, `ogginfo` and `oggz-validate` inspect format-specific details. |
+| `mp3guessenc`, `mp3val`, `mp3check` | Identify MPEG encoding characteristics and check stream integrity. |
+
+Run gain, repair, tagging and conversion tools in read-only mode or work on a copy. Some options rewrite audio or metadata. Keep analysis files outside the versioned film sources.
+
+See the [FFmpeg audio filter reference](https://ffmpeg.org/ffmpeg-filters.html), [Ubuntu Vamp host manual](https://manpages.ubuntu.com/manpages/resolute/man1/vamp-simple-host.1.html) and [aubio onset manual](https://aubio.org/manpages/latest/aubioonset.1.html) for detailed options.

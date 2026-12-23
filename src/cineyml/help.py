@@ -1,8 +1,10 @@
 """Lesbare Hilfe direkt aus dem vollständigen argparse-Befehlsbaum."""
 
+import os
+import re
 from argparse import _SubParsersAction
 from itertools import groupby
-from textwrap import fill
+from textwrap import wrap
 
 ARGS = {
     "ABGABE": "Projektinterner Ausgabeordner mit delivery.json.",
@@ -74,49 +76,97 @@ def pages(parser):
         yield from pages(sub)
 
 
-def page(parser):
-    key = parser.prog.removeprefix("cineyml").strip()
-    group = key.partition(" ")[0]
-    lines = ["CineYML  /  Hilfe", "─" * 76, fill(parser.description, 76)]
+# Die sechs Rollen entsprechen der Terminalhilfe von SpecRoad.
+COLORS = {
+    "heading": "1;38;2;255;204;136",
+    "command": "1;38;2;244;183;206",
+    "option": "1;38;2;195;203;255",
+    "literal": "38;2;165;229;224",
+    "rule": "38;2;168;132;155",
+    "note": "38;2;208;177;194",
+}
+TOKEN = re.compile(r"(?<![\w-])(?:(?P<option>--[\w-]+|-h)|(?P<literal>cineyml))\b")
+
+
+def _terminal(stream):
+    try:
+        if stream is None or not stream.isatty():
+            return False, 76
+    except AttributeError, OSError, ValueError:
+        return False, 76
+    try:
+        columns = os.get_terminal_size(stream.fileno()).columns or 76
+    except AttributeError, OSError, ValueError:
+        columns = 76
+    color = "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
+    return color, max(32, min(100, columns))
+
+
+def page(parser, *, stream=None):
+    """Erst Klartext umbrechen, dann die sichtbaren Teile einfärben."""
+    color, width = _terminal(stream)
+    lines = []
+
+    def paint(role, text):
+        return f"\033[{COLORS[role]}m{text}\033[0m" if color and text else text
+
+    def syntax(text):
+        return TOKEN.sub(lambda match: paint(match.lastgroup, match[0]), text) if color else text
+
+    def paragraph(text, prefix="", continuation=""):
+        for line in wrap(
+            text,
+            width - len(prefix),
+            subsequent_indent=continuation,
+            break_long_words=False,
+            break_on_hyphens=False,
+        ):
+            lines.append(paint("rule", prefix) + syntax(line))
 
     def section(title):
-        lines.extend(["", title + "  " + "─" * 42])
+        rule = "  " + "─" * min(42, width - len(title) - 2)
+        lines.extend(["", paint("heading", title) + paint("rule", rule)])
 
+    def entry(label, note, hint):
+        head = syntax(label) if label.startswith("-") else paint("command", label)
+        if len(label) + len(note) + 3 <= width:
+            lines.append(head + paint("note", f" ({note})"))
+        else:
+            lines.append(head)
+            lines.append(paint("note", f"  ({note})"))
+        paragraph(hint, "  ")
+
+    key = parser.prog.removeprefix("cineyml").strip()
+    group = key.partition(" ")[0]
+    lines.extend([paint("heading", "CineYML  /  Hilfe"), paint("rule", "─" * width)])
+    paragraph(parser.description)
     section("Aufruf")
     project = group not in ("doctor", "init", "")
     prefix = "cineyml [--project ORDNER] " if project else "cineyml "
-    lines.append(
-        fill(
-            (prefix + " ".join(part for part in (key, parser.syntax) if part)).strip(),
-            76,
-            subsequent_indent="    ",
-        )
-    )
+    paragraph(prefix + " ".join(filter(None, (key, parser.syntax))), continuation="    ")
+
     subs = children(parser)
     if subs:
         section("Befehle")
-        for letter, keys in groupby(sorted(subs), lambda name: name[0].upper()):
-            lines.append(letter)
+        letters = groupby(sorted(subs), lambda name: name[0].upper())
+        for index, (letter, keys) in enumerate(letters):
+            if index:
+                lines.append("")
+            lines.append(paint("heading", letter))
             names = list(keys)
             for i, name in enumerate(names):
                 node = subs[name]
                 last = i + 1 == len(names)
-                lines.append(("└─ " if last else "├─ ") + name)
+                lines.append(paint("rule", "└─ " if last else "├─ ") + paint("command", name))
                 indent = "   " if last else "│  "
-                lines.append(
-                    fill(node.description, 76, initial_indent=indent, subsequent_indent=indent)
-                )
-                branches = list(sorted(children(node).items()))
+                paragraph(node.description, indent + "  ")
+                branches = sorted(children(node).items())
                 for j, (verb, sub) in enumerate(branches):
-                    label = indent + ("└─ " if j + 1 == len(branches) else "├─ ")
-                    lines.append(
-                        fill(
-                            f"{name} {verb}  {sub.description}",
-                            76,
-                            initial_indent=label,
-                            subsequent_indent=indent + "   ",
-                        )
-                    )
+                    end = j + 1 == len(branches)
+                    label = indent + ("└─ " if end else "├─ ")
+                    lines.append(paint("rule", label) + paint("command", f"{name} {verb}"))
+                    paragraph(sub.description, indent + ("     " if end else "│    "))
+
     positional = [
         a for a in parser._actions if not a.option_strings and not isinstance(a, _SubParsersAction)
     ]
@@ -129,14 +179,13 @@ def page(parser):
                 hint = "Neuer oder leerer Ordner für das Filmprojekt."
             if key == "audio analyze":
                 hint = "Projektinterner Ordner mit WAV-Aufnahmen."
-            lines.extend([f"{label} ({'Pflicht' if a.required else 'optional'})", "  " + hint])
+            entry(label, "Pflicht" if a.required else "optional", hint)
     section("Optionen")
     if project:
-        lines.extend(
-            [
-                "--project ORDNER (optional, vor dem Befehl)",
-                "  Ohne Angabe das Projekt ab dem aktuellen Ordner suchen.",
-            ]
+        entry(
+            "--project ORDNER",
+            "optional, vor dem Befehl",
+            "Ohne Angabe das Projekt ab dem aktuellen Ordner suchen.",
         )
     for a in parser._actions:
         if not a.option_strings:
@@ -144,18 +193,21 @@ def page(parser):
         label = ", ".join(a.option_strings)
         if a.metavar:
             label += " " + (" ".join(a.metavar) if isinstance(a.metavar, tuple) else a.metavar)
-        lines.append(label + (" (Pflicht)" if a.required else " (optional)"))
-        lines.append(fill(a.help, 76, initial_indent="  ", subsequent_indent="  "))
+        entry(label, "Pflicht" if a.required else "optional", a.help)
     section("Exitcodes")
-    lines.extend(
-        ["0  Erfolgreich", "1  Projekt-, Medien- oder Ausführungsfehler", "2  Ungültiger Aufruf"]
-    )
+    for code, meaning in enumerate(
+        ("Erfolgreich", "Projekt-, Medien- oder Ausführungsfehler", "Ungültiger Aufruf")
+    ):
+        first, *rest = wrap(meaning, width - 3)
+        lines.append(paint("literal", f"{code}  ") + first)
+        lines.extend("   " + line for line in rest)
     if group in NOTES:
         section("Hinweise")
-        lines.append(fill(NOTES[group], 76))
+        paragraph(NOTES[group])
     section("Beispiele")
+    # Beispiele bleiben auch auf schmalen Terminals als eine Zeile kopierbar.
     if subs:
-        lines.append(parser.prog + " " + sorted(subs)[0] + " --help")
+        lines.append(syntax(parser.prog + " " + sorted(subs)[0] + " --help"))
     if key in EXAMPLES or not subs:
-        lines.append((parser.prog + " " + EXAMPLES.get(key, "--json")).strip())
+        lines.append(syntax((parser.prog + " " + EXAMPLES.get(key, "--json")).strip()))
     return "\n".join(lines) + "\n"
