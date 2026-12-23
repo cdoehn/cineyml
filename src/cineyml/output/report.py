@@ -1,0 +1,63 @@
+"""Lokales Renderprotokoll ohne Rohinhalte oder Umgebungsvariablen."""
+
+import platform
+from importlib.metadata import version
+
+from ..media import fingerprint
+from ..project.data import ProjectError
+from ..project.git import git
+
+
+def render_report(project, cut, environment):
+    root = project.root
+    commit = None
+    if (root / ".git").is_dir() and not (root / ".git").is_symlink():
+        try:
+            commit = (
+                git(root, f"--git-dir={root / '.git'}", "rev-parse", "--verify", "HEAD")
+                .decode("ascii")
+                .strip()
+            )
+        except ProjectError:
+            pass
+
+    def source(row):
+        return {
+            "role": row.status,
+            "kind": row.kind,
+            "asset": row.asset,
+            "candidate": row.candidate,
+            "path": row.path.relative_to(root).as_posix() if row.path else None,
+            "sha256": row.sha256,
+        }
+
+    files = {p.as_posix(): fingerprint(root / p)[1] for p in sorted(project.metadata)}
+    return {
+        "git_commit": commit,
+        "timeline": project.file("timeline").text(),
+        "metadata": files,
+        "versions": {
+            "cineyml": version("cineyml"),
+            "python": platform.python_version(),
+            "ffmpeg": environment.ffmpeg.version,
+            "ffprobe": environment.ffprobe.version,
+        },
+        "settings": {**project.manifest.value["render"], "fps": str(cut.fps)},
+        "frames": cut.frames,
+        "samples": cut.samples,
+        "shots": [
+            {
+                "id": item.clip.shot.id,
+                "scene": item.clip.shot.scene,
+                "file": item.clip.shot.source.file,
+                "includes": [f.value for f in item.clip.shot.includes],
+                "first_frame": item.first_frame,
+                "end_frame": item.end_frame,
+                "first_sample": item.first_sample,
+                "end_sample": item.end_sample,
+                "picture": source(item.clip.picture),
+                "sounds": [source(track.source) for track in item.clip.sounds],
+            }
+            for item in cut.placements
+        ],
+    }

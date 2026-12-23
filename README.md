@@ -8,9 +8,9 @@
 
 CineYML soll aus einem Drehbuch, einer Schnittliste und lokalen Medien einen Film machen. Die Schnittliste legt fest, was wann zu sehen und zu hören ist. So lässt sich eine Szene umstellen, ohne dafür Bilddateien umzubenennen oder die Tonspur von Hand zu verschieben.
 
-> **Entwicklungsstand auf `dev` · 1.0.0.dev3**
+> **Entwicklungsstand auf `dev` · 1.0.0.dev5**
 >
-> Du kannst einen Film anlegen, sein Drehbuch lesen, Szenen schneiden, Material importieren und freigeben. Das Storyboard zeigt den Schnitt auch vor dem ersten Import. Der MP4-Export folgt im nächsten Schritt.
+> Du kannst einen Film anlegen, sein Drehbuch lesen, Szenen schneiden, Material importieren und freigeben. Das Storyboard zeigt den Schnitt schon vor dem ersten Import. Vorschau und Film entstehen als getrennte MP4-Dateien mit H.264-Bild und AAC-Ton.
 
 [Installation](#installation) · [Verfügbare Befehle](#verfuegbar) · [Filmprojekt ab 1.0](#filmprojekt) · [Beispiel am Bahnhof](#bahnhof) · [Produktion ab 1.1](#produktion) · [Entwicklung und CI](#entwicklung)
 
@@ -224,19 +224,45 @@ cineyml validate --full
 
 Beide Entscheidungen speichern die Person und den Zeitpunkt. Setze bei Bedarf `actor: Regie` in `~/.config/cineyml/config.yml` oder unter `$XDG_CONFIG_HOME/cineyml/config.yml`. Sonst gilt der lokale Benutzername. Eine abweichende Auswahl wird bei der Prüfung als Hinweis angezeigt. Eine beschädigte Datei bleibt über ihre alte Prüfsumme nachweisbar. Registriere eine intakte Fassung neu, wähle sie aus und gib sie frei. `validate --full` zeigt auch den früheren Schaden weiter an.
 
-## Geplant für 1.0 · Vorschau und fertiger Film
+## Vorschau und fertiger Film
 
 | Aufruf | Quellen und Standardziel |
 | --- | --- |
 | `cineyml render --animatic` | Rendert eine eigene Vorschau nach `output/film.animatic.mp4`. Nur hier kann ein Bild-Shot mit `preview_candidate` ausdrücklich einen Entwurf verwenden. Sonst gelten die normalen Quellen. |
 | `cineyml render` | Rendert den Film nach `output/film.mp4`. Bei Assets zählen die Freigaben. Eine bloße Auswahl oder ein Vorschaukandidat ändert den Film nicht. |
 
-Vor der Ausgabe prüft CineYML die Integrität der verwendeten Quellen. Ein Fehler muss Originale und die letzte erfolgreiche Ausgabe erhalten. Die Vorschau verwendet denselben Schnitt und dieselbe Zeitrechnung wie der Film.
+Vor der Ausgabe prüft CineYML die Integrität der verwendeten Quellen. `strict: true` stoppt die Ausgabe bei fehlender Freigabe. Im Animatic darfst du weiterhin ein Bild über `preview_candidate` benennen. Mit `strict: false` bleibt fehlender Ton stumm und für offene Bilder erscheint Schwarz, sofern die Dauer feststeht. Bei einer fehlenden Videofreigabe braucht der Shot dazu eine `duration` oder einen begrenzten Quellausschnitt. Eine fehlerhafte verwendete Datei stoppt die Ausgabe in beiden Modi.
+
+Die Vorschau verwendet denselben Schnitt und dieselbe Zeitrechnung wie der Film. Die Bildquelle darf PNG, JPEG, WebP oder ein Video in MP4, MOV, MKV, AVI oder WebM sein. CineYML passt sie bildfüllend ein und beschneidet sie mittig. Das folgende Beispiel bewegt sie über vier Sekunden und blendet eine Sekunde vor dem Ende zur nächsten Einstellung über. Diese Felder gehören in den Shot.
+
+```yaml
+duration: 4
+motion:
+  keyframes:
+    - {time: 0, zoom: 1.10, x: -40, y: 0}
+    - {time: 4, zoom: 1.15, x: 40, y: 0}
+shake: {start: 2, duration: 0.6, strength: 4, fps: 25, seed: 1234}
+transition: {type: crossfade, duration: 1}
+```
+
+Positive Werte von `x` und `y` verschieben das Bild nach rechts und unten. Unbedeckte Ränder sind schwarz. `shake` legt einen reproduzierbaren Versatz darüber. Für Ton bettet `ambience` Atmosphären ein, `sfx` setzt Geräusche, Sprache oder Musik mit `at` relativ zum Shotbeginn. Die Videotonspur braucht `video_audio: true`. `j_cut.before` zieht Ton vor, `l_cut.duration` verlängert die Atmosphäre. Eine eigene `audio_transition` mit `type: crossfade` braucht auf beiden Seiten genug Ton für die gesamte Blende.
+
+**Dateischutz.** Der Befehl erzeugt das Ergebnis zuerst in einem temporären Verzeichnis am Ziel. Erst nach der Prüfung mit `ffprobe` ersetzt er die bisherige eigene Ausgabe. Bewahre die versteckte Datei `.film.mp4.cineyml.json` neben dem Film auf. Sie bindet Ausgabeart, Projekt, Ziel und Prüfsumme. Ein fremder Film oder ein geänderter Export wird geschützt. Für jede erfolgreiche Ausgabe dokumentiert ein separates `*.render-*.json` im selben Ordner die Schnittfolge, verwendeten Dateien samt Prüfsummen und Werkzeugversionen. Beide Nachweise bleiben lokal.
 
 <a id="bahnhof"></a>
 ### Beispiel · Sechs Sekunden am Bahnhof
 
 Im [vollständigen Beispiel](spec/generated/CineYML.html#kapitel-01) wartet Mara nachts am Bahnhof. Die Totale dauert vier Sekunden, die Nahaufnahme drei. Eine Sekunde überblenden sie sich. Der Schnitt hat damit **sechs Sekunden und 150 Bilder**. Bei Sekunde 3,4 ertönt ein Gong und die Kamera wackelt kurz.
+
+Zum Ausprobieren erzeugt das [lokale Rezept](example/bahnhof.py) im neuen oder leeren Zielordner die Projektdateien aus Kapitel 1, zwei einfache Testmotive und einen Gong. Der Aufruf importiert die Motive als ausdrückliche Vorschaukandidaten. Auswahl und Freigabe bleiben offen. Starte aus dem CineYML-Repository mit aktivierter Umgebung.
+
+```bash
+python3 example/bahnhof.py ../bahnhof-probe
+cineyml --project ../bahnhof-probe storyboard
+cineyml --project ../bahnhof-probe render --animatic
+```
+
+Öffne `../bahnhof-probe/output/film.animatic.mp4` zur Sichtung. Für ein eigenes Projekt mit deinen Bildern gehst du so vor.
 
 1. Lege im Projekt `bahnhof` die Szene, die beiden Bild-Assets und die Timeline aus dem Beispiel an. Lasse die Vorschau-IDs zunächst weg. Ein Mensch oder Codex kann die Bilder extern erstellen. CineYML 1.x ruft die Bildgenerierung von ChatGPT selbst nicht auf.
 2. Lege den Gong unter `assets/media/sounds/gong.wav` ab. Falls du die Szene stumm planst, lasse den `sfx`-Eintrag weg. Importiere die Bilder aus dem benachbarten Ordner `material`.
@@ -260,16 +286,15 @@ cineyml asset approve mara-close
 cineyml render
 ```
 
-### Kompatibilität mit Einzelfilmen
+### Tonaufnahmen im Filmprojekt prüfen
 
-Der Schritt [1.0-16](spec/generated/CineYML-Implementierungsplan.html#p-1-0-16) sieht auch die bisherigen Einzelfilme vor. Diese Aufrufe verwenden eigene Positionsargumente und kein `--project`.
+`cineyml audio analyze <directory>` prüft die WAV-Dateien direkt im angegebenen Ordner. Der Pfad gilt relativ zum Filmprojekt mit `cineyml.yml`. Für die Dateien aus dem Bahnhofsbeispiel kannst du aus dem Repository heraus diesen Befehl verwenden.
 
-| Geplanter Aufruf | Zweck |
-| --- | --- |
-| `python3 example/build_example.py` | Erzeugt die lokalen Medien der Demo. |
-| `./render.sh example/demo.yml` | Rendert die angegebene Einzelfilmdatei mit `project` und `timeline`. |
-| `python3 cineyml.py example/demo.yml` | Startet denselben Einzelfilm direkt über Python 3.14. |
-| `./lufs.sh example/assets/audio` | Untersucht WAV-Dateien im genannten Ordner und meldet Dauer, integrierte Lautheit und Peak. |
+```bash
+cineyml --project ../bahnhof-probe audio analyze assets/media/sounds
+```
+
+Jede Zeile enthält Dateinamen, Dauer in Sekunden, integrierte Lautheit in LUFS und den höchsten Sample-Pegel in dBFS. Die Aufnahmen und Projektdateien bleiben unverändert. Fehlt der Ordner, führt ein Link nach außen oder enthält der Ordner keine lesbaren WAV-Dateien, endet der Befehl mit einer Fehlermeldung. Auch eine einzelne unlesbare WAV-Datei wird gemeldet.
 
 <a id="produktion"></a>
 ## Geplant ab 1.1 · Medienproduktion
@@ -293,16 +318,18 @@ Ein Beispiel für einen Probelauf ist `cineyml generate station-wide --dry-run`,
 <a id="entwicklung"></a>
 ## Entwicklung und CI
 
+Die [Abnahme für Version 1.0](tests/README.md) verbindet die 28 Prüffälle aus SpecRoad mit den ausführbaren Tests und den reproduzierbaren Medienrezepten.
+
 Der Entwicklungszweig ist `dev`. Installiere für die Mitarbeit in der aktivierten Umgebung auch die Prüfwerkzeuge. Führe die Tests nach jeder Änderung mit dem frisch installierten Paket aus.
 
 ```bash
 python -m pip install '.[dev]'
-ruff format --check src tests tools
-ruff check src tests tools
+ruff format --check src tests tools example
+ruff check src tests tools example
 python -m unittest discover -s tests -v
 ```
 
-Der [GitHub-Actions-Workflow](.github/workflows/development.yml) prüft das installierte Paket und die Dokumentation bei Pushes auf `dev` und Pull Requests gegen `dev`. Der erste Badge zeigt den [Push-Status für dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev+event%3Apush). Die übrigen Badges benennen die Zielumgebung und den verwendeten SpecRoad-Stand.
+Der [GitHub-Actions-Workflow](.github/workflows/development.yml) prüft das installierte Paket und die Dokumentation bei Pushes auf `dev` und `main` sowie bei Pull Requests gegen `dev`. Er baut das Quellpaket und daraus das Wheel. Der erste Badge zeigt den [Push-Status für dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev+event%3Apush). Die übrigen Badges benennen die Zielumgebung und den verwendeten SpecRoad-Stand.
 
 ### Spezifikation und Plan lesen
 

@@ -1,0 +1,210 @@
+"""FFmpeg mit typisierten Eingaben und einem intern erzeugten Filtergraphen aufrufen."""
+
+import json
+import subprocess
+from contextlib import ExitStack
+from fractions import Fraction
+from pathlib import Path
+
+from ..cut import Cut
+from ..project.data import ProjectError
+from ..runtime import inspect_environment
+from .audio import audio
+from .pictures import pictures
+
+
+def _command(command, *, fds=(), timeout=None):
+    try:
+        result = subprocess.run(
+            command,
+            pass_fds=fds,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ProjectError(f"{command[0]} ist nicht verfügbar oder antwortet nicht.") from exc
+    if result.returncode:
+        raise ProjectError(f"{command[0]} konnte die Medien nicht vollständig verarbeiten.")
+    return result.stdout
+
+
+def _check_features(option, required, kind):
+    text = _command(["ffmpeg", "-hide_banner", option], timeout=15).decode("utf-8", "replace")
+    names = {parts[1] for line in text.splitlines() if len(parts := line.split()) >= 2}
+    missing = required - names
+    if missing:
+        raise ProjectError(f"FFmpeg – fehlende {kind} · {', '.join(sorted(missing))}.")
+
+
+def _seconds(value):
+    return f"{float(value):.9f}"
+
+
+class Graph:
+    def __init__(self, cut: Cut, profile: dict):
+        self.cut = cut
+        self.width = profile["width"]
+        self.height = profile["height"]
+        self.sources = []
+        self.filters = set()
+        self.graph = []
+
+    def input(self, path: Path):
+        index = len(self.sources)
+        self.sources.append(path)
+        return index
+
+    def chain(self, inputs, operations, label):
+        self.filters.update(part.split("=", 1)[0] for part in operations)
+        self.graph.append(inputs + ",".join(operations) + f"[{label}]")
+        return f"[{label}]"
+
+    def picture(self, item, index):
+        source = item.clip.picture
+        w, h = self.width, self.height
+        fps = self.cut.fps
+        frames = item.end_frame - item.first_frame
+        if source.path:
+            inputs = f"[{self.input(source.path)}:v:0]"
+            ops = []
+            if source.kind == "video":
+                ops.extend(
+                    [
+                        "setpts=PTS-STARTPTS",
+                        f"trim=start={_seconds(item.clip.source_start)}:duration={_seconds(item.clip.duration)}",
+                        "setpts=PTS-STARTPTS",
+                    ]
+                )
+            ops.extend(
+                [
+                    f"scale={w}:{h}:force_original_aspect_ratio=increase:reset_sar=1",
+                    f"crop={w}:{h}:exact=1",
+                    "setsar=1",
+                    "format=yuv444p",
+                    "tpad=stop_mode=clone:stop=1",
+                    f"fps=fps={fps}:eof_action=pass",
+                    f"tpad=stop_mode=clone:stop={frames}",
+                ]
+            )
+        else:
+            inputs = ""
+            ops = [f"color=c=black:s={w}x{h}:r={fps}", "format=yuv444p"]
+        ops.extend([f"trim=end_frame={frames}", f"settb=expr={1 / fps}", "setpts=N"])
+        return self.chain(inputs, ops, f"v{index}")
+
+    def compose(self):
+        pictures(self)
+        audio(self)
+
+    def preflight(self):
+        environment = inspect_environment()
+        for name in ("ffmpeg", "ffprobe"):
+            if getattr(environment, name).status != "ok":
+                raise ProjectError(f"{name} fehlt oder ist nicht verfügbar.")
+        _check_features("-filters", self.filters, "Filter")
+        _check_features("-encoders", {"libx264", "aac"}, "Encoder")
+        return environment
+
+    def encode(self, target: Path):
+        with ExitStack() as stack:
+            command = [
+                "ffmpeg",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-nostdin",
+                "-xerror",
+                "-filter_complex_threads",
+                "2",
+            ]
+            fds = []
+            for path in self.sources:
+                descriptor = stack.enter_context(path.open("rb", buffering=0)).fileno()
+                fds.append(descriptor)
+                command.extend(
+                    [
+                        "-protocol_whitelist",
+                        "fd",
+                        "-fd",
+                        str(descriptor),
+                        "-threads",
+                        "2",
+                        "-i",
+                        "fd:",
+                    ]
+                )
+            script = target.with_name("filters.txt")
+            script.write_text(";\n".join(self.graph), encoding="utf-8")
+            pix_fmt = "yuv444p" if self.width % 2 or self.height % 2 else "yuv420p"
+            command.extend(
+                [
+                    "-/filter_complex",
+                    str(script),
+                    "-map",
+                    "[video]",
+                    "-map",
+                    "[audio]",
+                    "-map_metadata",
+                    "-1",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "18",
+                    "-pix_fmt",
+                    pix_fmt,
+                    "-r",
+                    str(self.cut.fps),
+                    "-threads",
+                    "4",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    "-ar",
+                    str(self.cut.audio_fps),
+                    "-movflags",
+                    "+faststart",
+                    "-movie_timescale",
+                    str(self.cut.audio_fps),
+                    str(target),
+                ]
+            )
+            _command(command, fds=fds)
+        self.verify(target)
+
+    def verify(self, target: Path):
+        data = _command(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-of",
+                "json",
+                "-show_entries",
+                "stream=codec_name,width,height,avg_frame_rate,nb_frames,duration_ts,time_base,sample_rate",
+                str(target),
+            ],
+            timeout=60,
+        )
+        try:
+            video, audio = json.loads(data)["streams"]
+            samples = Fraction(audio["time_base"]) * audio["duration_ts"] * self.cut.audio_fps
+            if (
+                video["codec_name"] == "h264"
+                and video["width"] == self.width
+                and video["height"] == self.height
+                and int(video["nb_frames"]) == self.cut.frames
+                and Fraction(video["avg_frame_rate"]) == self.cut.fps
+                and audio["codec_name"] == "aac"
+                and int(audio["sample_rate"]) == self.cut.audio_fps
+                and samples == self.cut.samples
+            ):
+                return
+        except ValueError, TypeError, KeyError, ZeroDivisionError:
+            pass
+        raise ProjectError("Bild- oder Tonspur entspricht nicht dem berechneten Schnitt.")

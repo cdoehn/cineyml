@@ -19,6 +19,7 @@ Führe lokale Builds, Tests, Renderläufe und Messungen auf dem dafür freigegeb
 Für Filmprojekte sind besonders folgende Regeln zu prüfen.
 
 - Produktversion, Projektformat und SpecRoad-Version sind unabhängig. Schon CineYML 1.0 verwendet `cineyml_version: "1.1"`. YAML beschreibt Daten. Führe daraus keine Python-, Shell- oder freien FFmpeg-Befehle aus.
+- Für die Abnahme ab 1.0 ist das Filmprojekt mit `cineyml.yml` maßgeblich. Als Referenz für spätere Versionen dient der erste veröffentlichte Projektstand mit seinen Testrezepten.
 - Alle gespeicherten Pfade beziehen sich auf den Ordner mit `cineyml.yml`. Prüfe die wirklichen Ziele einschließlich Links, `..` und bereits vorhandener Eltern neuer Ausgaben. Nur ein ausdrücklicher Import darf eine externe Medienquelle ins Projekt übernehmen. Schütze Originale, bereits vorhandene Ausgaben und registrierte Kandidaten auch bei Abbruch und alternativen Dateinamen.
 - Jedes Filmprojekt besitzt sein eigenes Git-Repository. Prüfe die Ausschlüsse vor dem ersten Commit und den tatsächlichen Index unabhängig vom Arbeitsbaum. Halte auch umbenannte Medien, Vorschauen, Zwischenstände, Exporte, Caches und Zugangsdaten aus Git heraus. Verwende im Werkzeug-Repository reproduzierbare Testrezepte und temporäre Filmprojekte.
 - Menschen und Codex können Projekte bearbeiten und Material bereitstellen. CineYML 1.x ruft die Bildgenerierung von ChatGPT selbst nicht auf. Halte Import, menschliche Auswahl, Freigabe und die ausdrückliche Vorschau getrennt. Teste spätere Anbieteradapter mit Testdoubles ohne kostenpflichtige Aufrufe.
@@ -40,7 +41,7 @@ Nutze Wartezeiten für unabhängige Arbeit. Sichere vor einer Unterbrechung Lauf
 
 Korrigiere einen eindeutig belegten Spezifikationsfehler im laufenden Schritt und im selben Commit. Das gilt auch für andere Kapitel. Ziehe betroffene Beispiele, Abnahmen, Planbindungen und Lesefassungen mit. Halte Befund, IDs und Gegenprobe fest.
 
-Setze eine eindeutige Empfehlung innerhalb des erteilten Auftrags selbstständig um. Begründe sie an einer Anforderung oder einem Prüffall. Prüfe bei Änderungen an CLI, Formaten oder Architektur bestehende Aufrufer, gespeicherte Projekte und Kompatibilität. Bei mehreren fachlich wesentlich verschiedenen Lösungen ohne klare Vorgabe, einem unauflösbaren Widerspruch oder einer Ausweitung des Auftrags halte den betroffenen Schritt und seine abhängigen Nachfolger an. Lege die Entscheidung mit Beispiel, Auswirkungen und Empfehlung vor. Bearbeite unabhängige Teile weiter.
+Setze eine eindeutige Empfehlung innerhalb des erteilten Auftrags selbstständig um. Begründe sie an einer Anforderung oder einem Prüffall. Prüfe bei Änderungen an CLI, Formaten oder Architektur die Aufrufer und gespeicherten Projekte ab CineYML 1.0. Bei mehreren fachlich wesentlich verschiedenen Lösungen ohne klare Vorgabe, einem unauflösbaren Widerspruch oder einer Ausweitung des Auftrags halte den betroffenen Schritt und seine abhängigen Nachfolger an. Lege die Entscheidung mit Beispiel, Auswirkungen und Empfehlung vor. Bearbeite unabhängige Teile weiter.
 
 Repariere Fehler in Code, Testaufbau oder Prüfwerkzeug an der Ursache. Schwäche dafür keine Abnahme ab. Erhalte ausdrückliche Freigabevorbehalte und Stopps.
 
@@ -61,8 +62,8 @@ Bereite bei einem zusammenhängenden Entwicklungsauftrag bis zu sechs separat pr
 Prüfe den exakten Stand jedes Kandidaten. Führe im Repository-Stamm die vollständigen Prüfungen des installierten Pakets aus.
 
 ```sh
-ruff format --check src tests tools
-ruff check src tests tools
+ruff format --check src tests tools example
+ruff check src tests tools example
 python -m unittest discover -s tests -v
 git diff --cached --check
 ```

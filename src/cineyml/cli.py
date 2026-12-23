@@ -9,11 +9,14 @@ from pathlib import Path
 from .assets import Catalog
 from .cut import arrange
 from .diagnostics import environment_report
+from .output.analysis import analyze
+from .output.render import render
 from .project.create import create
 from .project.data import ProjectError
 from .project.loader import open_project
 from .runtime import inspect_environment
 from .screenplay import describe_character, describe_scene, read_screenplay, scene_title
+from .sound import mix
 from .sources import resolve_clips
 from .timeline import load_shots
 
@@ -54,7 +57,7 @@ def initialize(args):
 def validate(args):
     project = open_project(args.project)
     shots, notes, scenes = resolve_clips(project, "validate", full=args.full)
-    arrange(project, shots, notes)
+    mix(arrange(project, shots, notes))
     for note in notes:
         print(note)
     project.check_git()
@@ -65,6 +68,20 @@ def validate(args):
     print(
         f"Geprüft – {project.manifest.value['project']['title']} · {scenes} Szenen · {len(shots)} Einstellungen"
     )
+    return 0
+
+
+def audio_report(args):
+    for line in analyze(open_project(args.project), args.folder):
+        print(line)
+    return 0
+
+
+def export_film(args):
+    target, cut, notes = render(args.project, animatic=args.animatic)
+    for note in notes:
+        print(f"Warnung – {note}", file=sys.stderr)
+    print(f"Film erstellt · {target} · {cut.frames} Bilder · {float(cut.duration):g} s")
     return 0
 
 
@@ -239,6 +256,36 @@ def main(argv: list[str] | None = None) -> int:
         title="Befehle", metavar="BEFEHL", required=True, dest="command"
     )
     asset_commands(commands)
+    sound = commands.add_parser(
+        "audio",
+        prog="cineyml audio",
+        syntax="BEFEHL",
+        description="Tonaufnahmen im Filmprojekt prüfen.",
+        help="Tonaufnahmen analysieren.",
+    )
+    actions = sound.add_subparsers(title="Befehle", metavar="BEFEHL", dest="action", required=True)
+    analysis = actions.add_parser(
+        "analyze",
+        prog="cineyml audio analyze",
+        syntax="ORDNER",
+        description="Zeigt Dauer, integrierte Lautheit in LUFS und Sample-Spitze in dBFS je WAV-Datei. Der Ordner ist relativ zum Filmprojekt.",
+        help="WAV-Dateien eines Projektordners prüfen.",
+    )
+    analysis.add_argument("folder", help=argparse.SUPPRESS)
+    analysis.set_defaults(handler=audio_report)
+    movie = commands.add_parser(
+        "render",
+        prog="cineyml render",
+        syntax="[--animatic]",
+        description="Erstellt eine MP4 mit H.264-Bild und AAC-Ton. Im Film gelten die Freigaben.",
+        help="Lokale MP4-Datei erstellen.",
+    )
+    movie.options.add_argument(
+        "--animatic",
+        action="store_true",
+        help="Eigene Vorschau mit ausdrücklich gewählten Bildentwürfen erstellen.",
+    )
+    movie.set_defaults(handler=export_film)
     board = commands.add_parser(
         "storyboard",
         prog="cineyml storyboard",

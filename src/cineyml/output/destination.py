@@ -1,0 +1,100 @@
+"""Nur eigene, unveränderte Ausgaben unter demselben Namen ersetzen."""
+
+import json
+import os
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+
+from ..media import fingerprint
+from ..project.data import Field, ProjectError
+from ..project.loader import Project
+from ..project.paths import resolve
+
+
+def _check_targets(project: Project):
+    targets = [project.film, project.preview]
+    targets.extend([path.with_name(f".{path.name}.cineyml.json") for path in targets])
+    inputs = [
+        project.root / path for path in project.sources | project.metadata | {Path(".gitignore")}
+    ]
+    for i, path in enumerate(targets):
+        relative = path.relative_to(project.root).as_posix()
+        actual = resolve(project.root, Field(relative, "cineyml.yml", "render.output"))
+        if actual != path or not actual.is_relative_to(project.output):
+            raise ProjectError(f"Unzulässiges Ausgabeziel „{relative}“.")
+        if path.exists() and not path.is_file():
+            raise ProjectError(f"Ausgabeziel „{relative}“ ist keine reguläre Datei.")
+        for source in [*inputs, *targets[:i]]:
+            if path == source or (path.exists() and source.exists() and path.samefile(source)):
+                raise ProjectError(f"Ausgabeziel „{relative}“ ist auch Eingabe oder weiteres Ziel.")
+    return targets
+
+
+def _proof(target: Path, receipt: Path, owner: dict):
+    if not receipt.exists():
+        if target.exists():
+            raise ProjectError(f"Vorhandene Datei „{target.name}“ ohne Ausgabenachweis.")
+        return None
+    try:
+        record = json.loads(receipt.read_bytes())
+        if not isinstance(record, dict) or any(record.get(k) != v for k, v in owner.items()):
+            raise ValueError
+        if target.exists() and record.get("sha256") != fingerprint(target)[1]:
+            raise ValueError
+    except (OSError, ValueError) as exc:
+        raise ProjectError(f"Fremde oder veränderte Ausgabe „{target.name}“.") from exc
+    return record
+
+
+@contextmanager
+def destination(project: Project, *, animatic: bool, report: dict):
+    """Erst nach erfolgreicher Prüfung des temporären Films das Ziel austauschen."""
+    targets = _check_targets(project)
+    index = int(animatic)
+    target = targets[index]
+    receipt = targets[index + 2]
+    log = target.with_name(f"{target.name}.render-{uuid4().hex}.json")
+    owner = {
+        "project_id": project.manifest.value["project"]["id"],
+        "kind": "animatic" if animatic else "film",
+        "target": target.relative_to(project.root).as_posix(),
+    }
+    previous = _proof(target, receipt, owner)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=target.parent, prefix=".cineyml-") as directory:
+        folder = Path(directory)
+        temporary = folder / "film.mp4"
+        yield temporary, target
+        size, digest = fingerprint(temporary)
+        if not size:
+            raise ProjectError("Leere Filmausgabe.")
+        if _check_targets(project) != targets or _proof(target, receipt, owner) != previous:
+            raise ProjectError("Ausgabeziel hat sich während des Renderns geändert.")
+        new = folder / "proof.json"
+        old = folder / "previous.json"
+        new.write_text(
+            json.dumps({**owner, "sha256": digest}, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        if previous is not None:
+            os.link(receipt, old)
+        details = folder / "report.json"
+        details.write_text(
+            json.dumps({**owner, **report, "sha256": digest}, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        os.link(details, log)
+        exchanged = False
+        try:
+            os.replace(new, receipt)
+            exchanged = True
+            os.replace(temporary, target)
+        except BaseException:
+            log.unlink(missing_ok=True)
+            if exchanged:
+                if old.exists():
+                    os.replace(old, receipt)
+                else:
+                    receipt.unlink()
+            raise

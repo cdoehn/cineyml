@@ -1,0 +1,245 @@
+"""Abnahme des lokalen Projekts mit reproduzierbaren Bild- und Tonrezepten."""
+
+import json
+import subprocess
+
+from material import MANIFEST, MaterialCase
+from test_audio import magnitude, waveform
+from test_render import pixels, streams
+
+
+class OfflineFilm(MaterialCase):
+    def test_video_containers_and_direct_project_paths(self):
+        """AK-33 prüft alle unterstützten Videocontainer mit echtem Inhalt."""
+        for ext, codec in (
+            ("mp4", "libx264"),
+            ("mov", "libx264"),
+            ("mkv", "libx264"),
+            ("avi", "mpeg4"),
+            ("webm", "libvpx-vp9"),
+        ):
+            with self.subTest(ext=ext):
+                path = self.root / f"assets/media/videos/Clip mit Leerzeichen.{ext}"
+                subprocess.run(
+                    [
+                        "ffmpeg",
+                        "-v",
+                        "error",
+                        "-nostdin",
+                        "-f",
+                        "lavfi",
+                        "-i",
+                        "color=c=red:size=96x64:rate=25:duration=1",
+                        "-c:v",
+                        codec,
+                        path,
+                    ],
+                    check=True,
+                )
+                self.scene(path.relative_to(self.root).as_posix(), start=0.2, end=0.6)
+                self.cli("validate")
+                self.cli("render")
+                self.assertEqual(streams(self.film)[0]["nb_read_frames"], "10")
+                self.assertGreater(min(pixels(self.film)[::3]), 190)
+
+    def test_full_verification_and_replacement_of_damaged_active_asset(self):
+        key = self.register("ort", self.picture())
+        self.approve("ort", key)
+        self.scene({"asset": "ort"}, duration=1)
+        self.cli("render")
+        previous = self.film.read_bytes()
+        original = self.asset("ort")["candidates"][0]
+        path = self.root / original["path"]
+        path.write_bytes(self.picture("changed.png", "lime").read_bytes())
+        for strict in (True, False):
+            settings = self.get()
+            settings["render"]["strict"] = strict
+            self.put("cineyml.yml", settings)
+            self.assertIn("SHA-256", self.cli("render", success=False))
+            self.assertEqual(previous, self.film.read_bytes())
+        replacement = self.register("ort", path)
+        self.approve("ort", replacement)
+        self.cli("render")
+        self.assertGreater(pixels(self.film)[1], 190)
+        self.assertIn(key, self.cli("validate", "--full", success=False))
+        self.assertEqual(self.asset("ort")["candidates"][0], original)
+
+    def setUp(self):
+        super().setUp()
+        settings = self.get()
+        settings["render"].update(width=160, height=90, strict=True)
+        self.put("cineyml.yml", settings)
+        self.film = self.root / "output/film.mp4"
+
+    def test_complete_movie_and_recut(self):
+        """AK-31 mit beiden Ausgabearten, Dialog, Mediendaten und Git."""
+        script = self.get("screenplay.yml")
+        script["screenplay"] = {"logline": "Eine Reisende erreicht den letzten Zug."}
+        script["characters"] = [{"id": "mara", "name": "Mara", "voice": "ruhig"}]
+        script["scenes"][0]["content"] = [
+            {"type": "dialogue", "id": "ruf", "character": "mara", "text": "Halt!"},
+            {"type": "dialogue", "id": "stumm", "character": "mara", "text": "Warte."},
+        ]
+        script["scenes"].append({"id": "abfahrt", "title": "Der Zug rollt an"})
+        self.put("screenplay.yml", script)
+        inputs = {
+            "ort": self.picture("platz.png", "blue"),
+            "blick": self.picture("blick.webp", "lime"),
+            "zug": self.video("takes/zug.mp4"),
+            "mara": self.audio("ruf.wav", 440),
+            "gong": self.audio("signal.wav", 880),
+        }
+        for name, path in inputs.items():
+            self.approve(name, self.register(name, path))
+        self.put(
+            "timeline/platz/teil.yml",
+            {
+                "timeline": [
+                    dict(
+                        id="platz",
+                        scene="bahnhof",
+                        source={"asset": "ort"},
+                        duration=1,
+                        sfx=[dict(asset="mara", dialogue="ruf", at=0.5)],
+                    ),
+                    dict(id="mara", scene="bahnhof", source={"asset": "blick"}, duration=1),
+                ]
+            },
+        )
+        self.put(
+            "timeline/zug/teil.yml",
+            {
+                "timeline": [
+                    dict(
+                        id="zug",
+                        scene="abfahrt",
+                        source={"asset": "zug"},
+                        sfx=[dict(asset="gong", at=0.2)],
+                    )
+                ]
+            },
+        )
+        for scene in ("platz", "zug"):
+            self.put(
+                f"timeline/{scene}/index.yml",
+                {"timeline": [{"include": f"timeline/{scene}/teil.yml"}]},
+            )
+        indexes = [{"include": f"timeline/{name}/index.yml"} for name in ("platz", "zug")]
+        self.put("timeline.yml", {"timeline": indexes})
+        self.cli("validate", "--full")
+        self.git("add", "-A")
+        indexed = self.git("ls-files").splitlines()
+        self.assertIn("timeline/platz/teil.yml", indexed)
+        self.assertIn("timeline/zug/index.yml", indexed)
+        self.assertIn(MANIFEST, indexed)
+        self.assertTrue(all(path == ".gitignore" or path.endswith(".yml") for path in indexed))
+        self.cli("render")
+        self.cli("render", "--animatic")
+        self.assertEqual(pixels(self.film), pixels(self.root / "output/film.animatic.mp4"))
+        video, audio = streams(self.film)
+        self.assertEqual(video["nb_read_frames"], "75")
+        self.assertEqual(audio["duration_ts"], 144000)
+        frames = pixels(self.film)
+        self.assertGreater(frames[2], 200)
+        self.assertGreater(frames[25 * 3 + 1], 200)
+        self.assertGreater(frames[50 * 3], 200)
+        signal = waveform(self.film)
+        self.assertLess(magnitude(signal, 0.3, 440), 0.001)
+        self.assertGreater(magnitude(signal, 0.5, 440), 0.08)
+        self.assertGreater(magnitude(signal, 2.2, 880), 0.08)
+        (log,) = self.film.parent.glob("film.mp4.render-*.json")
+        report = json.loads(log.read_bytes())
+        self.assertEqual(
+            report["shots"][2]["includes"], ["timeline/zug/index.yml", "timeline/zug/teil.yml"]
+        )
+        self.assertEqual(len(report["metadata"]["timeline/zug/teil.yml"]), 64)
+        self.assertEqual([s["id"] for s in report["shots"]], ["platz", "mara", "zug"])
+        self.assertTrue(all(s["picture"]["role"] == "approved" for s in report["shots"]))
+        self.put("timeline.yml", {"timeline": indexes[::-1]})
+        self.cli("render")
+        frames = pixels(self.film)
+        self.assertGreater(frames[0], 200)
+        self.assertGreater(frames[25 * 3 + 2], 200)
+        self.assertGreater(frames[50 * 3 + 1], 200)
+        signal = waveform(self.film)
+        self.assertGreater(magnitude(signal, 0.2, 880), 0.08)
+        self.assertGreater(magnitude(signal, 1.5, 440), 0.08)
+        self.assertLess(magnitude(signal, 0.5, 440), 0.001)
+        self.cli("validate", "--full")
+        data = self.get("timeline/platz/teil.yml")
+        data["timeline"][0]["sfx"] = []
+        self.put("timeline/platz/teil.yml", data)
+        self.cli("render")
+        self.assertLess(magnitude(waveform(self.film), 1.5, 440), 0.001)
+        data["timeline"][0]["skip_time"] = 1
+        self.put("timeline/platz/teil.yml", data)
+        self.assertIn("skip_time", self.cli("validate", success=False))
+        self.cli("render", success=False)
+
+    def test_switch_video_sound_and_image_only_after_approval(self):
+        """AK-06, AK-10 und AK-16 vergleichen auch die resultierenden Streams."""
+        a = self.video("takes/rot.mp4")
+        b = self.base / "blau.webm"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-nostdin",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=blue:s=64x64:r=25:d=1",
+                "-c:v",
+                "libvpx-vp9",
+                b,
+            ],
+            check=True,
+        )
+        choices = {}
+        for name, pair in (
+            ("ort", [self.picture("eins.png", "red"), self.picture("zwei.jpg", "blue")]),
+            ("zug", [a, b]),
+            ("gong", [self.audio("tief.wav", 440), self.audio("hoch.wav", 880)]),
+        ):
+            choices[name] = [self.register(name, path) for path in pair]
+            self.choose(name, choices[name][0])
+        self.put(
+            "timeline.yml",
+            {
+                "timeline": [
+                    dict(
+                        id="bild",
+                        scene="bahnhof",
+                        source={"asset": "ort"},
+                        duration=1,
+                        sfx=[{"asset": "gong"}],
+                    ),
+                    dict(id="film", scene="bahnhof", source={"asset": "zug"}, duration=1),
+                ]
+            },
+        )
+        self.assertIn("Freigabe", self.cli("render", success=False))
+        data = self.get()
+        data["render"]["strict"] = False
+        self.put("cineyml.yml", data)
+        result = subprocess.run(
+            ["cineyml", "render"], cwd=self.root, capture_output=True, text=True, check=True
+        )
+        self.assertIn("unwirksam", result.stderr)
+        self.assertLess(max(pixels(self.film)), 10)
+        self.assertLess(max(map(abs, waveform(self.film))), 0.001)
+        for index in (0, 1, 0):
+            for name, pair in choices.items():
+                self.choose(name, pair[index])
+            prior = self.film.read_bytes()
+            self.cli("render")
+            self.assertEqual(prior, self.film.read_bytes())
+            for name in choices:
+                self.cli("asset", "approve", name)
+            self.cli("render")
+            frames = pixels(self.film)
+            self.assertGreater(frames[index * 2], 180)
+            self.assertGreater(frames[25 * 3 + index * 2], 180)
+            self.assertGreater(magnitude(waveform(self.film), 0.05, 440 * (index + 1)), 0.08)
+            self.assertTrue(all(len(self.asset(name)["candidates"]) == 2 for name in choices))

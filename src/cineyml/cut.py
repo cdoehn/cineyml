@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from fractions import Fraction
 
+from .camera import Camera, camera
 from .project.data import Field, ProjectError
 from .project.loader import Project
 from .sources import Clip, number
@@ -33,6 +34,7 @@ class Placement:
     end_sample: int
     transition: Transition | None
     audio_transition: Transition | None
+    camera: Camera | None
 
     def shot_time(self, film_time: Fraction):
         return film_time - self.start
@@ -125,7 +127,16 @@ def arrange(project: Project, clips: list[Clip], notes: list[str]) -> Cut:
         last_sample = boundary(end if following else stop / fps, audio_fps)
         placements.append(
             Placement(
-                clip, start, end, first, stop, boundary(start, audio_fps), last_sample, image, audio
+                clip,
+                start,
+                end,
+                first,
+                stop,
+                boundary(start, audio_fps),
+                last_sample,
+                image,
+                audio,
+                camera(row, clip.duration),
             )
         )
     frames = boundary(cursor, fps)

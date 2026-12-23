@@ -1,0 +1,119 @@
+"""Normierte Clips in Ausgabepixeln bewegen, blenden und zusammenfügen."""
+
+from ..cut import DIP, FADE, boundary
+
+
+def _scalar(value):
+    return f"{float(value):.14g}"
+
+
+def _interpolate(keys, component):
+    result = _scalar(getattr(keys[-1], component))
+    for left, right in reversed(list(zip(keys, keys[1:]))):
+        a, b = getattr(left, component), getattr(right, component)
+        if a == b:
+            line = _scalar(a)
+            if result == line:
+                continue
+        else:
+            line = f"({_scalar(a)}+({_scalar(b - a)})*max(0,t-{_scalar(left.time)})/{_scalar(right.time - left.time)})"
+        result = f"if(lt(t,{_scalar(right.time)}),{line},{result})"
+    return result
+
+
+def _offset(camera, axis):
+    anchor = _interpolate(camera.keys, f"anchor_{axis}")
+    shift = _interpolate(camera.keys, axis)
+    size = "W-w" if axis == "x" else "H-h"
+    expr = f"({size})*({anchor})+({shift})"
+    shake = camera.shake
+    if shake and shake.strength:
+        # Der Index hängt ausschließlich von der Shotzeit ab. Auch nach
+        # einem Umschnitt ist kein Zustand früherer Frames erforderlich.
+        tick = f"floor((t-{_scalar(shake.start)})*{_scalar(shake.fps)}+1e-8)"
+        salt = 17 if axis == "x" else 71
+        noise = f"sin(({tick}+{shake.seed % 2147483647})*{salt}.13249)*{_scalar(shake.strength)}"
+        expr += f"+if(gte(t,{_scalar(shake.start)})*lt(t,{_scalar(shake.end)}),trunc({noise}),0)"
+    return f"round({expr})"
+
+
+def _card(graph, frames, color, label):
+    fps = graph.cut.fps
+    return graph.chain(
+        "",
+        [
+            f"color=c={color}:s={graph.width}x{graph.height}:r={fps}",
+            "format=yuv444p",
+            f"trim=end_frame={frames}",
+            f"settb=expr={1 / fps}",
+            "setpts=N",
+        ],
+        label,
+    )
+
+
+def _effect(graph, item, i):
+    video = graph.picture(item, i)
+    frames = item.end_frame - item.first_frame
+    fps = graph.cut.fps
+    if item.camera:
+        camera = item.camera
+        zoom = _interpolate(camera.keys, "zoom")
+        x, y = _offset(camera, "x"), _offset(camera, "y")
+        background = _card(graph, frames, "black", f"bg{i}")
+        scaled = graph.chain(
+            video,
+            [
+                f"scale=w='max(1,round(iw*({zoom})))':h='max(1,round(ih*({zoom})))':eval=frame",
+                "setsar=1",
+                "format=yuva444p",
+            ],
+            f"scaled{i}",
+        )
+        video = graph.chain(
+            background + scaled,
+            [f"overlay=x='{x}':y='{y}':eval=frame:format=yuv444:shortest=1", "format=yuv444p"],
+            f"move{i}",
+        )
+    effect = item.transition
+    if effect and effect.kind in FADE:
+        fade_in = "_from_" in effect.kind
+        start = 0 if fade_in else boundary(item.end - effect.duration, fps) - item.first_frame
+        length = (
+            boundary(item.start + effect.duration, fps) - item.first_frame
+            if fade_in
+            else frames - start
+        )
+        color = effect.kind.split("_")[-1]
+        video = graph.chain(
+            video,
+            [f"fade=t={'in' if fade_in else 'out'}:s={start}:n={length}:c={color}"],
+            f"fade{i}",
+        )
+    return video
+
+
+def pictures(graph):
+    fps = graph.cut.fps
+    elements = graph.cut.placements
+    result = _effect(graph, elements[0], 0)
+    for i, item in enumerate(elements[1:], 1):
+        previous = elements[i - 1]
+        transition = previous.transition
+        image = _effect(graph, item, i)
+        if transition and transition.kind == "crossfade":
+            length = previous.end_frame - item.first_frame
+            operation = f"xfade=transition=fade:offset={float(item.first_frame / fps):.9f}:duration={float(length / fps):.9f}"
+            sources = result + image
+        else:
+            card = ""
+            if transition and transition.kind in DIP:
+                count = item.first_frame - previous.end_frame
+                if count:
+                    card = _card(graph, count, transition.kind.split("_")[-1], f"dip{i}")
+            operation = f"concat=n={3 if card else 2}:v=1:a=0"
+            sources = result + card + image
+        result = graph.chain(
+            sources, [operation, f"settb=expr={1 / fps}", "setpts=N"], f"joined{i}"
+        )
+    graph.chain(result, [f"trim=end_frame={graph.cut.frames}"], "video")
