@@ -9,6 +9,54 @@ from test_render import pixels, streams
 
 
 class OfflineFilm(MaterialCase):
+    def test_move_three_scenes_and_swap_alternate_take(self):
+        """AK-30 misst die neuen Nachbarn in der fertigen Bildfolge."""
+        self.put(
+            "screenplay.yml",
+            {"screenplay": {}, "characters": [], "scenes": [{"id": s, "title": s} for s in "ABC"]},
+        )
+        refs = []
+        for scene, color in zip("ABC", ("red", "lime", "blue"), strict=True):
+            image = f"assets/media/images/{scene}.png"
+            self.picture(self.root / image, color)
+            parts = []
+            for ident in ("99", "01"):
+                name = f"timeline/{scene}/{ident}.yml"
+                row = dict(id=f"{scene}-{ident}", scene=scene, source=image, duration=1)
+                if scene == "A" and ident == "01":
+                    row["transition"] = {"type": "crossfade", "duration": 0.4}
+                self.put(name, {"timeline": [row]})
+                parts.append({"include": name})
+            folder = f"timeline/{scene}/index.yml"
+            self.put(folder, {"timeline": parts})
+            refs.append({"include": folder})
+        a, b, c = refs
+        self.put("timeline.yml", {"timeline": [a, b, c]})
+        self.cli("render")
+        first = pixels(self.film)
+        self.assertEqual(len(first), 140 * 3)
+        self.assertGreater(first[45 * 3 + 1], 90)
+        self.assertLess(first[45 * 3 + 2], 25)
+        self.put("timeline.yml", {"timeline": [a, c, b]})
+        self.cli("render")
+        reordered = pixels(self.film)
+        self.assertGreater(reordered[45 * 3 + 2], 90)
+        self.assertLess(reordered[45 * 3 + 1], 25)
+        self.assertGreater(reordered[-2], 210)
+        alt = "timeline/C/kurz.yml"
+        row = dict(id="kurz", scene="C", duration=0.6, source="assets/media/images/C.png")
+        self.put(alt, {"timeline": [row]})
+        self.put("timeline.yml", {"timeline": [a, {"include": alt}, b]})
+        self.cli("render")
+        self.assertEqual(len(pixels(self.film)), 105 * 3)
+        previous = self.film.read_bytes()
+        row["duration"] = 0.2
+        self.put(alt, {"timeline": [row]})
+        error = self.cli("render", success=False)
+        for name in ("timeline/A/01.yml", alt, "A-01", "kurz"):
+            self.assertIn(name, error)
+        self.assertEqual(previous, self.film.read_bytes())
+
     def test_video_containers_and_direct_project_paths(self):
         """AK-33 prüft alle unterstützten Videocontainer mit echtem Inhalt."""
         for ext, codec in (

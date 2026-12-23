@@ -1,16 +1,16 @@
 # CineYML
 
+[![Version 1.0.0](https://img.shields.io/badge/Release-1.0.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v1.0.0)
+[![Prüfungen auf main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Entwicklung auf dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![Ubuntu 26.04 LTS](https://img.shields.io/badge/Ubuntu-26.04%20LTS-E95420?logo=ubuntu&logoColor=white)](#installation)
 [![FFmpeg 8.0.1](https://img.shields.io/badge/FFmpeg-8.0.1-237A34?logo=ffmpeg&logoColor=white)](#umgebung-pruefen)
 [![SpecRoad 1.2.0](https://img.shields.io/badge/SpecRoad-1.2.0-5937A4)](spec/README.md)
 
-CineYML soll aus einem Drehbuch, einer Schnittliste und lokalen Medien einen Film machen. Die Schnittliste legt fest, was wann zu sehen und zu hören ist. So lässt sich eine Szene umstellen, ohne dafür Bilddateien umzubenennen oder die Tonspur von Hand zu verschieben.
+CineYML schneidet aus lokalen Bildern, Videos und Tonaufnahmen einen Film. Im Drehbuch beschreibst du die Geschichte. Die Schnittliste legt fest, was wann zu sehen und zu hören ist. So kannst du eine Szene umstellen, ohne Bilddateien umzubenennen oder die Tonspur von Hand zu verschieben.
 
-> **Entwicklungsstand auf `dev` · 1.0.0.dev5**
->
-> Du kannst einen Film anlegen, sein Drehbuch lesen, Szenen schneiden, Material importieren und freigeben. Das Storyboard zeigt den Schnitt schon vor dem ersten Import. Vorschau und Film entstehen als getrennte MP4-Dateien mit H.264-Bild und AAC-Ton.
+**Version 1.0.0** arbeitet mit Filmprojekten im Format `1.1`. Du kannst allein, im Team oder mit Codex an den YAML-Dateien arbeiten. Das Storyboard zeigt den Schnitt schon vor dem ersten Import. Ein Animatic lässt dich Entwurfsbilder sichten, bevor du sie für den Film freigibst. Vorschau und Film entstehen lokal als getrennte MP4-Dateien mit H.264-Bild und AAC-Ton.
 
 [Installation](#installation) · [Verfügbare Befehle](#verfuegbar) · [Filmprojekt ab 1.0](#filmprojekt) · [Beispiel am Bahnhof](#bahnhof) · [Produktion ab 1.1](#produktion) · [Entwicklung und CI](#entwicklung)
 
@@ -21,7 +21,7 @@ Verwende Ubuntu 26.04 LTS und das mitgelieferte Python 3.14.x. Die virtuelle Umg
 ```bash
 sudo apt update
 sudo apt install git python3.14-venv ffmpeg
-git clone --branch dev https://github.com/cdoehn/cineyml.git
+git clone --branch v1.0.0 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -31,6 +31,16 @@ cineyml doctor
 ```
 
 Falls du das Repository schon hast, beginne in dessen Stammverzeichnis mit dem Anlegen der Umgebung. Öffnest du später ein neues Terminal, genügt dort `source .venv/bin/activate`. Danach funktioniert `cineyml` auch außerhalb des Quellordners. Mit `deactivate` verlässt du die Umgebung.
+
+Für die reine CLI-Installation gibt es beim [GitHub-Release](https://github.com/cdoehn/cineyml/releases/tag/v1.0.0) das Wheel `cineyml-1.0.0-py3-none-any.whl`. Lade die Datei und `SHA256SUMS` in einen neuen Ordner, aktiviere dort eine Python-3.14-Umgebung und prüfe das Paket vor der Installation.
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS
+python -m pip install ./cineyml-1.0.0-py3-none-any.whl
+cineyml doctor
+```
+
+Das Quellpaket `cineyml-1.0.0.tar.gz` enthält zusätzlich das Bahnhofsbeispiel, die Tests und das SpecRoad-Projekt. Die Installation benötigt die YAML-Bibliothek `ruamel.yaml`. Nach der Installation funktionieren die Projektbefehle ohne Netzverbindung.
 
 <a id="verfuegbar"></a>
 ## Heute verfügbare CLI
@@ -329,7 +339,7 @@ ruff check src tests tools example
 python -m unittest discover -s tests -v
 ```
 
-Der [GitHub-Actions-Workflow](.github/workflows/development.yml) prüft das installierte Paket und die Dokumentation bei Pushes auf `dev` und `main` sowie bei Pull Requests gegen `dev`. Er baut das Quellpaket und daraus das Wheel. Der erste Badge zeigt den [Push-Status für dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev+event%3Apush). Die übrigen Badges benennen die Zielumgebung und den verwendeten SpecRoad-Stand.
+Der [GitHub-Actions-Workflow](https://github.com/cdoehn/cineyml/actions/workflows/development.yml) prüft das installierte Paket und die Dokumentation bei Pushes auf `dev` und `main` sowie bei Pull Requests gegen `dev`. Er baut das Quellpaket und daraus das Wheel. Die Badges zeigen den Release-Stand, beide Branch-Prüfungen, die Zielumgebung und den verwendeten SpecRoad-Stand.
 
 ### Spezifikation und Plan lesen
 

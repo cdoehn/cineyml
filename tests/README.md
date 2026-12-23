@@ -25,7 +25,7 @@ Mit `python -m unittest discover -s tests -p test_acceptance.py -v` lässt sich 
 | AK-25 | Umbenannte Medien und Inhalt des Index vor und nach `git add` | [Git](test_git_media.py) |
 | AK-27 | Logline, noch leere Timeline, optionale Gliederung und Beats | [Drehbuch](test_screenplay.py), [Schnittliste](test_timeline.py), [Ausgabe](test_render.py) |
 | AK-28, AK-29 | Einteilige und verteilte Timeline, Bildmischung und tatsächliches Tonsignal | [Schnittliste](test_timeline.py), [Kamera](test_camera.py), [Ton](test_audio.py) |
-| AK-30 | Szenentausch, kürzere Variante, neue Nachbarn und Schlussblende | [Schnittliste](test_timeline.py), [Zeitrechnung](test_cut.py) |
+| AK-30 | Szenentausch mit Bildprobe, kürzere Variante, neue Nachbarn und Schlussblende | [Abnahmefilm](test_acceptance.py), [Schnittliste](test_timeline.py), [Zeitrechnung](test_cut.py) |
 | AK-31 | Vollständiger lokaler Film vor und nach dem Umschnitt | [Abnahmefilm](test_acceptance.py) |
 | AK-32, AK-57 | Interpolation, Kamerastoß, Seed, Zeitfenster und 100 Pixel Rand | [Kamera](test_camera.py) |
 | AK-33 | Bild- und Videoformate, Quellausschnitt, Blenden und Tonanschlüsse | [Abnahmefilm](test_acceptance.py), [Ausgabe](test_render.py), [Kamera](test_camera.py), [Ton](test_audio.py) |
