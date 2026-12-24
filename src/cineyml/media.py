@@ -33,6 +33,9 @@ class Media:
     mime: str
     extension: str
     properties: dict
+    exact_duration: Fraction | None = None
+    frame_count: int | None = None
+    frame_rate: Fraction | None = None
 
     @property
     def duration(self):
@@ -98,13 +101,24 @@ def _inspect(data: dict, header: bytes) -> Media:
         if not math.isfinite(duration) or duration <= 0:
             raise ValueError
         props["duration"] = duration
-    return Media("video" if video else "audio", *filetype, props)
+    ticks = primary.get("duration_ts")
+    exact = Fraction(primary["time_base"]) * ticks if type(ticks) is int and ticks > 0 else None
+    rate = Fraction(video["avg_frame_rate"]) if "fps" in props else None
+    count = primary.get("nb_frames")
+    return Media(
+        "video" if video else "audio",
+        *filetype,
+        props,
+        exact,
+        int(count) if str(count).isdigit() else None,
+        rate,
+    )
 
 
 def probe(path: Path) -> Media:
     """fd: lässt ffprobe im Original springen und sperrt Datei- und Netzwerkprotokolle."""
     if not path.is_file():
-        raise ProjectError("Die Mediendatei fehlt oder ist nicht lesbar.")
+        raise ProjectError("Media file missing or unreadable.")
     try:
         with path.open("rb", buffering=0) as stream:
             header = stream.read(256)
@@ -119,7 +133,7 @@ def probe(path: Path) -> Media:
                     "-read_intervals",
                     "%+#64",
                     "-show_entries",
-                    "stream=codec_type,codec_name,duration,width,height,sample_rate,channels,avg_frame_rate:"
+                    "stream=codec_type,codec_name,duration,duration_ts,time_base,nb_frames,width,height,sample_rate,channels,avg_frame_rate:"
                     "stream_disposition=attached_pic:format=format_name,duration:format_tags=major_brand:frame=media_type",
                     "-of",
                     "json",
@@ -136,7 +150,7 @@ def probe(path: Path) -> Media:
             raise ValueError
         return _inspect(json.loads(result.stdout), header)
     except FileNotFoundError as exc:
-        raise ProjectError("Datei oder ffprobe fehlt.") from exc
+        raise ProjectError("Missing file or ffprobe.") from exc
     except (
         OSError,
         ValueError,
@@ -145,4 +159,35 @@ def probe(path: Path) -> Media:
         ZeroDivisionError,
         subprocess.TimeoutExpired,
     ) as exc:
-        raise ProjectError("Kein lesbares oder unterstütztes Bild, Video oder Audio.") from exc
+        raise ProjectError("Unreadable or unsupported image, video or audio.") from exc
+
+
+def count_frames(path):
+    with path.open("rb") as stream:
+        try:
+            result = subprocess.run(
+                [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-protocol_whitelist",
+                    "fd",
+                    "-select_streams",
+                    "V:0",
+                    "-count_frames",
+                    "-show_entries",
+                    "stream=nb_read_frames",
+                    "-of",
+                    "json",
+                    "-i",
+                    "fd:",
+                ],
+                stdin=stream,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                timeout=120,
+                check=True,
+            )
+            return int(json.loads(result.stdout)["streams"][0]["nb_read_frames"])
+        except (ValueError, KeyError, IndexError, TypeError, subprocess.SubprocessError) as exc:
+            raise ProjectError("Cannot count video frames.") from exc

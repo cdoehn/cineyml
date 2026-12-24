@@ -57,9 +57,9 @@ def git(root: Path, *args, data=None, output=subprocess.PIPE) -> bytes:
             check=False,
         )
     except OSError as exc:
-        raise ProjectError("Git ist nicht verfügbar.") from exc
+        raise ProjectError("Git is unavailable.") from exc
     if result.returncode and not ("check-ignore" in args and result.returncode == 1):
-        raise ProjectError("Git konnte die Projektdateien oder den Index nicht verarbeiten.")
+        raise ProjectError("Git could not process the project files or index.")
     return result.stdout
 
 
@@ -70,7 +70,7 @@ def initialize(root: Path):
 
 def _working_files(root: Path):
     def on_error(error):
-        raise ProjectError("Ein Projektverzeichnis ist nicht lesbar.") from error
+        raise ProjectError("A project directory is unreadable.") from error
 
     for folder, directories, files in root.walk(on_error=on_error):
         if folder == root and ".git" in directories:
@@ -144,18 +144,18 @@ def _has_media(stream) -> bool:
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ProjectError("Medienprüfung mit ffprobe fehlgeschlagen.") from exc
+        raise ProjectError("Media validation with ffprobe failed.") from exc
     return any(s.split(b",", 1)[0] in (b"video", b"audio") for s in result.stdout.splitlines())
 
 
 def _index_media(root: Path, folders: set[Path], references: set[Path]):
     control = root / ".git"
     if control.is_symlink() or (control.exists() and not control.is_dir()):
-        raise ProjectError(".git — Erwarte ein eigenes Git-Verzeichnis im Projekt.")
+        raise ProjectError(".git — Expected a dedicated Git directory in the project.")
     if not control.exists():
         return
     if (control / "index").is_symlink():
-        raise ProjectError(".git/index — Ein verlinkter Index ist nicht zulässig.")
+        raise ProjectError(".git/index — Linked indexes are not allowed.")
     options = (f"--git-dir={control}", f"--work-tree={root}")
     entries = git(root, *options, "ls-files", "--stage", "-z")
     for record in entries.split(b"\0"):
@@ -176,7 +176,7 @@ def _index_media(root: Path, folders: set[Path], references: set[Path]):
 
 def check_exclusions(root: Path, folders: set[Path], references: set[Path], metadata: set[Path]):
     if not shutil.which("git"):
-        raise ProjectError("Git fehlt. Installiere Git zur Prüfung des Filmprojekts.")
+        raise ProjectError("Git is missing. Install Git to check the film project.")
     files = set(_working_files(root))
     probes = {folder / ".cineyml-probe" for folder in folders}
     # Nach einem Clone fehlen leere und ignorierte Verzeichnisse. Die
@@ -187,19 +187,17 @@ def check_exclusions(root: Path, folders: set[Path], references: set[Path], meta
     problems = []
     for path in sorted(folders):
         if path not in ignored or path / ".cineyml-probe" not in ignored:
-            problems.append(
-                f"{path}/ — Ausschluss des Medien- oder Ausgabeordners fehlt in .gitignore."
-            )
+            problems.append(f"{path}/ — Missing media or output directory rule in .gitignore.")
     for name in sorted(metadata & ignored):
-        problems.append(f"{name} — Projektdatei wird durch .gitignore ausgeschlossen.")
+        problems.append(f"{name} — Project file excluded by .gitignore.")
     for name in sorted((files | references) - ignored):
         if name in references:
-            problems.append(f"{name} — Git-Ausschluss der referenzierten Mediendatei fehlt.")
+            problems.append(f"{name} — Missing Git exclusion for referenced media.")
         else:
             with (root / name).open("rb", buffering=0) as stream:
                 if _has_media(stream):
-                    problems.append(f"{name} — Medieninhalt ohne Git-Ausschluss.")
+                    problems.append(f"{name} — Media content without Git exclusion.")
     for name in _index_media(root, folders, references):
-        problems.append(f"{name} — Mediendatei ist bereits im Git-Index erfasst.")
+        problems.append(f"{name} — Media file already in the Git index.")
     if problems:
         raise ProjectError("\n".join(problems))

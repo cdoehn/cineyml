@@ -39,7 +39,7 @@ class AnalysisTests(MaterialCase):
         path.unlink()
         external = self.audio("extern.wav")
         path.symlink_to(external)
-        self.assertIn("unzulässig", self.cli("audio", "analyze", "output", success=False))
+        self.assertIn("invalid", self.cli("audio", "analyze", "output", success=False))
         self.assertTrue(external.exists())
 
     def test_project_required_and_invalid_direct_sound_stops_both_modes(self):

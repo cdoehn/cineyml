@@ -70,7 +70,7 @@ def write_stems(project, cut, folder, delivery=None):
         except wave.Error, EOFError:
             valid = False
         if not valid:
-            raise ProjectError(f"Unerwartete WAV-Ausgabe „{path.name}“.")
+            raise ProjectError(f"Unexpected WAV output “{path.name}”.")
         files[path.name] = fingerprint(path)[1]
     report = render_report(project, cut, env)
     report.update(
@@ -106,6 +106,6 @@ def export(args):
         write_stems(project, cut, folder)
         folder.rename(target)
     for note in notes:
-        print("Hinweis ·", note)
-    print("Tonspuren erstellt ·", target)
+        print("Note ·", note)
+    print("Audio tracks created ·", target)
     return 0

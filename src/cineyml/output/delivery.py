@@ -37,7 +37,7 @@ def frozen(directory, name):
         any(not c.picture.path or c.picture.status not in ("approved", "direct") for c in clips)
         or cut.layout.issues
     ):
-        raise ProjectError("Für die Abgabe sind ausschließlich gebundene Originalquellen zulässig.")
+        raise ProjectError("Delivery requires bound original sources.")
     project.check_git()
     _check_targets(project)
     graph = Graph(cut, cfg, select(cut, cfg))
@@ -49,11 +49,11 @@ def inventory(folder):
     result = {}
     for path in sorted(folder.rglob("*")):
         if path.is_symlink():
-            raise ProjectError(f"Unzulässiger Link in der Abgabe · {path.name}.")
+            raise ProjectError(f"Invalid link in delivery · {path.name}.")
         if path.is_dir() or path == folder / "delivery.json":
             continue
         if not path.is_file() or path.stat().st_size == 0:
-            raise ProjectError(f"Ungültige Abgabedatei · {path.name}.")
+            raise ProjectError(f"Invalid delivery file · {path.name}.")
         result[path.relative_to(folder).as_posix()] = fingerprint(path)[1]
     return result
 
@@ -69,7 +69,7 @@ def audio_languages(options, routing):
             or routing.get(name) != "dialogue"
         ):
             raise ProjectError(
-                "--language benötigt pro Sprache genau eine Angabe wie de=stimme mit einer Dialogspur."
+                "--language requires a single dialogue track per language, such as en=voice."
             )
         languages[code] = name
     return languages
@@ -77,7 +77,7 @@ def audio_languages(options, routing):
 
 def verify(folder, report, project, cut, graph, target=None):
     if report["approval"] != project.frozen["digest"] or report["cut"] != project.cut_id:
-        raise ProjectError("Abgabe passt nicht zur angegebenen Abnahme.")
+        raise ProjectError("Delivery does not match the specified approval.")
     cfg = Profile(**report["profile"]).check(cut)
     actual = inventory(folder)
     required = {
@@ -101,19 +101,19 @@ def verify(folder, report, project, cut, graph, target=None):
     required.update(f"language-{lang}.wav" for lang in report["languages"])
     required.update(r["path"] for r in report["editorial"]["replacements"])
     if not required <= actual.keys():
-        raise ProjectError("Fehlende Abgabedatei · " + ", ".join(sorted(required - actual.keys())))
+        raise ProjectError("Missing delivery file · " + ", ".join(sorted(required - actual.keys())))
     for name in actual.keys() | report["files"].keys():
         if name not in actual or actual[name] != report["files"].get(name):
-            raise ProjectError(f"Fehlende oder veränderte Abgabedatei · {name}.")
+            raise ProjectError(f"Missing or modified delivery file · {name}.")
     edit = json.loads((folder / "edit.otio").read_bytes())
     if edit["metadata"]["cineyml"] != report["editorial"] or edit["name"] != project.cut_id:
-        raise ProjectError("Schnittliste und Abgabebericht weichen voneinander ab.")
+        raise ProjectError("Edit and delivery report disagree.")
     verify_edit(edit, project, cut, target or folder)
     graph.verify(folder / "review.mp4")
     verify_master(folder / cfg.filename, cfg)
     audio = folder / "mixes" / "mix.wav"
     if pcm_digest(folder / cfg.filename) != pcm_digest(audio):
-        raise ProjectError("Master und Gesamtmischung weichen voneinander ab.")
+        raise ProjectError("Master and full mix disagree.")
     for name in actual:
         if name.endswith(".wav") and not name.startswith("editor-audio/"):
             with wave.open(str(folder / name)) as f:
@@ -123,16 +123,16 @@ def verify(folder, report, project, cut, graph, target=None):
                     2,
                     cfg.sample_rate,
                 ):
-                    raise ProjectError(f"WAV-Datei entspricht nicht dem Profil · {name}.")
+                    raise ProjectError(f"WAV file does not match the profile · {name}.")
     for lang in report["subtitles"]:
         if (folder / f"{lang}.srt").read_text() != srt(cut, lang):
-            raise ProjectError(f"Untertitel weichen ab · {lang}.")
+            raise ProjectError(f"Subtitle mismatch · {lang}.")
     for lang, name in report["languages"].items():
         if actual[f"language-{lang}.wav"] != actual[f"mixes/track-{name}.wav"]:
-            raise ProjectError(f"Sprachfassung weicht ab · {lang}.")
-    _, loudness, peak = _measure(audio, Field("mix.wav", "Abgabe"))
+            raise ProjectError(f"Language version mismatch · {lang}.")
+    _, loudness, peak = _measure(audio, Field("mix.wav", "Delivery"))
     if report["lufs"] != loudness or report["peak_dbfs"] != peak:
-        raise ProjectError("Pegel weichen vom Abgabebericht ab.")
+        raise ProjectError("Levels do not match the delivery report.")
     if (
         report["source_duration"] != str(cut.duration)
         or report["source_fps"] != str(cut.fps)
@@ -140,14 +140,14 @@ def verify(folder, report, project, cut, graph, target=None):
         or report["source_samples"] != cut.samples
         or report["start_frame"] != 0
     ):
-        raise ProjectError("Angaben zur Fassung weichen von der Abnahme ab.")
+        raise ProjectError("Cut details do not match the approval.")
     if (
         report["duration"] != str(Fraction(cfg.frames) / Fraction(cfg.fps))
         or report["start_sample"] != 0
         or report["channels"] != ["L", "R"]
         or report["audio_format"] != "pcm_s24le"
     ):
-        raise ProjectError("Zeitangaben oder Tonformat im Bericht weichen ab.")
+        raise ProjectError("Time or audio format mismatch in report.")
 
 
 def create(args):
@@ -155,7 +155,7 @@ def create(args):
     cfg = profile(args, cut, project.manifest.value["render"])
     graph.preflight()
     if len(set(args.subtitles)) != len(args.subtitles):
-        raise ProjectError("Untertitelsprache mehrfach angefordert.")
+        raise ProjectError("Subtitle language requested more than once.")
     subs = {lang: srt(cut, lang) for lang in args.subtitles}
     dry = Mixer(Graph(cut, project.manifest.value["render"], graph.window))
     dry.signals()
@@ -177,7 +177,7 @@ def create(args):
         for lang, name in langs.items():
             shutil.copyfile(mixes / f"track-{name}.wav", folder / f"language-{lang}.wav")
         editorial = Editorial(project, cut, folder, target, args.bake).write(cfg)
-        _, loudness, peak = _measure(mixes / "mix.wav", Field("mix.wav", "Abgabe"))
+        _, loudness, peak = _measure(mixes / "mix.wav", Field("mix.wav", "Delivery"))
         report = dict(
             format=1,
             cut=project.cut_id,
@@ -203,15 +203,13 @@ def create(args):
         )
         # Auch eine zwischenzeitlich ausgetauschte Quelle verhindert die Freigabe.
         for name, value in project.frozen["media"].items():
-            current = project.media_path(Field(name, "Abnahme"))
+            current = project.media_path(Field(name, "Approval"))
             if (
                 current != project.root / name
                 or not current.is_file()
                 or fingerprint(current)[1] != value
             ):
-                raise ProjectError(
-                    f"Gebundene Quelle „{name}“ wurde während der Ausgabe verändert."
-                )
+                raise ProjectError(f"Bound source “{name}” changed during export.")
         verify(folder, report, project, cut, graph, target)
         (folder / "delivery.json").write_text(
             json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -223,11 +221,11 @@ def create(args):
 
 def check(args):
     root = find_root(args.project)
-    ref = Field(args.folder, "Kommandozeile", "Abgabe")
+    ref = Field(args.folder, "Command line", "Delivery")
     folder = resolve(root, ref)
     marker = folder / "delivery.json"
     if not marker.is_file() or marker.is_symlink():
-        ref.fail("Abgabebericht fehlt oder ist verlinkt.")
+        ref.fail("Delivery report is missing or linked.")
     try:
         report = json.loads(marker.read_bytes())
         name = report["cut"]
@@ -235,7 +233,7 @@ def check(args):
             raise ValueError
         project, cut, graph, _ = frozen(str(root), name)
         if folder == project.output or not folder.is_relative_to(project.output):
-            ref.fail("Abgabe liegt außerhalb des Ausgabeordners.")
+            ref.fail("Delivery is outside the output directory.")
         if report["format"] != 1:
             raise ValueError
         verify(folder, report, project, cut, graph)
@@ -251,7 +249,7 @@ def check(args):
         wave.Error,
         EOFError,
     ):
-        ref.fail("Abgabebericht oder Ausgabedateien sind ungültig.")
+        ref.fail("Invalid delivery report or files.")
     return report, folder.relative_to(root).as_posix()
 
 
@@ -261,7 +259,7 @@ def execute(args):
         print(json.dumps({"directory": path, "report": report}, ensure_ascii=False))
     else:
         print(
-            f"Master · {report['profile']['frames']} Bilder · {report['profile']['samples']} Samples je Kanal · {report['lufs']} LUFS · {report['peak_dbfs']} dBFS"
+            f"Master · {report['profile']['frames']} frames · {report['profile']['samples']} samples per channel · {report['lufs']} LUFS · {report['peak_dbfs']} dBFS"
         )
         for item in report["editorial"]["limitations"]:
             print(
@@ -270,5 +268,5 @@ def execute(args):
                 "·",
                 ", ".join(item["effects"]),
             )
-        print("Abgabe geprüft ·", path)
+        print("Delivery verified ·", path)
     return 0

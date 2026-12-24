@@ -9,21 +9,19 @@ from ..project.data import ProjectError
 def amount(value):
     raw = str(value)
     if not re.fullmatch(r"(?:0|[1-9]\d{0,14})(?:\.\d{1,9})?", raw):
-        raise ProjectError(
-            "Betrag als nichtnegative Dezimalzahl mit höchstens neun Nachkommastellen angeben."
-        )
+        raise ProjectError("Use a nonnegative amount with at most nine decimal places.")
     return Decimal(raw)
 
 
 def currency(code):
     if not isinstance(code, str) or not re.fullmatch("[A-Z]{3}", code):
-        raise ProjectError("Währung mit drei Großbuchstaben angeben, beispielsweise EUR.")
+        raise ProjectError("Use a three-letter uppercase currency code, such as EUR.")
     return code
 
 
 def limits(field):
     if not isinstance(field.value, dict):
-        field.fail("Erwarte Beträge nach Währung.")
+        field.fail("Expected amounts by currency.")
     return {currency(k): str(amount(v)) for k, v in field.value.items()}
 
 
@@ -118,10 +116,10 @@ def decision(request, runs):
         remaining = amount(bound) - paid - pending if bound is not None else None
         if limits_by_unit and unit is None:
             budget["allowed"] = False
-            budget["reason"] = "Währung für das Budget fehlt."
+            budget["reason"] = "Missing budget currency."
         elif remaining is not None and (unknown or maximum is None or amount(maximum) > remaining):
             budget["allowed"] = False
-            budget["reason"] = "Budget überschritten oder eine belastbare Preisobergrenze fehlt."
+            budget["reason"] = "Budget exceeded or no reliable maximum price available."
         budget[scope] = dict(
             limit=bound,
             actual=str(paid),

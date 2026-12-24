@@ -81,7 +81,7 @@ class Providers(MaterialCase):
         del env["CINEYML_KLING_STUDIO_TOKEN"]
         self.cli("validate", env=env)
         self.assertIn(
-            "Zugangsdaten", self.cli("generate", "picture", "--dry-run", success=False, env=env)
+            "credentials", self.cli("generate", "picture", "--dry-run", success=False, env=env)
         )
         for change in (
             {"candidate_count": 0},
@@ -97,18 +97,34 @@ class Providers(MaterialCase):
             self.cli("validate", success=False)
         self.data["jobs"] = [self.job, self.job]
         self.save()
-        self.assertIn("Doppelte ID", self.cli("validate", success=False))
+        self.assertIn("Duplicate ID", self.cli("validate", success=False))
         self.data["jobs"] = [self.job]
         self.route.update(model="unknown")
         self.save()
-        self.assertIn("Modell", self.cli("validate", success=False))
+        self.assertIn("model", self.cli("validate", success=False))
         self.route.update(model="kling-3.0-omni", parameters={"secret": "sample-token"})
         self.save()
         self.assertNotIn(
             "sample-token", self.cli("generate", "picture", "--dry-run", success=False)
         )
 
+    def test_negative_prompt_boundary(self):
+        self.prompt.update(text="x" * 2491, negative_text="y")
+        self.save()
+        self.engine.preview("picture")
+        self.prompt.update(negative_text="yz")
+        self.save()
+        with self.assertRaisesRegex(ProjectError, "2500"):
+            self.engine.preview("picture")
+        self.api.assert_not_called()
+
+    def test_prompt_without_negative_is_unchanged(self):
+        self.api.return_value = answer(task())
+        self.engine.generate("picture")
+        self.assertEqual(self.api.call_args_list[0].args[3]["contents"][0]["text"], "Nacht")
+
     def test_nine_images_via_async_tasks(self):
+        self.prompt.update(text="Nacht\nMoonlight", negative_text="Unschärfe")
         self.inputs()
         self.job["candidate_count"] = 9
         self.job["inputs"] = [
@@ -150,6 +166,7 @@ class Providers(MaterialCase):
         self.assertEqual(run["status"], "completed")
         self.assertEqual(len(run["candidates"]), 9)
         self.assertEqual([x["settings"]["n"] for x in calls], [4, 4, 1])
+        self.assertEqual(calls[0]["contents"][0]["text"], "Nacht\nMoonlight\nAvoid: Unschärfe")
         self.assertEqual(calls[0]["settings"]["resolution"], "2k")
         self.assertEqual([r["asset"] for r in run["resolved_inputs"]], ["blick", "ort"])
         self.assertEqual(
@@ -174,7 +191,7 @@ class Providers(MaterialCase):
             target_asset="zug",
             requirements={"duration_seconds": 6, "aspect_ratio": "16:9"},
         )
-        self.prompt["type"] = "video"
+        self.prompt.update(type="video", negative_text="Camera shake")
         for roles in (
             [],
             ["start_image"],
@@ -202,6 +219,7 @@ class Providers(MaterialCase):
             [row["type"] for row in body["contents"]],
             ["prompt", "first_frame", "last_frame", "refer_image"],
         )
+        self.assertEqual(body["contents"][0]["text"], "Nacht\nAvoid: Camera shake")
         self.assertEqual((body["settings"]["audio"], body["settings"]["duration"]), ("native", 6))
         self.assertEqual(run["status"], "running")
         self.assertEqual(self.engine.resume(run["id"])["status"], "running")
@@ -305,9 +323,9 @@ class Providers(MaterialCase):
             TimeoutError("sample-token"),
         ]
         rejected = self.engine.generate("picture")
-        self.assertIn("Anfragelimit", rejected["error"])
+        self.assertIn("Rate limit", rejected["error"])
         unknown = self.engine.generate("picture")
-        self.assertIn("Netzwerk", unknown["error"])
+        self.assertIn("Network or transfer error", unknown["error"])
         self.assertNotIn("sample-token", str(unknown))
         ref = unknown["orders"][0]["reference"]
         self.api.side_effect = [
@@ -395,3 +413,50 @@ class Providers(MaterialCase):
         self.assertEqual(binding(Production(self.project), "character")["element_id"], "1")
         self.assertEqual(self.get("screenplay.yml"), script)
         self.assertTrue(self.asset("ort")["candidates"])
+
+    def test_preview_45_managed_orders(self):
+        self.profile["routes"] = {"video.generate": self.route}
+        self.job.update(
+            operation="video.generate",
+            target_asset="zug",
+            requirements={"duration_seconds": 3, "aspect_ratio": "16:9"},
+        )
+        self.prompt.update(
+            type="video",
+            negative_text="Freeze",
+            references=[{"kind": "file", "file": "screenplay.yml"}],
+        )
+        self.route.update(
+            model="kling-4.5-preview", parameters={"resolution": "480p", "prompt_mode": "director"}
+        )
+        self.save()
+        self.api.side_effect = [answer(task()), answer([task("processing")])]
+        run = self.engine.generate("picture")
+        self.assertNotIn("references", run["prompt_snapshot"])
+        path, body = self.api.call_args_list[0].args[2:]
+        self.assertEqual(path, "/text-to-video/kling-4.5-preview")
+        self.assertEqual(body["prompt"], "Nacht\nAvoid: Freeze")
+        self.assertEqual(
+            body["settings"],
+            dict(resolution="480p", duration=3, aspect_ratio="16:9", prompt_mode="director"),
+        )
+        self.inputs()
+        self.job.update(
+            inputs=[dict(asset="ort", role="start_image"), dict(asset="blick", role="end_image")]
+        )
+        self.route["parameters"]["resolution"] = "1080p"
+        self.save()
+        self.api.reset_mock()
+        self.api.side_effect = [answer(task(key="next")), answer([task("processing", "next")])]
+        self.engine.generate("picture")
+        path, body = self.api.call_args_list[0].args[2:]
+        self.assertEqual(path, "/image-to-video/kling-4.5-preview")
+        self.assertEqual(
+            [r["type"] for r in body["contents"]], ["prompt", "first_frame", "last_frame"]
+        )
+        self.assertNotIn("aspect_ratio", body["settings"])
+        for duration in [2, 3.5, 46]:
+            self.job["requirements"]["duration_seconds"] = duration
+            self.save()
+            with self.assertRaises(ProjectError):
+                self.engine.preview("picture")

@@ -150,25 +150,25 @@ class DirectionTests(MaterialCase):
         ref = dict(asset="ort", kind="image")
         self.bible["entries"][0]["states"]["alt"] = {"references": [ref]}
         self.save()
-        self.assertIn("Freigabe", self.cli("validate", success=False))
+        self.assertIn("not approved", self.cli("validate", success=False))
         self.approve("ort", self.register("ort", self.picture()))
         self.cli("validate")
         self.bible["sound_style"] = {"description": "Hell", "references": [ref]}
         self.save()
-        self.assertIn("Medienart", self.cli("validate", success=False))
+        self.assertIn("Media type", self.cli("validate", success=False))
         del self.bible["sound_style"]
         ref["kind"] = "video"
         self.save()
-        self.assertIn("Medienart", self.cli("validate", success=False))
+        self.assertIn("Media type", self.cli("validate", success=False))
         ref["asset"] = "fehlt"
         self.save()
-        self.assertIn("Referenz", self.cli("storyboard", success=False))
+        self.assertIn("reference", self.cli("storyboard", success=False))
         self.bible["entries"] = ["../fremd.yml"]
         self.save()
         self.cli("validate", success=False)
         self.bible["entries"] = []
         self.save()
-        self.assertIn("Bibel-ID", self.cli("validate", success=False))
+        self.assertIn("bible ID", self.cli("validate", success=False))
 
     def test_offline_board_escapes_text_and_marks_gaps(self):
         self.scene(
@@ -177,7 +177,7 @@ class DirectionTests(MaterialCase):
         self.cli("storyboard", "--html")
         path = self.root / "output/film.storyboard.html"
         html = path.read_text()
-        for text in ("Bild offen", "Ton offen", "&lt;script&gt;"):
+        for text in ("Picture pending", "Audio pending", "&lt;script&gt;"):
             self.assertIn(text, html)
         self.assertNotIn("<script>", html)
         self.scene("assets/media/videos/zug.mp4", start=0.2, end=0.6)
@@ -205,7 +205,7 @@ class DirectionTests(MaterialCase):
             self.assertEqual([s.source.status for s in clips[0].sounds], [status] * 3)
         tracks[0]["preview_candidate"] = tracks[1]["preview_candidate"]
         self.scene({"asset": "blick"}, sfx=tracks)
-        self.assertIn("Kandidat", self.cli("validate", success=False))
+        self.assertIn("Candidate", self.cli("validate", success=False))
 
     def test_scale_shift_and_ranges(self):
         path = "assets/media/images/rot.png"
@@ -281,9 +281,9 @@ class DirectionTests(MaterialCase):
             "Kopf heben",
             "Augenhöhe",
             "Er kommt.",
-            "Provisorischer Ton",
-            "Bildstil",
-            "Klangstil",
+            "Temporary audio",
+            "Visual style",
+            "Sound style",
             "mara-now",
         ):
             self.assertIn(text, view)
@@ -371,5 +371,5 @@ class DirectionTests(MaterialCase):
         self.assertEqual([s["states"] for s in swapped], [shots[i]["states"] for i in [1, 0, 2]])
         timeline["timeline"][0]["states"]["mara"] = "nie"
         self.put("timeline.yml", timeline)
-        self.assertIn("Unbekannter Zustand", self.cli("validate", success=False))
+        self.assertIn("Unknown state", self.cli("validate", success=False))
         self.assertEqual((self.root / MANIFEST).read_bytes(), before)

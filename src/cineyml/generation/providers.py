@@ -1,4 +1,4 @@
-"""Kling 3.0 Omni und ElevenLabs. Keine Anbieterantwort wird ungefiltert gespeichert."""
+"""Managed Kling and ElevenLabs orders. Do not retain raw provider responses."""
 
 import base64
 import hashlib
@@ -22,16 +22,14 @@ def _send(request, path, body):
 
 def _subset(actual, allowed):
     if set(actual) - set(allowed):
-        raise ProjectError(
-            "Angeforderte Option oder Medienanforderung wird in diesem Modus nicht unterstützt."
-        )
+        raise ProjectError("This mode does not support the requested option or media requirement.")
 
 
 def _prompt(request):
     prompt = request["prompt_snapshot"]
     text = prompt["text"]
     if "negative_text" in prompt:
-        text += "\nVermeiden: " + prompt["negative_text"]
+        text += "\nAvoid: " + prompt["negative_text"]
     return text
 
 
@@ -113,6 +111,65 @@ def _reply(item):
     return reply
 
 
+def _preview45(request, ready):
+    params = request["parameters"]
+    opts = request["provider_parameters"]
+    _subset(params, ("duration_seconds", "aspect_ratio"))
+    _subset(opts, ("resolution", "prompt_mode"))
+    if (
+        request["operation"] != "video.generate"
+        or request.get("elements")
+        or request["output_format"] is not None
+    ):
+        raise ProjectError(
+            "Kling 4.5 Preview requires a video job without elements or an output format."
+        )
+    settings = dict(
+        resolution=opts.get("resolution", "1080p"), duration=params.get("duration_seconds", 5)
+    )
+    if settings["resolution"] not in ("480p", "1080p"):
+        raise ProjectError("Choose 480p draft or 1080p for Kling 4.5 Preview.")
+    duration = settings["duration"]
+    if not 3 <= duration <= 45 or int(duration) != duration:
+        raise ProjectError("Kling 4.5 Preview requires 3 to 45 whole seconds.")
+    settings["duration"] = int(duration)
+    if "prompt_mode" in opts:
+        if opts["prompt_mode"] not in ("director", "precision"):
+            raise ProjectError("Choose director or precision for prompt_mode.")
+        settings["prompt_mode"] = opts["prompt_mode"]
+    text = _prompt(request)
+    ascii_count = sum(ch.isascii() for ch in text)
+    if ascii_count * 22 + (len(text) - ascii_count) * 52 > 52000 * 22:
+        raise ProjectError("Kling 4.5 Preview prompt exceeds the combined character limit.")
+    refs = request["resolved_inputs"]
+    ratio = params.get("aspect_ratio")
+    if refs:
+        if sorted(r["role"] for r in refs) not in (["start_image"], ["end_image", "start_image"]):
+            raise ProjectError("Provide a start image and optionally one end image.")
+        for ref in refs:
+            w, h = ref["width"], ref["height"]
+            if (
+                ref["mime_type"] not in ("image/png", "image/jpeg")
+                or ref["size_bytes"] > 30 * 1024**2
+                or min(w, h) < 300
+                or not 0.4 <= w / h <= 2.5
+            ):
+                raise ProjectError(
+                    "Kling 4.5 Preview needs JPEG or PNG up to 30 MB, at least 300 px per side and a ratio between 2:5 and 5:2."
+                )
+            if ratio:
+                a, b = map(int, ratio.split(":"))
+                if w * b != h * a:
+                    raise ProjectError("Keyframe and requested aspect ratio do not match.")
+    else:
+        if ratio and ratio not in ("21:9", "16:9", "4:3", "1:1", "3:4", "9:16"):
+            raise ProjectError("Unsupported Kling 4.5 Preview aspect ratio.")
+        settings["aspect_ratio"] = ratio or "16:9"
+    if ready:
+        credential("kling", request["account"])
+    return settings
+
+
 class Kling:
     operations = frozenset({"image.generate", "video.generate"})
     poll_after_submit = True
@@ -121,30 +178,30 @@ class Kling:
         image = request["operation"] == "image.generate"
         params = request["parameters"]
         opts = request["provider_parameters"]
+        if request["model"] == "kling-4.5-preview":
+            return _preview45(request, ready)
         if request["model"] != "kling-3.0-omni":
-            raise ProjectError("Nicht unterstütztes Kling-Modell. Erwartet wird kling-3.0-omni.")
+            raise ProjectError(
+                "Unsupported Kling model. Choose kling-3.0-omni or kling-4.5-preview for managed jobs."
+            )
         _subset(params, ("aspect_ratio",) if image else ("aspect_ratio", "duration_seconds"))
         _subset(opts, ("resolution",) if image else ("resolution", "audio"))
         if request["output_format"] is not None:
-            raise ProjectError("Kling bestimmt das Ausgabeformat selbst.")
+            raise ProjectError("Kling chooses the output format.")
         refs = request["resolved_inputs"]
         roles = [r["role"] for r in refs]
         elements = request.get("elements", [])
         if image and (set(roles) - {"reference_image"} or len(refs) + len(elements) > 10):
-            raise ProjectError(
-                "Kling-Bilder unterstützen höchstens zehn Referenzbilder und Elemente."
-            )
+            raise ProjectError("Kling images support at most ten references and elements combined.")
         if not image:
             if "end_image" in roles and "start_image" not in roles:
-                raise ProjectError("Ein Endbild benötigt ein Startbild.")
+                raise ProjectError("An end frame requires a start frame.")
             if "source_audio" in roles:
-                raise ProjectError("Diese Videoroute unterstützt keine Audioeingabe.")
+                raise ProjectError("This video route does not accept audio input.")
             if "reference_video" in roles and "end_image" in roles:
-                raise ProjectError(
-                    "Referenzvideo und Endbild sind in diesem Modus nicht kombinierbar."
-                )
+                raise ProjectError("This mode cannot combine reference video and end frame.")
             if len(refs) + len(elements) > (5 if "reference_video" in roles else 7):
-                raise ProjectError("Zu viele Referenzen für Kling-Video.")
+                raise ProjectError("Too many references for Kling video.")
         ratio = params.get("aspect_ratio")
         choices = (
             ("16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9")
@@ -152,13 +209,13 @@ class Kling:
             else ("16:9", "9:16", "1:1")
         )
         if ratio is not None and ratio not in choices:
-            raise ProjectError("Seitenverhältnis wird vom Kling-Modell nicht unterstützt.")
+            raise ProjectError("The Kling model does not support this aspect ratio.")
         for ref in refs:
             width, height = ref["width"], ref["height"]
             if ref["role"] == "reference_video":
                 if not ref.get("source_order"):
                     raise ProjectError(
-                        "Kling benötigt ein freigegebenes Referenzvideo aus einer früheren Bestellung desselben Kontos."
+                        "Kling needs an approved reference video from an earlier order on the same account."
                     )
                 if (
                     ref["mime_type"] not in ("video/mp4", "video/quicktime")
@@ -170,7 +227,7 @@ class Kling:
                     or not 0.4 <= width / height <= 2
                 ):
                     raise ProjectError(
-                        "Referenzvideo hat ein ungeeignetes Format, Bildmaß oder eine ungeeignete Dauer."
+                        "Unsupported reference video format, dimensions or duration."
                     )
             elif (
                 ref["mime_type"] not in ("image/jpeg", "image/png")
@@ -179,25 +236,21 @@ class Kling:
                 or not 0.4 <= width / height <= 2.5
             ):
                 raise ProjectError(
-                    "Kling benötigt PNG oder JPEG mit mindestens 300 Pixeln je Seite, bis 10 MB und Seitenverhältnis 2:5 bis 5:2."
+                    "Kling requires PNG or JPEG with at least 300 pixels per side, at most 10 MB and an aspect ratio from 2:5 to 5:2."
                 )
             if ratio and ref["role"] in ("start_image", "end_image"):
                 a, b = map(int, ratio.split(":"))
                 if width * b != height * a:
-                    raise ProjectError(
-                        "Schlüsselbild und gewünschtes Seitenverhältnis stimmen nicht überein."
-                    )
+                    raise ProjectError("Keyframe and requested aspect ratio do not match.")
         if "start_image" in roles and "end_image" in roles:
             a, b = (refs[roles.index(role)] for role in ("start_image", "end_image"))
             if a["width"] * b["height"] != a["height"] * b["width"]:
-                raise ProjectError("Start- und Endbild benötigen dasselbe Seitenverhältnis.")
+                raise ProjectError("Start and end frames must have the same aspect ratio.")
         if len(_prompt(request)) > 2500:
-            raise ProjectError(
-                "Kling-Prompt einschließlich Negativtext auf 2500 Zeichen begrenzen."
-            )
+            raise ProjectError("Limit the Kling prompt including negative text to 2500 characters.")
         settings = {"resolution": opts.get("resolution", "1k" if image else "1080p")}
         if settings["resolution"] not in (("1k", "2k", "4k") if image else ("720p", "1080p", "4k")):
-            raise ProjectError("Nicht unterstützte Kling-Auflösung.")
+            raise ProjectError("Unsupported Kling resolution.")
         if ratio or not ({"start_image", "reference_video"} & set(roles)):
             settings["aspect_ratio"] = ratio or "16:9"
         if image:
@@ -205,9 +258,9 @@ class Kling:
         else:
             duration = params.get("duration_seconds", 5)
             if int(duration) != duration or not 3 <= duration <= 15:
-                raise ProjectError("Kling-Video benötigt eine Dauer von 3 bis 15 ganzen Sekunden.")
+                raise ProjectError("Kling video needs an integer duration of 3 to 15 seconds.")
             if opts.get("audio", "off") not in ("native", "off"):
-                raise ProjectError("Kling-Ton muss native oder off sein.")
+                raise ProjectError("Kling audio must be native or off.")
             settings.update(
                 duration=int(duration), audio=opts.get("audio", "off"), multi_shot=False
             )
@@ -235,7 +288,7 @@ class Kling:
                     break
             else:
                 raise ProjectError(
-                    "Ursprüngliches Referenzvideo ist nicht mehr verfügbar oder wurde verändert."
+                    "Original reference video is no longer available or has changed."
                 )
 
     def submit(self, request, order, inputs):
@@ -265,15 +318,17 @@ class Kling:
             contents.append(
                 {"type": "element", "element_id": element["element_id"], "id": f"element_{i}"}
             )
-        response = _send(
-            request,
-            f"/{route}/kling-3.0-omni",
-            dict(
-                contents=contents,
-                settings=settings,
-                options={"external_task_id": order["reference"]},
-            ),
-        )
+        body = dict(settings=settings, options={"external_task_id": order["reference"]})
+        if request["model"] == "kling-4.5-preview":
+            if inputs:
+                route = "image-to-video"
+                body["contents"] = contents
+            else:
+                route = "text-to-video"
+                body["prompt"] = _prompt(request)
+        else:
+            body["contents"] = contents
+        response = _send(request, f"/{route}/{request['model']}", body)
         if isinstance(response, Reply):
             return response
         item = _json(response[0])
@@ -384,10 +439,10 @@ class ElevenLabs:
     def validate(self, request, *, ready):
         kind = request["kind"]
         if request["model"] not in self.models[kind]:
-            raise ProjectError("Ungeeignetes ElevenLabs-Modell.")
+            raise ProjectError("Unsuitable ElevenLabs model.")
         if request["resolved_inputs"] or request.get("elements") or request["provider_parameters"]:
             raise ProjectError(
-                "Diese ElevenLabs-Route unterstützt keine weiteren Eingaben oder Anbieterparameter."
+                "This ElevenLabs route does not support further inputs or provider parameters."
             )
         params = request["parameters"]
         _subset(
@@ -400,27 +455,27 @@ class ElevenLabs:
         settings = {}
         if kind == "speech":
             if not identifier(request["external_voice_id"]):
-                raise ProjectError("Ungültige Stimmenkennung.")
+                raise ProjectError("Invalid voice ID.")
             if not 1 <= len(request["spoken_text"]) <= 5000:
-                raise ProjectError("Sprachtext auf 5000 Zeichen begrenzen.")
+                raise ProjectError("Limit speech text to 5000 characters.")
             if "negative_text" in request["prompt_snapshot"]:
-                raise ProjectError("Sprachaufträge unterstützen keinen Negativtext.")
+                raise ProjectError("Speech jobs do not support negative text.")
         elif kind == "sound":
             if duration is not None and not 0.5 <= duration <= 30:
-                raise ProjectError("Geräusch benötigt 0,5 bis 30 Sekunden.")
+                raise ProjectError("Sound effects require 0.5 to 30 seconds.")
             if len(_prompt(request)) > 450:
-                raise ProjectError("Geräuschprompt auf 450 Zeichen begrenzen.")
+                raise ProjectError("Limit sound prompts to 450 characters.")
             settings.update(params)
         elif duration is not None:
             if not 3 <= duration <= 600 or not (duration * 1000).is_integer():
                 raise ProjectError(
-                    "Musiklänge in ganzen Millisekunden zwischen 3 und 600 Sekunden angeben."
+                    "Specify music length in whole milliseconds from 3 to 600 seconds."
                 )
             settings["music_length_ms"] = int(duration * 1000)
         fmt = request.get("output_format") or "wav"
         fmt = {"wav": "wav_44100", "mp3": "mp3_44100_128"}.get(fmt, fmt)
         if fmt not in ("wav_44100", "mp3_44100_128", "mp3_44100_192", "wav_48000", "mp3_48000_192"):
-            raise ProjectError("Nicht unterstütztes Audioformat.")
+            raise ProjectError("Unsupported audio format.")
         if ready:
             credential("elevenlabs", request["account"])
         return {"output_format": fmt, **settings}

@@ -21,7 +21,7 @@ class MediaExclusions(FilmCase):
         self.assertIn(path.name, self.cli("validate", success=False))
         self.git("add", "ton.dat")
         path.unlink()
-        self.assertIn("Git-Index", self.cli("validate", success=False))
+        self.assertIn("Git index", self.cli("validate", success=False))
 
     def test_metadata_only_clone_without_ignored_directories(self):
         shutil.rmtree(self.root / "assets/media")
@@ -101,7 +101,7 @@ class MediaExclusions(FilmCase):
         before = (self.root / ".git/index").read_bytes()
         path.write_text("inzwischen ausgetauscht")
         error = self.cli("validate", success=False)
-        self.assertIn("Git-Index", error)
+        self.assertIn("Git index", error)
         self.assertIn("aufnahme.dat", error)
         self.assertEqual(before, (self.root / ".git/index").read_bytes())
         self.assertEqual(path.read_text(), "inzwischen ausgetauscht")

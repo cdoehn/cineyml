@@ -22,7 +22,7 @@ class StationTests(MaterialCase):
             capture_output=True,
             timeout=60,
         )
-        self.assertEqual(setup.stdout.count("Bild offen"), 2)
+        self.assertEqual(setup.stdout.count("Picture pending"), 2)
         doc = self.get()
         doc["render"].update(width=320, height=180, strict=True)
         self.put("cineyml.yml", doc)

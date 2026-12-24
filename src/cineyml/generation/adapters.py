@@ -38,14 +38,14 @@ def credential(adapter, account):
     name = f"CINEYML_{adapter.upper()}_{account.upper().replace('-', '_')}_{suffix}"
     secret = os.environ.get(name, "")
     if not secret or not re.fullmatch(r"[!-~]+", secret):
-        raise ProjectError(f"Zugangsdaten fehlen oder sind ungültig. Setze {name}.")
+        raise ProjectError(f"Missing or invalid credentials. Set {name}.")
     return secret
 
 
 def protected(text):
     for name, value in os.environ.items():
         if name.startswith("CINEYML_") and name.endswith(("_TOKEN", "_API_KEY")) and value:
-            text = text.replace(value, "[entfernt]")
+            text = text.replace(value, "[redacted]")
     return text
 
 

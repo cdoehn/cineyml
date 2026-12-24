@@ -89,7 +89,7 @@ class AssetTests(MaterialCase):
         for ref in (file, link, alias):
             self.scene(ref.relative_to(self.root).as_posix())
             error = self.cli("validate", success=False)
-            self.assertIn("„ort“", error)
+            self.assertIn("“ort”", error)
             self.assertIn("timeline[0].source", error)
         self.scene({"asset": "ort"})
         self.cli("validate")
@@ -116,9 +116,9 @@ class AssetTests(MaterialCase):
         self.assertEqual(asset["selection"]["actor"], "Regie")
         self.assertIn("selected_at", asset["selection"])
         self.assertEqual(asset["approval"]["candidate"], four)
-        self.assertIn("weicht", self.cli("validate", "--full"))
+        self.assertIn("differs", self.cli("validate", "--full"))
         output = self.cli("asset", "show", "ort")
-        for value in (four, seven, "Auswahl", "Freigabe", "Kandidaten"):
+        for value in (four, seven, "Selection", "Approval", "Candidates"):
             self.assertIn(value, output)
         self.assertEqual(json.loads(self.cli("asset", "list", "--json"))["assets"][0], asset)
         self.assertEqual(json.loads(self.cli("asset", "show", "ort", "--json"))["assets"], [asset])

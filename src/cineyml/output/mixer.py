@@ -156,7 +156,7 @@ class Mixer:
         solo, mute = self.graph.solo, self.graph.mute
         unknown = (solo | mute) - set(GROUPS) - signals.keys()
         if unknown:
-            raise ProjectError(f"Unbekannte Spur oder Gruppe „{sorted(unknown)[0]}“.")
+            raise ProjectError(f"Unknown track or group “{sorted(unknown)[0]}”.")
         buses = defaultdict(list)
         buses["mix"] = []
         if export:

@@ -83,7 +83,7 @@ class CutTests(MaterialCase):
         self.edit(b, a)
         cut, notes = self.cut()
         self.assertEqual(cut.duration, 7)
-        self.assertIn("Nachfolger", notes[0])
+        self.assertIn("following shot", notes[0])
         self.assertIsNone(cut.placements[-1].transition)
         self.edit(
             shot("a", 4, {"type": "dip_to_white", "duration": 1}),
@@ -96,7 +96,7 @@ class CutTests(MaterialCase):
     def test_three_file_overlap_and_half_second_boundary(self):
         self.edit(shot("a", 4, blend(0.75)), shot("b", 1, blend(0.75)), shot("c", 4))
         error = self.cli("validate", success=False)
-        self.assertIn("Dreifach", error)
+        self.assertIn("Three overlapping", error)
         for label in "abc":
             self.assertIn(f"timeline/{label}.yml", error)
         self.edit(shot("a", 4, blend(0.5)), shot("b", 1, blend(0.5)), shot("c", 4))

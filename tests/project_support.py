@@ -1,4 +1,4 @@
-"""Kurzlebige Filmprojekte ohne Zugangsdaten, Netzwerk oder eingecheckte Medien."""
+"""Kurzlebige Filmprojekte ohne credentials, Netzwerk oder eingecheckte Medien."""
 
 import os
 import subprocess
@@ -32,7 +32,7 @@ class FilmCase(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
         else:
             self.assertNotEqual(result.returncode, 0, result.stdout)
-            self.assertIn("Fehler", result.stderr)
+            self.assertIn("Error", result.stderr)
         return result.stdout if success else result.stderr
 
     def git(self, *args):

@@ -44,5 +44,5 @@ def export(args):
         delete=False,
     ) as stream:
         stream.write(data)
-    print("Untertitel erstellt ·", stream.name)
+    print("Subtitles created ·", stream.name)
     return 0

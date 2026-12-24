@@ -173,7 +173,7 @@ class DeliveryTests(MaterialCase):
         (folder / "edit.otio").write_bytes(altered)
         report["files"]["edit.otio"] = hashlib.sha256(altered).hexdigest()
         (folder / "delivery.json").write_text(json.dumps(report))
-        self.assertIn("Medienverweis", self.cli("deliver", "check", relative, success=False))
+        self.assertIn("media reference", self.cli("deliver", "check", relative, success=False))
         (folder / "edit.otio").write_bytes(original)
         report["files"]["edit.otio"] = hashlib.sha256(original).hexdigest()
         (folder / "delivery.json").write_text(json.dumps(report))
@@ -302,7 +302,7 @@ class DeliveryTests(MaterialCase):
         report["files"]["mixes/mix.wav"] = hashlib.sha256(changed).hexdigest()
         (folder / "delivery.json").write_text(json.dumps(report))
         self.assertIn(
-            "Gesamtmischung",
+            "full mix",
             self.cli("deliver", "check", folder.relative_to(self.root), success=False),
         )
         mix.write_bytes(original)
@@ -310,7 +310,8 @@ class DeliveryTests(MaterialCase):
         report["start_frame"] = 1
         (folder / "delivery.json").write_text(json.dumps(report))
         self.assertIn(
-            "Abnahme", self.cli("deliver", "check", folder.relative_to(self.root), success=False)
+            "Cut details do not match the approval",
+            self.cli("deliver", "check", folder.relative_to(self.root), success=False),
         )
 
     def test_approved_asset_and_symlinks(self):

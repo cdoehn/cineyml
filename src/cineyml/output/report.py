@@ -65,6 +65,11 @@ def render_report(project, cut, environment):
             {
                 "id": item.clip.shot.id,
                 "definition": item.clip.shot.definition,
+                **(
+                    {"frame_map": item.clip.shot.source.value["frame_map"]}
+                    if "frame_map" in item.clip.shot.source.value
+                    else {}
+                ),
                 "source_start": str(item.clip.source_start),
                 "duration": str(item.clip.duration),
                 "source_length": str(item.clip.source_length),

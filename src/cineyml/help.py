@@ -7,6 +7,15 @@ from itertools import groupby
 from textwrap import wrap
 
 ARGS = {
+    "AUDIO": "Project-relative recording or video with an audio stream.",
+    "METHOD": "HTTP method from kling endpoints, GET or POST.",
+    "ROUTE": "Exact path from kling endpoints. Retain the literal {id} if present.",
+    "TOOL": "Official app command. Use who_am_i for live models and account for credits.",
+    "VIDEO": "Project video path. For motion this overrides the source of --shot.",
+    "LEFT": "Project-relative video or image ending the first shot.",
+    "RIGHT": "Project-relative video or image opening the next shot.",
+    "LEVEL": "Choose film, act, sequence, scene, beat, shot, character or prompt.",
+    "ENTRY": "Stable ID, required except for film.",
     "DELIVERY": "Project-relative path to the delivery directory containing delivery.json.",
     "LANGUAGE": "Language code from finish.subtitles, such as en or de.",
     "DIRECTORY": "Project directory containing cineyml.yml.",
@@ -22,6 +31,16 @@ ARGS = {
     "ALIAS": "Local alias of a Kling element.",
 }
 EXAMPLES = {
+    "inspect sound": "assets/media/sounds/cue.wav --json",
+    "inspect output": "--animatic --json",
+    "inspect sync": "assets/media/videos/take.mp4 assets/media/sounds/cue.wav --json",
+    "kling endpoints": "--match 4.5 --json",
+    "kling api": "GET /tasks --account studio --query task_ids=123 --dry-run --json",
+    "kling app": "account --submit --json",
+    "inspect motion": "assets/media/videos/take.mp4 --region 300 120 160 90 --expect left --json",
+    "inspect join": "assets/media/videos/a.mp4 assets/media/videos/b.mp4 --json",
+    "edit get": "scene station --json",
+    "edit set": "film --field synopsis --file - --dry-run --json",
     "deliver create": "cinema --fps 24 --subtitles en --subtitles de --bake",
     "deliver check": "output/delivery-cinema-example --json",
     "subtitles export": "en --cut main",
@@ -51,6 +70,10 @@ EXAMPLES = {
     "doctor": "--json",
 }
 NOTES = {
+    "kling": "Use managed generate jobs for budgets, a local ledger and recovery. Direct submissions are separate. The app login and developer token use separate balances. No live requests without --submit.",
+    "inspect": "Measurements require NumPy and, for video analysis, OpenCV. They describe source frames before effects or retiming. Unclear means insufficient evidence. No files are created.",
+    "inspect output": "No optional libraries required. A missing file, wrong cut or digest mismatch fails the check. Keep both files together when copying to another project checkout. This does not establish that the current edit is up to date.",
+    "edit": "Fields omitted from a patch stay intact. Lists are replaced in full. Use null to remove an optional field. Imports, selections and approvals are separate decisions.",
     "": "Use --help after any command or subcommand. Start with doctor, then run init and validate. Project paths are relative to the film directory.",
     "deliver": "Freeze the cut with cut approve first. Delivery uses the approved originals. To check a delivery again, use the project-relative path printed by deliver create.",
     "subtitles": "Find language codes in finish.subtitles. Use render --subtitles to burn captions into the picture. A separate SRT file only needs the caption text and timing.",
@@ -201,9 +224,9 @@ def page(parser, *, stream=None):
         first, *rest = wrap(meaning, width - 3)
         lines.append(paint("literal", f"{code}  ") + first)
         lines.extend("   " + line for line in rest)
-    if group in NOTES:
+    if key in NOTES or group in NOTES:
         section("Notes")
-        paragraph(NOTES[group])
+        paragraph(NOTES[key] if key in NOTES else NOTES[group])
     section("Examples")
     # Beispiele bleiben auch auf schmalen Terminals als eine Zeile kopierbar.
     if subs:

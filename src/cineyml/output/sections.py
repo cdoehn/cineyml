@@ -109,7 +109,7 @@ def verify(path, window, rate):
             return
     except ValueError, TypeError, KeyError:
         pass
-    raise ProjectError(f"Unvollständiger Abschnitt ab Bild {window.first_frame}.")
+    raise ProjectError(f"Incomplete section starting at frame {window.first_frame}.")
 
 
 def locate(root, window, key):
@@ -202,12 +202,12 @@ def compare(folder, suffix, size, count, offset, unit):
             a, b = left.read(1024 * 1024), right.read(1024 * 1024)
             if a != b:
                 k = next((k for k, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
-                raise ProjectError(f"Abweichung bei {unit} {offset + (pos + k) // size}.")
+                raise ProjectError(f"Mismatch at {unit} {offset + (pos + k) // size}.")
             if not a:
                 break
             pos += len(a)
         if pos != count * size:
-            raise ProjectError(f"Falsche Länge bei {unit} {offset + pos // size}.")
+            raise ProjectError(f"Wrong length at {unit} {offset + pos // size}.")
 
 
 def join(graph, folder, dest, check):
@@ -238,7 +238,7 @@ def join(graph, folder, dest, check):
             window.width * window.height * 3,
             window.frames,
             window.first_frame,
-            "Bild",
+            "frame",
         )
         compare(folder, "pcm", 8, window.samples, window.first_sample, "Sample")
     _command(command + graph.mp4(dest), cwd=folder)
@@ -278,10 +278,10 @@ def sections(project, graph, target, kind, report, step, jobs, check):
         (project.root / p).is_relative_to(project.output / ".cineyml-sections-v1")
         for p in project.sources | project.metadata
     ):
-        raise ProjectError("Abschnittsspeicher darf keine Projektquelle enthalten.")
+        raise ProjectError("The section cache must not contain project sources.")
     root = project.output / ".cineyml-sections-v1"
     if root.is_symlink() or root.resolve() != root:
-        raise ProjectError("Unzulässiger Link im Abschnittsspeicher.")
+        raise ProjectError("Invalid link in section cache.")
     root.mkdir(exist_ok=True)
     windows_list = list(windows(graph, step))
     with ThreadPoolExecutor(max_workers=jobs) as pool:

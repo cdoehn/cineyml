@@ -14,7 +14,7 @@ def _identified(parent: Field, name: str, required=(), optional=()) -> dict[str,
         item.fields(("id", *required), optional)
         key = item["id"].text()
         if key in result:
-            item["id"].fail(f"Doppelte ID „{key}“.")
+            item["id"].fail(f"Duplicate ID “{key}”.")
         result[key] = item
     return result
 
@@ -27,7 +27,7 @@ def _texts(item: Field, *names: str):
 
 def _reference(item: Field, key: str, valid, description: str):
     if key in item.value and item[key].text() not in valid:
-        item[key].fail(f"{description} „{item[key].value}“ ist unbekannt.")
+        item[key].fail(f"{description} “{item[key].value}” is unknown.")
 
 
 @dataclass
@@ -40,7 +40,7 @@ class Screenplay:
 
     def scene(self, name: str) -> Field:
         if name not in self.scenes:
-            raise ProjectError(f"Unbekannte Szene „{name}“.")
+            raise ProjectError(f"Unknown scene “{name}”.")
         return self.scenes[name]
 
 
@@ -54,7 +54,7 @@ def read_screenplay(project: Project) -> Screenplay:
     seqs = _identified(doc, "sequences", ("title",), ("act", "summary"))
     for entry in [*acts.values(), *seqs.values()]:
         _texts(entry, "title", "summary")
-        _reference(entry, "act", acts, "Akt")
+        _reference(entry, "act", acts, "Act")
     characters = _identified(
         doc,
         "characters",
@@ -102,7 +102,7 @@ def read_screenplay(project: Project) -> Screenplay:
     for name, scene in scenes.items():
         row = scene.value
         if not ("title" in row or "heading" in row):
-            scene.fail("Die Szene braucht title oder heading.")
+            scene.fail("The scene needs title or heading.")
         _texts(scene, "title", "summary", "notes")
         if "heading" in row:
             head = scene["heading"]
@@ -111,43 +111,43 @@ def read_screenplay(project: Project) -> Screenplay:
             else:
                 head.fields(optional=("interior_exterior", "location", "time"))
                 if not head.value:
-                    head.fail("Die Überschrift ist leer.")
+                    head.fail("Heading is empty.")
                 _texts(head, *head.value)
         if numbered:
             if "number" not in row:
-                scene.fail("Bei nummerierten Szenen muss jede Szene eine number haben.")
+                scene.fail("Every numbered scene must have a number.")
             number = scene["number"].positive(integer=True)
             if number in numbers:
-                scene["number"].fail("Doppelte Szenennummer.")
+                scene["number"].fail("Duplicate scene number.")
             numbers.add(number)
         if "act" in row and "sequence" in row:
-            scene.fail("Verweise auf einen Akt oder eine Sequenz, nicht auf beide.")
-        _reference(scene, "act", acts, "Akt")
-        _reference(scene, "sequence", seqs, "Sequenz")
+            scene.fail("Reference either an act or a sequence.")
+        _reference(scene, "act", acts, "Act")
+        _reference(scene, "sequence", seqs, "Sequence")
         units = _identified(scene, "beats", ("summary",))
         for beat, unit in units.items():
             unit["summary"].text()
             if beat in all_beats:
-                unit["id"].fail(f"Doppelte Beat-ID „{beat}“.")
+                unit["id"].fail(f"Duplicate beat ID “{beat}”.")
             all_beats.add(beat)
         beats[name] = set(units)
         for part in scene["content"].items() if "content" in row else []:
             part.fields(("type", "text"), ("id", "character", "direction", "beat"))
             part["text"].text()
-            _reference(part, "beat", units, "Beat dieser Szene")
+            _reference(part, "beat", units, "Beat in this scene")
             kind = part["type"].text()
             if kind == "action":
                 part.fields(("type", "text"), ("beat",))
             elif kind == "dialogue":
                 part.fields(("type", "text", "id", "character"), ("direction", "beat"))
-                _reference(part, "character", characters, "Figur")
+                _reference(part, "character", characters, "Character")
                 _texts(part, "direction")
                 key = part["id"].text()
                 if key in dialogues:
-                    part["id"].fail(f"Doppelte Dialog-ID „{key}“.")
+                    part["id"].fail(f"Duplicate dialogue ID “{key}”.")
                 dialogues[key] = part
             else:
-                part["type"].fail("Erwarte action oder dialogue.")
+                part["type"].fail("Expected action or dialogue.")
     if numbered:
         scenes = dict(sorted(scenes.items(), key=lambda pair: pair[1].value["number"]))
     return Screenplay(film, characters, scenes, beats, dialogues)
@@ -181,17 +181,17 @@ def describe_scene(script: Screenplay, name: str) -> str:
 
 def describe_character(script: Screenplay, name: str) -> str:
     if name not in script.characters:
-        raise ProjectError(f"Unbekannte Figur „{name}“.")
+        raise ProjectError(f"Unknown character “{name}”.")
     person = script.characters[name].value
     lines = [f"{name} · {person['name']}"]
     labels = {
-        "description": "Beschreibung",
-        "age": "Alter",
-        "age_range": "Altersbereich",
-        "visual_traits": "Aussehen",
-        "role": "Rolle",
-        "voice": "Stimme",
-        "notes": "Notizen",
+        "description": "Description",
+        "age": "Age",
+        "age_range": "Age range",
+        "visual_traits": "Appearance",
+        "role": "Role",
+        "voice": "Voice",
+        "notes": "Notes",
     }
     for key, label in labels.items():
         if key in person:

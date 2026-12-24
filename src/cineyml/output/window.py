@@ -34,7 +34,7 @@ class Window:
 
 def _decimal(value, option):
     if not re.fullmatch(r"[0-9]{1,15}(?:\.[0-9]{1,15})?", value):
-        raise ProjectError(f"{option} erwartet nichtnegative Dezimalzahlen in Punktschreibweise.")
+        raise ProjectError(f"{option} expects nonnegative decimal numbers with a decimal point.")
     return Fraction(value)
 
 
@@ -51,14 +51,14 @@ def _passages(cut, field, name, index):
                 groups.append((item.first_frame, item.end_frame))
         active = key == name
     if not groups:
-        raise ProjectError(f"Keine Passage für --{field} „{name}“ im Schnitt.")
+        raise ProjectError(f"No passage for --{field} “{name}” in the edit.")
     if index is None and len(groups) == 1:
         return groups[0]
     if index is not None and re.fullmatch("[0-9]{1,12}", index) and 1 <= int(index) <= len(groups):
         return groups[int(index) - 1]
     options = ", ".join(f"{i} [{a}, {b})" for i, (a, b) in enumerate(groups, 1))
     raise ProjectError(
-        f"Für „{name}“ --passage wählen. Verfügbare Bildbereiche ab 0, Ende exklusiv · {options}."
+        f"For “{name}” select --passage. Available zero-based frame ranges, end exclusive · {options}."
     )
 
 
@@ -74,7 +74,7 @@ def select(
     scale=None,
 ) -> Window:
     if passage is not None and scene is None and sequence is None:
-        raise ProjectError("--passage benötigt --scene oder --sequence.")
+        raise ProjectError("--passage requires --scene or --sequence.")
     first, end = 0, cut.frames
     if shot is not None:
         for item in cut.placements:
@@ -82,7 +82,7 @@ def select(
                 first, end = item.first_frame, item.end_frame
                 break
         else:
-            raise ProjectError(f"Unbekannter Shot „{shot}“.")
+            raise ProjectError(f"Unknown shot “{shot}”.")
     elif scene is not None:
         first, end = _passages(cut, "scene", scene, passage)
     elif sequence is not None:
@@ -95,7 +95,7 @@ def select(
                     frames(
                         Field(
                             int(v[:-1]) if v.endswith("f") and ":" not in v else v,
-                            "Kommandozeile",
+                            "Command line",
                             "--range",
                         ),
                         cut.fps,
@@ -107,13 +107,15 @@ def select(
         a, b = map(instant, interval)
         first, end = boundary(a, cut.fps), boundary(b, cut.fps)
         if b > cut.duration or first >= end:
-            raise ProjectError("--range muss im Film liegen und mindestens ein Bild enthalten.")
+            raise ProjectError("--range must be in the film and contain at least one frame.")
     factor = _decimal(scale, "--scale") if scale is not None else Fraction(1)
     w, h = profile["width"] * factor, profile["height"] * factor
     if not 0 < factor <= 1 or w.denominator != 1 or h.denominator != 1:
-        raise ProjectError("--scale erfordert einen Faktor über 0 bis 1 und ganzzahlige Bildmaße.")
+        raise ProjectError(
+            "--scale needs a factor above 0 and at most 1 with whole-pixel dimensions."
+        )
     start = boundary(first / cut.fps, cut.audio_fps)
     stop = boundary(end / cut.fps, cut.audio_fps)
     if stop <= start:
-        raise ProjectError("Ausschnitt ohne Tonsamples.")
+        raise ProjectError("Section contains no audio samples.")
     return Window(first, end, start, stop, int(w), int(h), cut.fps)

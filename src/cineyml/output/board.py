@@ -10,16 +10,16 @@ from .destination import destination
 from .ffmpeg import _command
 
 LABELS = {
-    "open": "Bild offen",
-    "approved": "freigegeben",
-    "preview": "Entwurf für Animatic",
-    "direct": "Projektdatei",
+    "open": "Picture pending",
+    "approved": "approved",
+    "preview": "Animatic draft",
+    "direct": "Project file",
 }
 SOUND = {
-    "open": "Ton offen",
-    "preview": "Provisorischer Ton",
-    "approved": "Ton freigegeben",
-    "direct": "Projektton",
+    "open": "Audio pending",
+    "preview": "Temporary audio",
+    "approved": "Approved audio",
+    "direct": "Project audio",
 }
 
 
@@ -63,12 +63,12 @@ def rows(clips, shot=None):
             }
         )
     if shot is not None and not result:
-        raise ProjectError(f"Unbekannter Shot „{shot}“.")
+        raise ProjectError(f"Unknown shot “{shot}”.")
     return result
 
 
 def length(row):
-    return f"{row['duration']:g} s" if row["duration"] is not None else "Dauer offen"
+    return f"{row['duration']:g} s" if row["duration"] is not None else "Duration pending"
 
 
 def caption(row):
@@ -85,9 +85,9 @@ def _references(item):
 
 def details(row):
     for line in row["dialogue"]:
-        label = "Dialog" if line["assigned"] else "Szenendialog"
+        label = "Dialogue" if line["assigned"] else "Scene dialogue"
         acting = f" ({line['direction']})" if "direction" in line else ""
-        yield f"{label} · {line['speaker']}{acting} · „{line['text']}“"
+        yield f"{label} · {line['speaker']}{acting} · “{line['text']}”"
     for key, text in row["notes"].items():
         yield f"{NOTES[key]} · {text}"
     for key, state in row["states"].items():
@@ -95,11 +95,11 @@ def details(row):
         yield f"{key} · {state['state']}{notes}{_references(state)}"
     for key, style in row["styles"].items():
         yield f"{STYLES[key]} · {style['description']}{_references(style)}"
-    for key, label in (("previous", "Davor"), ("next", "Danach")):
+    for key, label in (("previous", "Before"), ("next", "After")):
         other = row[key]
         if other and (row["states"] or other["states"]):
             sequence = (
-                ", ".join(f"{k} = {v}" for k, v in other["states"].items()) or "ohne Zustandsangabe"
+                ", ".join(f"{k} = {v}" for k, v in other["states"].items()) or "no state specified"
             )
             yield f"{label} · {other['id']} · {sequence}"
     for sound in row["sounds"]:
@@ -111,7 +111,9 @@ def _thumbnail(clip):
     with clip.picture.path.open("rb", buffering=0) as source:
         fd = source.fileno()
         filters = []
-        if clip.picture.kind == "video":
+        if "frame_map" in clip.shot.source.value:
+            filters.append(f"trim=start_frame={clip.shot.source.value['frame_map'][0]}")
+        elif clip.picture.kind == "video":
             filters.extend(["setpts=PTS-STARTPTS", f"trim=start={float(clip.source_start):.9f}"])
         filters.append("scale=640:400:force_original_aspect_ratio=decrease:reset_sar=1")
         image = _command(
@@ -144,12 +146,12 @@ def _thumbnail(clip):
             timeout=60,
         )
     if not image.startswith(b"\xff\xd8"):
-        raise ProjectError(f"Kein Vorschaubild für „{clip.shot.id}“.")
+        raise ProjectError(f"No thumbnail for “{clip.shot.id}”.")
     return base64.b64encode(image).decode("ascii")
 
 
 HEAD = """<!doctype html>
-<html lang="de"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -177,7 +179,7 @@ def write_board(project, clips, data):
                 + f"<title>Storyboard · {title}</title></head><body><header><small>CINEYML / STORYBOARD</small><h1>{title}</h1></header>"
             )
             if not data:
-                file.write("<p>Die Timeline ist leer.</p>")
+                file.write("<p>The timeline is empty.</p>")
             for i, row in enumerate(data, 1):
                 clip = by_id[row["id"]]
                 file.write("<article><figure>")
@@ -186,7 +188,7 @@ def write_board(project, clips, data):
                         f'<img alt="{escape(row["description"])}" src="data:image/jpeg;base64,{_thumbnail(clip)}">'
                     )
                 else:
-                    file.write("<strong>Bild offen</strong>")
+                    file.write("<strong>Picture pending</strong>")
                 file.write(
                     f"<figcaption>{escape(caption(row))}</figcaption></figure><div><b>{i:02} / {escape(row['scene'])} · {length(row)}</b><h2>{escape(row['id'])} · {escape(row['title'])}</h2>"
                 )

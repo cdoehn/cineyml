@@ -1,4 +1,4 @@
-"""Deutsche Meldungen und maschinenlesbare Ausgaben der Kommandozeile."""
+"""CLI diagnostics and machine-readable reports."""
 
 import json
 from dataclasses import asdict
@@ -6,9 +6,9 @@ from dataclasses import asdict
 from .runtime import Environment
 
 _TOOL_ERRORS = {
-    "missing": "nicht im PATH gefunden",
-    "timeout": "Zeitlimit von 5 Sekunden überschritten",
-    "failed": "Versionsabfrage fehlgeschlagen",
+    "missing": "not found in PATH",
+    "timeout": "timed out after 5 seconds",
+    "failed": "failed to query version",
 }
 
 
@@ -21,5 +21,5 @@ def environment_report(environment: Environment, *, as_json: bool) -> str:
         tool = getattr(environment, name)
         lines.append(f"{name:<10}{tool.version or _TOOL_ERRORS[tool.status]}")
     if not environment.ok:
-        lines.append("Prüfe das Ubuntu-Paket ffmpeg und die Verzeichnisse im PATH.")
+        lines.append("Check the Ubuntu ffmpeg package and the directories in PATH.")
     return "\n".join(lines)

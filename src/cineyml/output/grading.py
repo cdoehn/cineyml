@@ -47,7 +47,7 @@ def draw(graph, signal, caption, key):
     a = caption["first"]
     b = caption["stop"]
     if not caption["font"]:
-        raise ProjectError("Zum Einbrennen der Untertitel eine Projekt-Schrift als font angeben.")
+        raise ProjectError("Set font to a project font to burn in subtitles.")
     font = graph.resource(caption["font"], "ttf")
     text = graph.resource(caption["text"].encode(), "txt")
     y = f"h-(h+text_h)*(n-{a})/{b - a}" if caption["roll"] else caption["y"]

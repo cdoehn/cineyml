@@ -10,7 +10,7 @@ from .data import Field, ProjectError
 
 def find_root(directory: str | None) -> Path:
     if directory is not None and not directory.strip():
-        raise ProjectError("Ein leerer Projektpfad ist nicht zulässig.")
+        raise ProjectError("Project path cannot be empty.")
     try:
         start = Path(directory or ".").resolve(strict=True)
         for folder in [start] if directory else (start, *start.parents):
@@ -18,8 +18,8 @@ def find_root(directory: str | None) -> Path:
             if marker.is_symlink() or marker.exists():
                 return folder
     except (OSError, ValueError, RuntimeError) as exc:
-        raise ProjectError("Projektordner nicht erreichbar.") from exc
-    raise ProjectError("Kein Filmprojekt gefunden. Der Projektordner muss cineyml.yml enthalten.")
+        raise ProjectError("Project directory inaccessible.") from exc
+    raise ProjectError("No film project found. The project directory must contain cineyml.yml.")
 
 
 def resolve(root: Path, ref: Field) -> Path:
@@ -30,7 +30,7 @@ def resolve(root: Path, ref: Field) -> Path:
     links = 0
 
     def reject():
-        ref.fail(f"Pfad „{name}“ ist unzulässig. Verwende einen relativen Pfad im Projektordner.")
+        ref.fail(f"Path “{name}” is invalid. Use a relative path inside the project directory.")
 
     if Path(name).is_absolute():
         reject()
@@ -68,5 +68,5 @@ def resolve(root: Path, ref: Field) -> Path:
                     reject()
                 current = target
     except OSError as exc:
-        raise ProjectError(f"{ref.file} · {ref.key} — Pfad „{name}“ nicht zugänglich.") from exc
+        raise ProjectError(f"{ref.file} · {ref.key} — Path “{name}” inaccessible.") from exc
     return current

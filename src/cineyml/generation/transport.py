@@ -16,10 +16,10 @@ class TransportError(ProjectError):
         self.code = code
         super().__init__(
             {
-                "rate_limit": "Anfragelimit erreicht.",
-                "denied": "Anfrage abgelehnt.",
-                "transfer": "Übertragung unvollständig oder ungültig.",
-            }.get(code, "Netzwerkfehler beim Anbieter.")
+                "rate_limit": "Rate limit reached.",
+                "denied": "Request rejected.",
+                "transfer": "Incomplete or invalid transfer.",
+            }.get(code, "Provider network error.")
         )
 
 
@@ -92,7 +92,7 @@ def download(url):
     if (
         not headers.get("Content-Type", "")
         .lower()
-        .startswith(("image/", "video/", "application/octet-stream"))
+        .startswith(("image/", "video/", "audio/", "application/octet-stream"))
     ):
         raise TransportError("transfer")
     return content

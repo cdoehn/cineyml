@@ -18,7 +18,7 @@ class ProjectTests(FilmCase):
         inode = target.stat().st_ino
         self.cli("init", ".", cwd=target)
         self.assertEqual(target.stat().st_ino, inode)
-        self.assertIn("leer", self.cli("validate", cwd=target))
+        self.assertIn("empty", self.cli("validate", cwd=target))
         self.assertEqual(open_project(str(target)).manifest["project"]["title"].text(), target.name)
         self.assertTrue((target / ".git").is_dir())
         self.assertEqual(subprocess.check_output(["git", "ls-files"], cwd=target), b"")
@@ -148,7 +148,7 @@ class ProjectTests(FilmCase):
     def test_reject_unsafe_preview_destination(self):
         relative = self.root / "output"
         (relative / "film.animatic.mp4").symlink_to(self.base / "fremd")
-        self.assertIn("Vorschau", self.cli("validate", success=False))
+        self.assertIn("preview", self.cli("validate", success=False))
         self.assertFalse((self.base / "fremd").exists())
 
     def test_invalid_manifest_types(self):
@@ -204,7 +204,7 @@ class ProjectTests(FilmCase):
                     load_yaml(path, path.name)
                 self.assertFalse(marker.exists())
         path.write_text("timeline: []\ntimeline: []")
-        self.assertIn("Doppelter Schlüssel", self.cli("validate", success=False))
+        self.assertIn("Duplicate key", self.cli("validate", success=False))
         path.write_bytes(bytes([255]))
         self.assertIn("UTF-8", self.cli("validate", success=False))
         path.write_text("title: On\nstrict: false")

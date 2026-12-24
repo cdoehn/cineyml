@@ -31,38 +31,39 @@ def _check_targets(project: Project):
         relative = path.relative_to(project.root).as_posix()
         actual = resolve(project.root, Field(relative, "cineyml.yml", "render.output"))
         if actual != path or not actual.is_relative_to(project.output):
-            raise ProjectError(f"Unzulässiges Ausgabeziel „{relative}“.")
+            raise ProjectError(f"Invalid output target “{relative}”.")
         if path.exists() and not path.is_file():
-            raise ProjectError(f"Ausgabeziel „{relative}“ ist keine reguläre Datei.")
+            raise ProjectError(f"Output target “{relative}” is not a regular file.")
         for source in [*inputs, *targets[:i]]:
             if path == source or (path.exists() and source.exists() and path.samefile(source)):
-                raise ProjectError(f"Ausgabeziel „{relative}“ ist auch Eingabe oder weiteres Ziel.")
+                raise ProjectError(
+                    f"Output target “{relative}” is also an input or a second target."
+                )
     return outputs
 
 
 def _proof(target: Path, receipt: Path, owner: dict):
     if not receipt.exists():
         if target.exists():
-            raise ProjectError(f"Vorhandene Datei „{target.name}“ ohne Ausgabenachweis.")
+            raise ProjectError(f"Existing file “{target.name}” has no output receipt.")
         return None
     try:
         record = json.loads(receipt.read_bytes())
-        if not isinstance(record, dict) or any(record.get(k) != v for k, v in owner.items()):
+        if (
+            not isinstance(record, dict)
+            or any(record.get(k) != v for k, v in owner.items())
+            or record.get("cut", "main") != owner.get("cut", "main")
+            or record.get("approval") != owner.get("approval")
+        ):
             raise ValueError
         if target.exists() and record.get("sha256") != fingerprint(target)[1]:
             raise ValueError
-    except (OSError, ValueError) as exc:
-        raise ProjectError(f"Fremde oder veränderte Ausgabe „{target.name}“.") from exc
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ProjectError(f"Unrecognized or modified output “{target.name}”.") from exc
     return record
 
 
-@contextmanager
-def destination(project: Project, *, kind: str, report: dict):
-    """Erst nach erfolgreicher Prüfung des temporären Films das Ziel austauschen."""
-    targets = _check_targets(project)
-    target = targets[kind]
-    receipt = target.with_name(f".{target.name}.cineyml.json")
-    log = target.with_name(f"{target.name}.render-{uuid4().hex}.json")
+def _owner(project, kind, target):
     owner = {
         "project_id": project.manifest.value["project"]["id"],
         "kind": kind,
@@ -72,6 +73,39 @@ def destination(project: Project, *, kind: str, report: dict):
         owner["cut"] = project.cut_id
     if project.frozen:
         owner["approval"] = project.frozen["digest"]
+    return owner
+
+
+def inspect_output(project: Project, kind: str):
+    """Verify a full render against its local receipt before or after transfer."""
+    target = _check_targets(project)[kind]
+    if not target.is_file() or not target.stat().st_size:
+        raise ProjectError(f"Missing or empty output “{target.name}”.")
+    receipt = target.with_name(f".{target.name}.cineyml.json")
+    owner = _owner(project, kind, target)
+    record = _proof(target, receipt, owner)
+    if record is None:
+        raise ProjectError("No matching render receipt.")
+    size, digest = fingerprint(receipt)
+    return {
+        "verified": True,
+        **owner,
+        "cut": project.cut_id,
+        "files": [
+            dict(path=owner["target"], size_bytes=target.stat().st_size, sha256=record["sha256"]),
+            dict(path=receipt.relative_to(project.root).as_posix(), size_bytes=size, sha256=digest),
+        ],
+    }
+
+
+@contextmanager
+def destination(project: Project, *, kind: str, report: dict):
+    """Erst nach erfolgreicher Prüfung des temporären Films das Ziel austauschen."""
+    targets = _check_targets(project)
+    target = targets[kind]
+    receipt = target.with_name(f".{target.name}.cineyml.json")
+    log = target.with_name(f"{target.name}.render-{uuid4().hex}.json")
+    owner = _owner(project, kind, target)
     previous = _proof(target, receipt, owner)
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=target.parent, prefix=".cineyml-") as directory:
@@ -80,9 +114,9 @@ def destination(project: Project, *, kind: str, report: dict):
         yield temporary, target
         size, digest = fingerprint(temporary)
         if not size:
-            raise ProjectError("Leere Filmausgabe.")
+            raise ProjectError("Empty film output.")
         if _check_targets(project) != targets or _proof(target, receipt, owner) != previous:
-            raise ProjectError("Ausgabeziel hat sich während des Renderns geändert.")
+            raise ProjectError("Output target changed during rendering.")
         new = folder / "proof.json"
         old = folder / "previous.json"
         new.write_text(

@@ -29,15 +29,15 @@ class Bus:
 
     def fade(self, ref: Field, kind: str, first: int, stop: int):
         if stop <= first:
-            ref.fail("Die Tonblende umfasst kein Sample.")
+            ref.fail("Audio fade contains no samples.")
         if any(start < stop and end > first for _, start, end in self.fades):
-            ref.fail("Widersprüchliche Tonblenden.")
+            ref.fail("Conflicting audio fades.")
         covered = first
         for track in sorted(self.tracks, key=lambda t: t.first):
             if track.first <= covered:
                 covered = max(covered, track.stop)
         if covered < stop:
-            ref.fail("Für die Tonblende fehlt durchgehendes Material. Prüfe Vorlauf und Nachklang.")
+            ref.fail("Insufficient continuous audio for fade. Check pre-roll and tail.")
         self.fades.append((kind, first, stop))
 
 
@@ -63,7 +63,7 @@ def _sources(cut, item):
         if not source.path:
             continue
         if source.media.duration is None:
-            ref.fail("Länge der Tonquelle ist nicht bestimmbar.")
+            ref.fail("Cannot determine audio duration.")
         length = Fraction(str(source.media.duration))
         start = item.start + number(ref, "at")
         if sound.group == "j_cut":

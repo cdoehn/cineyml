@@ -50,9 +50,7 @@ def locked(project):
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise ProjectError(
-                "Im Filmprojekt läuft bereits eine Änderung. Später erneut versuchen."
-            ) from None
+            raise ProjectError("Another change is in progress. Try again later.") from None
         yield
     finally:
         os.close(fd)
@@ -78,31 +76,31 @@ class Ledger:
             or self.directory.exists()
             and not self.directory.is_dir()
         ):
-            ref.fail("Eigenen Ordner für Produktionsläufe innerhalb des Projekts angeben.")
+            ref.fail("Specify a dedicated run directory inside the project.")
 
     def path(self, run_id):
         if not isinstance(run_id, str) or not re.fullmatch(r"run-[A-Za-z0-9_-]{1,120}", run_id):
-            raise ProjectError("Ungültige Lauf-ID.")
+            raise ProjectError("Invalid run ID.")
         path = self.directory / (run_id + ".yml")
         relative = path.relative_to(self.project.root)
         if (
-            resolve(self.project.root, Field(str(relative), "Laufdatei")) != path
+            resolve(self.project.root, Field(str(relative), "Run file")) != path
             or path.exists()
             and (not path.is_file() or path.stat().st_nlink != 1)
         ):
-            raise ProjectError("Laufdatei ist kein eindeutiges Projektziel.")
+            raise ProjectError("Run file is not a unique project target.")
         self.project.metadata.add(relative)
         return path
 
     def load(self, run_id):
         path = self.path(run_id)
         if not path.is_file():
-            raise ProjectError("Unbekannte Lauf-ID.")
+            raise ProjectError("Unknown run ID.")
         doc = load_yaml(path, path.name)
         doc.fields(("run",))
         item = doc["run"]
         if not isinstance(item.value, dict):
-            item.fail("Ungültige Laufdaten.")
+            item.fail("Invalid run data.")
         run = item.value
         try:
             if (
@@ -140,7 +138,7 @@ class Ledger:
             for order in run["orders"]:
                 _check_order(order, run)
         except KeyError, TypeError, ValueError:
-            item.fail("Laufdatei passt nicht zum Film oder ist beschädigt.")
+            item.fail("Run file belongs to another film or is corrupt.")
         return run
 
     def all(self):
@@ -155,12 +153,12 @@ class Ledger:
     def save(self, run, *, create=False):
         path = self.path(run["id"])
         if create == path.exists():
-            raise ProjectError("Laufdatei fehlt oder Lauf-ID ist bereits belegt.")
+            raise ProjectError("Run file missing or run ID already in use.")
         if create:
             self.project.check_git()
             self.directory.mkdir(parents=True, exist_ok=True)
             sync_directory(self.directory.parent)
         raw = json.dumps(run, ensure_ascii=False)
         if raw != protected(raw):
-            raise ProjectError("Lauf enthält vertrauliche Daten.")
+            raise ProjectError("Run contains confidential data.")
         write_yaml(path, {"run": run})

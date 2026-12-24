@@ -73,7 +73,7 @@ class Editions(MaterialCase):
         self.assertEqual([x["first_frame"] for x in self.report()["comments"]], [4, 4])
         self.save([self.first])
         self.assertFalse(self.report()["comments"][1]["resolved"])
-        self.assertIn("ungeklärt", self.cli("cut", "status", "trailer"))
+        self.assertIn("unresolved", self.cli("cut", "status", "trailer"))
         self.cli("cut", "approve", "trailer", success=False)
         self.cli("render", "--cut", "trailer", "--range", "0f", "00:00:00:12")
         self.assertEqual(
@@ -116,6 +116,7 @@ class Editions(MaterialCase):
         self.approve("gong", self.register("gong", self.audio("neu.wav", 880)))
         self.save([self.first])
         self.cli("render", "--cut", "trailer")
+        self.assertIn("cut trailer", self.cli("inspect", "output", "--cut", "trailer"))
         self.assertGreater(magnitude(waveform(self.root / "output/trailer.mp4"), 0.04, 880), 0.08)
         cfg = self.get()
         cfg["render"].update(width=64, height=36, fps=50)
@@ -123,6 +124,8 @@ class Editions(MaterialCase):
         for file in ("cuts/kino.yml", "timeline/nah.yml", MANIFEST):
             (self.root / file).unlink()
         self.cli("render", "--approved", "kino")
+        proof = json.loads(self.cli("inspect", "output", "--approved", "kino", "--json"))
+        self.assertEqual(proof["approval"], record["digest"])
         replay = self.root / "output/kino.approved.mp4"
         self.assertEqual(replay.read_bytes(), expected)
         self.assertGreater(magnitude(waveform(replay), 0.04, 440), 0.08)

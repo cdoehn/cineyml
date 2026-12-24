@@ -75,7 +75,7 @@ class SynthTests(MaterialCase):
         self.assertFalse((self.root / "generation-runs").exists())
         self.route["programs"]["gong"] = "../outside.csd"
         self.save()
-        self.assertIn("Projektordner", self.cli("validate", success=False))
+        self.assertIn("project directory", self.cli("validate", success=False))
 
     def test_missing_isolation_is_fatal(self):
         engine = Engine(open_project(str(self.root)))
@@ -150,7 +150,7 @@ class SynthTests(MaterialCase):
         self.installed()
         self.job["inputs"] = [dict(asset="musik", role="source_audio")]
         self.save()
-        self.assertIn("Freigabe", self.cli("validate", success=False))
+        self.assertIn("requires approval", self.cli("validate", success=False))
         cid = self.register("musik", self.audio())
         self.approve("musik", cid)
         self.program.write_text(ORCHESTRA.format(instrument='a1 diskin2 "sample_1", 1\nout a1'))

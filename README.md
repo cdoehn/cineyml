@@ -1,6 +1,6 @@
 # ![CineYML](docs/branding/cineyml-lichtband.jpg)
 
-[![Version 2.4.1](https://img.shields.io/badge/Release-2.4.1-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.4.1)
+[![Version 2.5.0](https://img.shields.io/badge/Release-2.5.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v2.5.0)
 [![Checks on main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Checks on dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
@@ -8,11 +8,11 @@
 [![FFmpeg 8.0.1](https://img.shields.io/badge/FFmpeg-8.0.1-237A34?logo=ffmpeg&logoColor=white)](#command-reference)
 [![SpecRoad 1.2.0](https://img.shields.io/badge/SpecRoad-1.2.0-5937A4)](spec/README.md)
 
-**Write a film in YAML. Preview a scene. Render the cut with FFmpeg.**
+**CineYML is designed for making films with AI coding agents such as Codex and Claude Code.**
 
-CineYML keeps the screenplay, shot order and production decisions in text files. Start with a few stills, add temporary dialogue, then replace a shot or move a scene without renaming media. A person or a coding assistant such as Codex can edit the files. CineYML resolves the edit and renders locally. It does not call ChatGPT image generation.
+Tell your agent, “Move the close-up before the wide shot and keep the original audio.” The agent edits the YAML project and runs the CLI. CineYML checks the cut and renders it locally with FFmpeg. Use another agent or edit and run everything yourself. CineYML never starts an agent or calls ChatGPT image generation.
 
-**New in 2.4.1** · Read the full terminal help in English and find an example for [every command and subcommand](#all-commands-at-a-glance).
+**New in 2.5.0** · Write all six story levels, link prompt references, measure motion and sound, and access Kling from the CLI. See [every command and subcommand](#all-commands-at-a-glance).
 
 [Installation](#installation) · [First film](#first-film) · [Command reference](#command-reference) · [Cuts and approvals](#cuts-and-approvals) · [Production](#production) · [Development](#development) · [Music tools](#free-music-tools-for-the-command-line) · [Audio analysis](#audio-analysis)
 
@@ -23,7 +23,7 @@ The supported environment is Ubuntu 26.04 LTS with its Python 3.14.x and FFmpeg 
 ```bash
 sudo apt update
 sudo apt install git python3.14-venv ffmpeg
-git clone --branch v2.4.1 --depth 1 https://github.com/cdoehn/cineyml.git
+git clone --branch v2.5.0 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -32,15 +32,15 @@ cineyml --version
 cineyml doctor
 ```
 
-In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.4.1) into an empty folder. With a Python 3.14 environment active, verify and install it.
+In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v2.5.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
-python -m pip install ./cineyml-2.4.1-py3-none-any.whl
+python -m pip install ./cineyml-2.5.0-py3-none-any.whl
 cineyml doctor --json
 ```
 
-The source distribution `cineyml-2.4.1.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
+The source distribution `cineyml-2.5.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
 
 <a id="bahnhof"></a>
 <a id="regie"></a>
@@ -62,7 +62,7 @@ Open `output/film.storyboard.html` in a browser. In `output/film.animatic.mp4`, 
 
 ## Command reference
 
-Run `cineyml --help` or `cineyml -h` to see the command tree. Every group and every command also accepts `--help` and `-h`. Try `cineyml asset --help` and `cineyml asset import --help`. Every help page is in English, including arguments, options, examples and exit codes. Commands, option names and JSON keys are also in English. Runtime messages and diagnostics remain in German. Angle brackets denote values to replace. Square brackets denote optional arguments. A vertical bar separates alternatives.
+Run `cineyml --help` or `cineyml -h` to see the command tree. Every group and every command also accepts `--help` and `-h`. Try `cineyml asset --help` and `cineyml asset import --help`. Every help page is in English, including arguments, options, examples and exit codes. Commands, option names and JSON keys are also in English. Runtime messages, diagnostics and generated labels are in English. Project text stays in its original language. Angle brackets denote values to replace. Square brackets denote optional arguments. A vertical bar separates alternatives.
 
 Help uses SpecRoad’s terminal colors for headings, commands, options, values and notes. It adapts to the width of the terminal. Set `NO_COLOR` to disable colors. Pipes, redirected files and terminals with `TERM=dumb` receive plain text automatically.
 
@@ -92,6 +92,19 @@ Each row is a separate example. Replace paths and IDs with values from your proj
 | `cineyml doctor --json` | Check the [installation](#installation) and print a machine-readable report. |
 | `cineyml init ../new-film` | Create a [film project](#project-and-screenplay) and its Git repository in a new or empty folder. |
 | `cineyml validate --full` | Check the edit and Git exclusions and verify every candidate against its recorded size and digest. |
+| `cineyml edit --help` | Explore [offline editing](#writing-a-film-from-the-terminal). |
+| `cineyml edit get scene station --json` | Read one entry in the working project. |
+| `cineyml edit set film --field synopsis --file - --dry-run --json` | Preview a UTF-8 synopsis from stdin. |
+| `cineyml inspect --help` | Explore [source measurements](#motion-and-edit-boundaries). |
+| `cineyml inspect motion assets/media/videos/take.mp4 --expect left --json` | Report source-frame vectors and holds. |
+| `cineyml inspect join assets/media/videos/a.mp4 assets/media/videos/b.mp4 --json` | Compare the outgoing and incoming frames. |
+| `cineyml inspect sound assets/media/sounds/cue.wav --json` | Find attacks, silence, channel balance and dominant frequencies. |
+| `cineyml inspect sync assets/media/videos/a.mp4 assets/media/sounds/cue.wav --json` | Compare sudden brightness changes and sound attacks. |
+| `cineyml inspect output --animatic --json` | Verify a full render and list the two files to transfer. |
+| `cineyml kling --help` | Explore [developer and app commands](#direct-kling-commands). |
+| `cineyml kling endpoints --match 4.5 --json` | Filter the offline developer API catalog. |
+| `cineyml kling api GET /tasks --query task_ids=123 --dry-run` | Check a developer API query offline. |
+| `cineyml kling app account --submit --json` | Check the signed-in app account and credit balance. |
 | `cineyml screenplay --help` | **[Screenplay](#project-and-screenplay)** · Browse scenes in story order and look up characters. |
 | `cineyml screenplay list` | List scene numbers, identifiers and headings. |
 | `cineyml screenplay show bahnhof` | Read the action and dialogue of the station scene. |
@@ -118,7 +131,7 @@ Each row is a separate example. Replace paths and IDs with values from your proj
 | `cineyml deliver check output/delivery-main-EXAMPLE` | Recheck a delivery against its report and original media. |
 | `cineyml prompt --help` | **[Prompts](#production)** · Inspect descriptions used for media generation. |
 | `cineyml prompt list` | List prompt IDs and types. |
-| `cineyml prompt show platform` | Read the prompt, negative prompt and tags. |
+| `cineyml prompt show platform` | Read the prompt, negative prompt, tags and local references. |
 | `cineyml job --help` | **[Jobs](#production)** · Inspect production requests before submitting them. |
 | `cineyml job list` | List job IDs and operations. |
 | `cineyml job show view` | Inspect the stored inputs, target and settings of a job. |
@@ -155,6 +168,33 @@ cineyml audio analyze assets/media/sounds
 ```
 
 <a id="filmprojekt"></a>
+### Writing a film from the terminal
+
+```text
+cineyml edit get LEVEL [ENTRY] [--scene ID] [--timeline PATH] [--cut ID] [--json]
+cineyml edit set LEVEL [ENTRY] [--file PATH] [--field NAME] [--scene ID] [--timeline PATH] [--cut ID] [--before ID | --after ID] [--dry-run] [--json]
+```
+
+Start in a new project. These commands create a story without any images or accounts. The last two commands assume a local video in the ignored media directory.
+
+```sh
+printf 'One traveller.\nOne unexpected departure.\n' | cineyml edit set film --field synopsis --file -
+echo 'title: Encounter' | cineyml edit set act a --file -
+echo '{title: Discovery, act: a}' | cineyml edit set sequence discovery --file -
+echo '{heading: Cave, sequence: discovery}' | cineyml edit set scene cave --file -
+echo 'summary: A shadow crosses the mouth of the cave.' | cineyml edit set beat shadow --scene cave --file -
+echo 'content: [{type: action, beat: shadow, text: The traveller turns.}]' | cineyml edit set scene cave --file -
+cineyml edit get scene cave --json
+echo '{scene: cave, beats: [shadow], source: assets/media/videos/take.mp4}' | cineyml edit set shot pass --timeline timeline/cave/exit.yml --file -
+cineyml edit get shot pass --cut main --json
+```
+
+Use `film` without an ID for `title`, `logline`, `synopsis`, `treatment` or `tone`. Other levels take a stable ID. Optional levels can be skipped. Use `character` to define a speaker, `scene.content` for ordered action and dialogue, and `--scene` to identify a beat’s parent. Use `prompt` to manage [local prompt references](#prompt-references). The film title in the screenplay is independent of the project name.
+
+`--file` reads a project-relative UTF-8 YAML mapping, or stdin with `-`. With `--field`, the entire input becomes one literal string. Omitted fields survive. A supplied list or nested mapping replaces the entire previous value. Use YAML `null` to remove an optional field. Standalone `--before` or `--after` moves an existing entry within its file. Moving a numbered scene updates scene numbers. For example, `cineyml edit set scene exit --after cave` changes the screenplay. `cineyml edit set shot close --before wide` changes the cut. For shots use `--cut` to search a particular working cut, default `main`. Shared definitions affect every referencing cut. `--timeline` selects a linked file or adds a new YAML file below `timeline/` with an include at the end of the selected cut.
+
+The editor checks affected documents and working cuts, including references and Git exclusions. Invalid changes fail before publication. Split a shared YAML list or mapping into independent copies before editing it. Unrelated aliases and comments can stay in the document. Use `--dry-run` to inspect the proposed entry, previous values, files and any new order. Remove that option to save. Both commands print JSON, indented by default and compact with `--json`. They do not render, call a provider, approve assets or commit changes.
+
 ### Project layout
 
 A film has six levels of detail. The film description, optional acts and sequences, scenes and optional beats lead to **shots**, the renderable units. The screenplay defines story order. The timeline defines edit order. The project format remains `cineyml_version: "1.1"` for projects dating back to CineYML 1.0.
@@ -241,7 +281,15 @@ cineyml render [--cut <cut-id> | --approved <cut-id>] [--animatic] [--shot <id> 
 
 Choose at most one range selector. Without one you get the entire cut. Section outputs add `.section` and scaled outputs add `.small` before the extension. Repeating an output type replaces only a verified file owned by the project. Preserve the hidden `.film.mp4.cineyml.json` receipt. The render report includes frame and sample boundaries. A short excerpt may still need other shots for transitions and sound.
 
-Here is a shot with a moving camera, a brief shake, an outgoing crossfade and draft speech. Use real IDs from your own project. `preview_candidate` must belong to the same asset. It works for stills and on `sfx`, `ambience` and `j_cut` sound tracks. Dialogue requires a speech asset.
+```text
+cineyml inspect output [--cut ID | --approved ID] [--animatic] [--json]
+```
+
+Run `cineyml inspect output --json` before copying a full render between project checkouts. Copy both project-relative paths in `files`, including the hidden receipt. Run the same command at the destination and compare byte counts and SHA-256 digests. The default checks the full film of working cut `main`. Use `--cut ID` for another working cut, `--approved ID` to check a frozen cut and its bound sources, or add `--animatic` to check the full preview. For playback alone you only need the MP4.
+
+The check is read-only and requires no analysis packages. Missing files, a changed movie or mismatched project, cut, output type or target fail with a nonzero exit code. This check compares the movie with its receipt. It cannot tell whether the working edit has changed since rendering or authenticate an untrusted pair of files.
+
+Here is a shot with a moving camera, a brief shake, an outgoing crossfade and draft speech. Use real IDs from your own project. `preview_candidate` must belong to the same asset. It works for stills, videos and on `sfx`, `ambience` and `j_cut` sound tracks. Dialogue requires a speech asset.
 
 ```yaml
 timeline:
@@ -260,6 +308,34 @@ timeline:
 ```
 
 Use `ambience` for a looping bed, `sfx` for timed sounds and `video_audio: true` for embedded audio. A J-cut brings sound in before the picture. An L-cut extends ambience after the picture ends. Positive X and Y offsets move right and down. Visible gaps are black. Free media paths can point to project-local images, video or sound.
+
+### Motion and edit boundaries
+
+Optional Ubuntu packages for analysis are installed with `sudo apt install python3-opencv python3-numpy`. The analysis worker tries the active Python environment and then `/usr/bin/python3` in isolated mode. The normal renderer and project editor do not require these packages.
+
+```text
+cineyml inspect motion [VIDEO] [--shot ID] [--cut ID] [--region X Y W H] [--first N] [--end N] [--freeze N] [--expect DIRECTION] [--json]
+cineyml inspect join LEFT RIGHT [--json]
+```
+
+Run `cineyml inspect motion --shot pass --json` to measure the preview source for a shot occurrence. To compare takes, pass a project-relative video path as well. This overrides the source without changing the shot. Use `--cut` with `--shot` to choose another working cut. CLI options override the optional shot block below.
+
+```yaml
+inspection:
+  region: [820, 240, 260, 140]
+  expect: left
+  first: 12
+  end: 48
+  freeze: 6
+```
+
+- Coordinates refer to the unrotated source before cuts, effects or retiming. The range starts at zero by default and excludes `end`. Omit the end to read to EOF. Each `pairs` entry measures one frame to the next in source pixels. Positive x points right and positive y points down. `source_fps` gives the nominal rate. Frame indices are authoritative for variable-rate sources.
+- Without a region CineYML reports dominant screen motion. With a rectangle in source pixels (left, top, width, height), it follows local features and estimates the background transform from outside the region. Use a textured patch at least 8 pixels on each side and leave room for the background. `screen_px` is the measured screen displacement. `background_px` estimates how the background moved there. `vector_px` gives the region motion after compensation. The [OpenCV optical flow method](https://docs.opencv.org/4.x/d4/dee/tutorial_optical_flow.html) uses a forward and backward check. Frames are reduced to at most 960 pixels on the long side for measurement.
+- `--expect` accepts `left`, `right`, `up`, `down`, `diagonal` or `stationary`. A measurement can return `unclear` with a reason and a null `matches` field. Check point counts and the frame pairs near a stop. A single direction describes the dominant moving pairs. It cannot establish subject identity or world speed. A region can lose the subject behind smoke. A mismatch is data and does not change approvals or cause an execution error.
+- `freeze_frames` reports nearly identical whole frames (mean absolute grayscale difference at most 0.4 on a 0–255 scale). `stationary_frames` marks near-zero tracked movement. `--freeze` controls the minimum run length for both, default 6, minimum 2. Intervals use an exclusive end. The report also includes near-black frames and abrupt luma changes. A hold may be intentional.
+- `inspect join` compares the last frame of the left file and the first frame of the right file. Each file may be a video or a still. Check the signed change in mean brightness, dimensions, frame rate and [histogram distance](https://docs.opencv.org/4.x/d8/dc8/tutorial_histogram_comparison.html) from 0 (matching color bins) to 1 (disjoint bins). Equal histograms can represent different scenes. Both commands produce text or `--json` without creating files. Bad paths, unusable ranges and decoder failures return an error.
+
+For a short frame-accurate edit use a shot field such as `frame_map: [0, 0, 2, 3, 3, 3]`. It produces six output frames from four source frames. Indices start at zero and must be nondecreasing. Repeat an index to hold and skip one to remove a frame. A frame map replaces `start`, `end`, `duration` and `speed`. Use an available video and separate audio with `video_audio` off. The source stays intact. The render report includes the mapping. Use `--bake` for an editorial handoff that preserves the effect.
 
 ### Film bible and direction
 
@@ -496,7 +572,7 @@ Keep the run history, prompts, profiles and sound programs with the project. Run
 | Command | Behavior |
 | --- | --- |
 | `cineyml prompt list [--json]` | List prompt IDs and types. |
-| `cineyml prompt show <prompt-id> [--json]` | Read text, negative prompt and tags. |
+| `cineyml prompt show <prompt-id> [--json]` | Read text, negative prompt, tags and local references. |
 | `cineyml job list [--json]` | List job IDs and operations. |
 | `cineyml job show <job-id> [--json]` | Read the stored job before resolving inputs. |
 | `cineyml generate <job-id> --dry-run [--json]` | Resolve inputs, check credentials locally and check budget without submitting a job or starting synthesis. |
@@ -504,6 +580,28 @@ Keep the run history, prompts, profiles and sound programs with the project. Run
 | `cineyml run status <run-id> [--json]` | Inspect the stored run without calling the provider. |
 | `cineyml run costs [--json]` | Report actual, reserved and estimated costs by currency. |
 | `cineyml run resume <run-id> [--json]` | Reconcile a submission on its original account and download available results. Additional variants may incur charges. |
+
+### Prompt references
+
+Any prompt type can carry ordered local references without a production profile or credentials. Start with files in the film directory. The first `edit set prompt` in a new project creates and binds `generation.yml`. The following example assumes a video with at least 25 frames and the named project files.
+
+```sh
+cineyml edit set prompt flight --file - <<'YAML'
+type: video
+text: Follow the craft as it accelerates to the left.
+negative_text: No pause at the end.
+references:
+  - {kind: image, file: assets/media/images/sky.png, purpose: Match the warm light}
+  - {kind: image, file: assets/media/images/hull.png, purpose: Preserve the silhouette}
+  - {kind: frame, file: assets/media/videos/take.mp4, frame: 24, purpose: Match the sparks}
+  - {kind: video, file: assets/media/videos/take.mp4, purpose: Follow the pan}
+  - {kind: audio, file: assets/media/sounds/cue.wav, purpose: Time the flyby}
+  - {kind: file, file: notes.pdf, purpose: Art direction}
+YAML
+cineyml prompt show flight --json
+```
+
+Use `asset: sky` in place of `file` for the approved asset, or add `candidate: cand-example` to identify a particular take. A frame uses either an integer `frame` or a source `timecode` such as `"00:00:00:12"`. Errors identify the prompt and zero-based reference index. Replace the `references` list to add, reorder or remove links, or use `references: []` to clear it. Links never embed, upload, run or commit the referenced files. They are distinct from approved job `inputs`. `prompt show` includes the ordered links in both output modes.
 
 ### Local Csound synthesis
 
@@ -607,6 +705,32 @@ cineyml run costs --json
 The prompt type is the part before `.generate`. ElevenLabs maps `wav` to `wav_44100` and `mp3` to `mp3_44100_128`. Keep multiple takes as separate files.
 
 An ordered `inputs` list can include `{role: reference_image, asset: station-wide}`, `start_image`, `end_image` and `reference_video` as appropriate. For Kling, use approved PNG or JPEG files of at least 300 pixels per side and up to 10 MB. Choose an aspect ratio and supported resolution instead of exact dimensions. A reference video must be an approved result from the same Kling account. CineYML rechecks its remote bytes. Expired or changed results stop the order. Imported clips remain available for local editing.
+
+### Direct Kling commands
+
+Use the managed `video.generate` route with `adapter: kling` and `model: kling-4.5-preview` for text-to-video or start/end frames. Choose `parameters: {resolution: 1080p}` or `480p` draft. The optional `prompt_mode` is `director` or, with provider entitlement, `precision`. Set `requirements.duration_seconds` to a whole number from 3 to 45. CineYML defaults to five seconds. Text-only jobs default to 16:9. Image jobs need one `start_image` and optionally an `end_image` (JPEG or PNG up to 30 MB each, at least 300 pixels per side, ratio 2:5 to 5:2). Describe sound in the prompt. Managed Kling requests append a supplied negative prompt on a new line beginning with `Avoid: `. Prompt languages are preserved.
+
+```text
+cineyml kling endpoints [--match TEXT] [--json]
+cineyml kling api METHOD ROUTE [--query NAME=VALUE] [--id ID] [--account ACCOUNT] [--confirm ACCOUNT] [--data PATH] [--dry-run | --submit] [--collect ASSET] [--json]
+cineyml kling app TOOL [--data PATH] [--dry-run | --submit] [--collect ASSET] [--json]
+```
+
+`endpoints` lists 85 method and route combinations from the [official developer reference](https://kling.ai/document-api/llms.txt) as reviewed on 24 December 2026. Filter by a case-sensitive substring with `--match`. This includes draft upgrades, image generation, motion control, video, audio, elements, voices, solutions, billing and task operations. The two request commands run inside a film project. Both **default to offline preview**. Use `--submit` for a single live request, including account reads. Write compact JSON with `--json`. Provider links and credentials are redacted. Account entitlements and actual costs depend on Kling.
+
+- **Developer API** uses `CINEYML_KLING_DEFAULT_TOKEN` unless `--account studio` selects `CINEYML_KLING_STUDIO_TOKEN`. Copy a literal catalog path. Substitute `{id}` with `--id`. Repeat `--query` for query parameters. For POST use the documented JSON body in `--data`, a project-relative file or `-` for stdin. Default body is `{}`. Supply `{"$asset":"sky"}` in a Base64 input slot for approved bytes or `{"$prompt":"flight"}` in a text slot for the combined local prompt. Destructive delete and clear requests require `--confirm` with the account name.
+- **App credits** use the signed-in [official Kling CLI](https://kling.ai/app/mcp/guide) on `PATH`. Log in separately. Use `account` for credits, `tool_list` for tools, `who_am_i` for available models or `query_tasks` with `{"id":"GENERATION_ID"}` for progress. Supported tools also include `text_to_image`, `image_to_image`, `text_to_video`, `image_to_video`, `omni_ref_video`, `draft_to_final_video`, `motion_control`, `motion_library_list`, `element_list`, `element_get`, `voice_list`, `text_to_audio` and `audio_edit`. Put supported option names and scalar values in `--data`. Use `inputs` for approved media. Check the live model and slot names before ordering. The app balance and developer balance are separate.
+- **Direct requests** do not use the managed job ledger. Project-wide budgets block direct paid requests. Use `generate` for managed pricing, recovery and run records. Check task history after an uncertain submission. Repeating it can incur another charge. Invalid requests, unrecognized routes and unavailable tools fail with a nonzero exit code.
+- **Collecting media** requires one completed task and one matching result. Add `--collect ASSET` to an explicit `GET /tasks` query with a single `task_ids` or `external_task_ids` value, a versioned GET query by ID or an app `query_tasks` request. The asset must already exist. For audio results with both formats, CineYML imports WAV. The new candidate remains unselected and unapproved.
+
+```sh
+cineyml kling endpoints --match /account
+cineyml kling api POST /account/billing/balance --account studio --submit --json
+cineyml kling api GET /tasks --account studio --query task_ids=123 --submit --json
+cineyml kling api GET /tasks --account studio --query task_ids=123 --submit --collect sky --json
+cineyml kling app who_am_i --submit --json
+echo '{"model":"kling-video-v4_5_preview","duration":3,"resolution":"1080p","prompt":{"$prompt":"flight"},"inputs":[{"slot":"first_image","asset":"sky"}]}' | cineyml kling app image_to_video --data - --dry-run
+```
 
 ### Reusable Kling elements
 
@@ -744,6 +868,19 @@ Start with **FFmpeg** for loudness and silence, **aubio** for the timing of sudd
 | Which frequencies dominate at a given moment? | `vamp-simple-host` or SoX | Power by time and frequency, or a list of frequency and power pairs |
 | Where can I cut to the music? | `aubiotrack`, `bpm`, `aubiopitch` | Beat positions, tempo and a prominent pitch |
 | Which take is this? | `ffprobe`, `mediainfo`, `fpcalc` | Stream details and an acoustic fingerprint |
+
+### Source measurements in CineYML
+
+```text
+cineyml inspect sound AUDIO [--window-ms N] [--silence-db DB] [--json]
+cineyml inspect sync VIDEO AUDIO [--window-ms N] [--silence-db DB] [--json]
+```
+
+Use local files relative to the project. The audio argument can be a video with sound. Use the same path twice for a clip with its original sound. The analysis uses the first audio stream decoded at 48 kHz stereo. NumPy measures non-overlapping windows of 50 ms by default. Choose 10–1000 ms with `--window-ms`. The quiet threshold defaults to −60 dBFS and accepts integers from −119 to 0 with `--silence-db`. The two commands print text or compact JSON with `--json`. Neither writes media.
+
+`sound` reports RMS and peak dBFS, right minus left in dB, dominant frequency and the spectral energy fractions below 200 Hz and from 6 kHz. A positive channel difference means the right channel is louder. The level floor is −120 dBFS. An attack marks a rise of at least 10 dB between adjacent windows that ends above the quiet threshold. An attack within the first window cannot be detected this way.
+
+`sync` uses OpenCV to compare mean luma jumps of 35 or more levels with the nearest attack. Both sources start at time zero. Timing uses nominal video fps and audio window starts, so offsets are approximate. Positive `offset_ms` means the sound comes later. No detected attack gives a null offset. A camera cut can resemble a flash. Review the event before adjusting a cue.
 
 ### Choose the right source
 

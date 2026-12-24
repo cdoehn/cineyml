@@ -24,7 +24,7 @@ class Field:
     key: str = ""
 
     def fail(self, reason: str):
-        raise ProjectError(f"{self.file} · {self.key or 'Dokument'} — {reason}")
+        raise ProjectError(f"{self.file} · {self.key or 'Document'} — {reason}")
 
     def __getitem__(self, key: str | int) -> "Field":
         name = f"{self.key}[{key}]" if isinstance(key, int) else f"{self.key}.{key}".lstrip(".")
@@ -32,23 +32,23 @@ class Field:
 
     def fields(self, required=(), optional=()) -> dict:
         if not isinstance(self.value, dict):
-            self.fail("Eine Zuordnung wird erwartet.")
+            self.fail("Expected a mapping.")
         for name in required:
             if name not in self.value:
-                self.fail(f"Pflichtfeld {name} fehlt.")
+                self.fail(f"Required field {name} is missing.")
         for name in self.value:
             if name not in required and name not in optional:
-                self[name].fail("Unbekanntes Feld für diese Version.")
+                self[name].fail("Unknown field for this version.")
         return self.value
 
     def items(self) -> list["Field"]:
         if not isinstance(self.value, list):
-            self.fail("Eine Liste wird erwartet.")
+            self.fail("Expected a list.")
         return [self[index] for index in range(len(self.value))]
 
     def text(self) -> str:
         if not isinstance(self.value, str) or not self.value.strip() or "\0" in self.value:
-            self.fail("Eine nichtleere Zeichenkette wird erwartet.")
+            self.fail("Expected a nonempty string.")
         return self.value
 
     def positive(self, *, integer=False) -> int | float:
@@ -57,16 +57,12 @@ class Field:
             or self.value <= 0
             or (integer and not isinstance(self.value, int))
         ):
-            self.fail(
-                "Eine positive ganze Zahl wird erwartet."
-                if integer
-                else "Eine positive Zahl wird erwartet."
-            )
+            self.fail("Expected a positive integer." if integer else "Expected a positive number.")
         return self.value
 
     def boolean(self) -> bool:
         if type(self.value) is not bool:
-            self.fail("Erwartet wird true oder false ohne Anführungszeichen.")
+            self.fail("Expected true or false without quotes.")
         return self.value
 
 
@@ -81,7 +77,7 @@ def load_yaml(path: Path, name: str, *, exact: bool = False, text=None) -> Field
 
     def convert(node, field: str):
         if node in visiting:
-            Field(None, name, field).fail("Zyklischer YAML-Alias.")
+            Field(None, name, field).fail("Cyclic YAML alias.")
         if node not in converted:
             visiting.add(node)
             converted[node] = read(node, field)
@@ -90,18 +86,18 @@ def load_yaml(path: Path, name: str, *, exact: bool = False, text=None) -> Field
 
     def read(node, field: str):
         def error(reason):
-            Field(None, name, field).fail(f"Zeile {node.start_mark.line + 1} — {reason}")
+            Field(None, name, field).fail(f"line {node.start_mark.line + 1} — {reason}")
 
         tag = node.tag.removeprefix("tag:yaml.org,2002:")
         if isinstance(node, MappingNode) and tag == "map":
             out = {}
             for key, child in node.value:
                 if not isinstance(key, ScalarNode) or key.tag != "tag:yaml.org,2002:str":
-                    error("Jeder Feldname muss eine Zeichenkette sein.")
+                    error("Field names must be strings.")
                 current = f"{field}.{key.value}".lstrip(".")
                 if key.value in out:
                     Field(None, name, current).fail(
-                        f"Doppelter Schlüssel in Zeile {key.start_mark.line + 1}."
+                        f"Duplicate key on line {key.start_mark.line + 1}."
                     )
                 out[key.value] = convert(child, current)
             return out
@@ -113,25 +109,25 @@ def load_yaml(path: Path, name: str, *, exact: bool = False, text=None) -> Field
             if tag in {"str", "int", "float", "bool", "null"}:
                 result = yaml.constructor.construct_object(node, deep=True)
                 if isinstance(result, float) and not math.isfinite(result):
-                    error("Zahlen müssen endlich sein.")
+                    error("Numbers must be finite.")
                 if exact and tag == "float":
                     return Decimal(node.value.replace("_", ""))
                 return result
-        error("Unzulässiger YAML-Typ. Nur Daten sind erlaubt.")
+        error("Unsupported YAML type. Only data is allowed.")
 
     try:
         if text is None:
             text = path.read_text(encoding="utf-8")
         node = yaml.compose(text)
         if node is None:
-            raise ProjectError(f"{name} — Ein YAML-Dokument wird erwartet.")
+            raise ProjectError(f"{name} — Expected a YAML document.")
         if yaml.version != (1, 2):
-            raise ProjectError(f"{name} — Nur YAML 1.2 ist zulässig.")
+            raise ProjectError(f"{name} — Only YAML 1.2 is allowed.")
         return Field(convert(node, ""), name)
     except ProjectError:
         raise
     except OSError as exc:
-        raise ProjectError(f"{name} — Datei fehlt oder ist nicht lesbar.") from exc
+        raise ProjectError(f"{name} — File missing or unreadable.") from exc
     except (
         YAMLError,
         ValueError,
@@ -142,10 +138,8 @@ def load_yaml(path: Path, name: str, *, exact: bool = False, text=None) -> Field
         IndexError,
     ) as exc:
         mark = getattr(exc, "problem_mark", None)
-        where = f" · Zeile {mark.line + 1}" if mark else ""
-        raise ProjectError(
-            f"{name}{where} — Ungültiges YAML. Erwarte ein Dokument in UTF-8."
-        ) from exc
+        where = f" · line {mark.line + 1}" if mark else ""
+        raise ProjectError(f"{name}{where} — Invalid YAML. Expected a UTF-8 document.") from exc
 
 
 def write_yaml(path: Path, data: dict):

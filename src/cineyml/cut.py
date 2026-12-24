@@ -72,21 +72,21 @@ def _transition(row: Field, key: str, clip: Clip, next_clip: Clip | None, notes:
     picture = key == "transition"
     kinds = FADE | DIP | {"crossfade", "cut"} if picture else {"fade_in", "fade_out", "crossfade"}
     if kind not in kinds:
-        setting["type"].fail(f"Unbekannter Übergang „{kind}“.")
+        setting["type"].fail(f"Unknown transition “{kind}”.")
     if kind == "cut":
         if number(setting, "duration") != 0:
-            setting.fail("Ein harter Schnitt hat keine Dauer.")
+            setting.fail("A hard cut has no duration.")
         return None
     if next_clip is None and (kind in DIP or kind in {"crossfade", "fade_in"}):
-        notes.append(f"{_describe(clip)} – {kind} entfällt ohne Nachfolger.")
+        notes.append(f"{_describe(clip)} – {kind} has no following shot and will be skipped.")
         return None
     duration = number(setting, "duration")
     if duration <= 0:
-        setting.fail("Der Übergang benötigt eine positive Dauer.")
+        setting.fail("The transition needs a positive duration.")
     if kind in FADE and duration > clip.duration:
-        setting.fail(f"Blende länger als Shot „{clip.shot.id}“.")
+        setting.fail(f"Fade exceeds shot “{clip.shot.id}”.")
     if picture and kind == "crossfade" and duration > min(clip.duration, next_clip.duration):
-        setting.fail(f"Zu lange Bildüberblendung zwischen {_describe(clip, next_clip)}.")
+        setting.fail(f"Crossfade too long between {_describe(clip, next_clip)}.")
     return Transition(kind, duration)
 
 
@@ -100,7 +100,7 @@ def arrange(project: Project, clips: list[Clip], notes: list[str]) -> Cut:
     for i, clip in enumerate(clips):
         row = clip.shot.source
         if clip.duration is None:
-            row.fail("Unbestimmbare Dauer.")
+            row.fail("Cannot determine duration.")
         following = clips[i + 1] if i + 1 < len(clips) else None
         image = _transition(row, "transition", clip, following, notes)
         audio = _transition(row, "audio_transition", clip, following, notes)
@@ -108,7 +108,7 @@ def arrange(project: Project, clips: list[Clip], notes: list[str]) -> Cut:
         end = start + clip.duration
         first, stop = boundary(start, fps), boundary(end, fps)
         if first == stop:
-            row.fail(f"Shot „{clip.shot.id}“ umfasst kein einziges Bild.")
+            row.fail(f"Shot “{clip.shot.id}” contains no frames.")
         cursor = end
         if image and image.kind == "crossfade":
             cursor -= image.duration
@@ -118,15 +118,17 @@ def arrange(project: Project, clips: list[Clip], notes: list[str]) -> Cut:
                 and previous.duration + image.duration > clip.duration
             ):
                 refs = _describe(clips[i - 1], clip, following)
-                raise ProjectError(f"Dreifachüberlappung der Bildblenden bei {refs}.")
+                raise ProjectError(f"Three overlapping fades at {refs}.")
             if boundary(cursor, fps) >= stop:
-                row["transition"].fail(f"Überblendung ohne Bild bei {_describe(clip, following)}.")
+                row["transition"].fail(
+                    f"Crossfade without a frame at {_describe(clip, following)}."
+                )
         elif image and image.kind in DIP:
             cursor += image.duration
         elif image and image.kind in FADE:
             edge = start + image.duration if "_from_" in image.kind else end - image.duration
             if boundary(edge, fps) == (first if "_from_" in image.kind else stop):
-                row["transition"].fail("Blende umfasst kein Bild.")
+                row["transition"].fail("Fade contains no frames.")
         previous = image
         last_sample = boundary(end if following else stop / fps, audio_fps)
         placements.append(

@@ -1,5 +1,6 @@
 """AK-22, AK-27, AK-33, AK-49 und AK-53 mit echter H.264- und AAC-Ausgabe."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -63,8 +64,8 @@ class OutputTests(MaterialCase):
     def test_single_frame_film(self):
         image = self.picture(self.root / "assets/media/images/frame.png")
         self.scene(image.relative_to(self.root).as_posix(), duration=0.04)
-        self.assertIn(" · 1 Szene · 1 Einstellung\n", self.cli("validate"))
-        self.assertIn(" · 1 Bild · ", self.cli("render"))
+        self.assertIn(" · 1 scene · 1 shot\n", self.cli("validate"))
+        self.assertIn(" · 1 frame · ", self.cli("render"))
         video, audio = streams(self.film)
         self.assertEqual(video["nb_read_frames"], "1")
         self.assertEqual(audio["duration_ts"], 1920)
@@ -73,7 +74,7 @@ class OutputTests(MaterialCase):
         key = self.register("ort", self.picture())
         self.approve("ort", key)
         self.scene({"asset": "ort"})
-        self.assertIn("125 Bilder", self.cli("--project", self.root, "render", cwd=self.base))
+        self.assertIn("125 frames", self.cli("--project", self.root, "render", cwd=self.base))
         video, audio = streams(self.film)
         self.assertEqual(
             (video["codec_name"], video["avg_frame_rate"], video["nb_read_frames"]),
@@ -135,14 +136,43 @@ class OutputTests(MaterialCase):
         self.assertEqual(len(data), 75 * 3)
         self.assertLess(max(data), 10)
 
+    def test_verify_full_render_and_hidden_receipt_after_transfer(self):
+        self.free_photo()
+        args = ("inspect", "output", "--animatic", "--json")
+        self.cli(*args, success=False)
+        self.cli("render", "--animatic")
+        self.cli("inspect", "output", success=False)
+        result = json.loads(self.cli(*args))
+        self.assertTrue(result["verified"])
+        self.assertEqual((result["kind"], result["cut"]), ("animatic", "main"))
+        movie, proof = [self.root / entry["path"] for entry in result["files"]]
+        self.assertEqual(movie.name, "film.animatic.mp4")
+        self.assertEqual(proof.name, ".film.animatic.mp4.cineyml.json")
+        for entry in result["files"]:
+            contents = (self.root / entry["path"]).read_bytes()
+            self.assertEqual(
+                (len(contents), hashlib.sha256(contents).hexdigest()),
+                (entry["size_bytes"], entry["sha256"]),
+            )
+        proof_bytes = proof.read_bytes()
+        proof.unlink()
+        self.cli(*args, success=False)
+        self.assertFalse(proof.exists())
+        proof.write_text(json.dumps({**json.loads(proof_bytes), "cut": "another"}))
+        self.cli(*args, success=False)
+        proof.write_bytes(proof_bytes)
+        movie.write_bytes(movie.read_bytes()[:-1])
+        self.cli(*args, success=False)
+        self.assertEqual(proof.read_bytes(), proof_bytes)
+
     def test_unauthorized_target_and_changed_movie(self):
         path = self.free_photo()
         self.film.write_bytes(b"fremder Film")
-        self.assertIn("ohne Ausgabenachweis", self.cli("render", success=False))
+        self.assertIn("no output receipt", self.cli("render", success=False))
         self.assertEqual(self.film.read_bytes(), b"fremder Film")
         self.film.unlink()
         self.film.hardlink_to(path)
-        self.assertIn("Eingabe", self.cli("render", success=False))
+        self.assertIn("input", self.cli("render", success=False))
         self.assertTrue(self.film.samefile(path))
         self.film.unlink()
         self.cli("render")

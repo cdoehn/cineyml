@@ -8,21 +8,21 @@ from .screenplay import Screenplay, scene_title
 from .timeline import Shot
 
 NOTES = {
-    "shot_size": "Einstellungsgröße",
-    "perspective": "Perspektive",
-    "focal_length": "Brennweite",
-    "light": "Licht",
-    "camera": "Kamera",
-    "acting": "Spiel",
+    "shot_size": "Shot size",
+    "perspective": "Perspective",
+    "focal_length": "Focal length",
+    "light": "Lighting",
+    "camera": "Camera",
+    "acting": "Performance",
 }
 DETAILS = {
-    "description": "Beschreibung",
-    "clothing": "Kleidung",
-    "injuries": "Verletzungen",
-    "props": "Requisiten",
-    "voice": "Stimme",
+    "description": "Description",
+    "clothing": "Costume",
+    "injuries": "Injuries",
+    "props": "Props",
+    "voice": "Voice",
 }
-STYLES = {"visual_style": "Bildstil", "sound_style": "Klangstil"}
+STYLES = {"visual_style": "Visual style", "sound_style": "Sound style"}
 KINDS = {"character", "location", "costume", "prop", "vehicle"}
 
 
@@ -38,7 +38,7 @@ class Direction:
 
 def _keys(field: Field):
     if not isinstance(field.value, dict):
-        field.fail("Erwarte eine Zuordnung von IDs.")
+        field.fail("Expected a mapping of IDs.")
     for key in field.value:
         Field(key, field.file, field.key).text()
         yield key
@@ -73,16 +73,16 @@ class Bible:
             name = ref["asset"].text()
             asset = self.catalog.assets.get(name)
             if not asset:
-                ref["asset"].fail(f"Unbekanntes Referenz-Asset „{name}“.")
+                ref["asset"].fail(f"Unknown reference asset “{name}”.")
             kind = ref["kind"].text()
             if (
                 kind != asset.value["kind"]
                 or (style == "visual_style" and kind not in {"image", "video"})
                 or (style == "sound_style" and kind not in {"speech", "sound", "music"})
             ):
-                ref.fail(f"Medienart der Referenz „{name}“ passt nicht.")
+                ref.fail(f"Media type for reference “{name}” does not match.")
             if "approval" not in asset.value:
-                ref.fail(f"Referenz „{name}“ hat keine Freigabe.")
+                ref.fail(f"Reference “{name}” is not approved.")
             if name not in self.verified:
                 candidate = self.catalog.get_candidate(name, asset["approval"]["candidate"])
                 candidate.verify()
@@ -101,9 +101,9 @@ class Bible:
         name = entry["id"].text()
         kind = entry["kind"].text()
         if kind not in KINDS:
-            entry["kind"].fail("Unbekannte Art des Bibeleintrags.")
+            entry["kind"].fail("Unknown bible entry type.")
         if name in self.entries:
-            entry["id"].fail(f"Doppelte Bibel-ID „{name}“.")
+            entry["id"].fail(f"Duplicate bible ID “{name}”.")
         info = {
             "kind": kind,
             "description": entry["description"].text(),
@@ -112,7 +112,7 @@ class Bible:
         if "character" in entry.value:
             key = entry["character"].text()
             if kind != "character" or key not in self.script.characters:
-                entry["character"].fail("Unpassende oder unbekannte Drehbuchfigur.")
+                entry["character"].fail("Mismatched or unknown screenplay character.")
             info["character"] = key
             if voice := self.script.characters[key].value.get("voice"):
                 info["voice"] = voice
@@ -124,7 +124,7 @@ class Bible:
                 details = {k: state[k].text() for k in DETAILS if k in state.value}
                 references = self._references(state)
                 if not details and not references:
-                    state.fail("Ein Zustand braucht Angaben oder Referenzen.")
+                    state.fail("A state needs details or references.")
                 states[key] = {
                     **info,
                     **details,
@@ -153,10 +153,10 @@ class Bible:
             for name in _keys(row["states"]):
                 ref = row["states"][name]
                 if name not in self.entries:
-                    ref.fail(f"Unbekannte Bibel-ID „{name}“.")
+                    ref.fail(f"Unknown bible ID “{name}”.")
                 key = ref.text()
                 if key not in self.entries[name]:
-                    ref.fail(f"Unbekannter Zustand „{key}“ für „{name}“.")
+                    ref.fail(f"Unknown state “{key}” for “{name}”.")
                 states[name] = self.entries[name][key]
         return notes, states, styles
 

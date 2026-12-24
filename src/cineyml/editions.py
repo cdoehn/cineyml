@@ -23,11 +23,11 @@ STATES = ("open", "working", "review", "approved")
 
 
 def _file(root, key):
-    check_id(Field(key, "Kommandozeile", "cut"))
+    check_id(Field(key, "Command line", "cut"))
     name = f"approvals/{key}.json"
-    path = resolve(root, Field(name, "Freigabe"))
+    path = resolve(root, Field(name, "Approval"))
     if path != root / name:
-        raise ProjectError("Unzulässiger Link unter approvals.")
+        raise ProjectError("Invalid link under approvals.")
     return path
 
 
@@ -41,17 +41,17 @@ def approved(directory, key):
     root = find_root(directory)
     source = _file(root, key)
     if not source.is_file():
-        raise ProjectError(f"Keine Abnahme für „{key}“.")
+        raise ProjectError(f"No approval for “{key}”.")
     try:
         frozen = json.loads(source.read_bytes())
         digest = frozen.pop("digest")
         if _digest(frozen) != digest or frozen["format"] != 1 or frozen["cut"] != key:
             raise ValueError
         frozen["digest"] = digest
-        marker = resolve(root, Field("cineyml.yml", "Projekt"))
+        marker = resolve(root, Field("cineyml.yml", "Project"))
         info = load_yaml(marker, "cineyml.yml")
         if info.value["project"]["id"] != frozen["project"]:
-            raise ProjectError("Abnahme gehört zu einem anderen Filmprojekt.")
+            raise ProjectError("Approval belongs to another film project.")
         if not all(isinstance(s, str) for s in frozen["documents"].values()):
             raise ValueError
         project = open_project(str(root), key, frozen=frozen)
@@ -61,16 +61,16 @@ def approved(directory, key):
             ref = Field(name, source.name, "media")
             path = project.media_path(ref)
             if path != root / name or not path.is_file() or fingerprint(path)[1] != checksum:
-                ref.fail(f"Gebundene Quelle „{name}“ fehlt oder SHA-256 stimmt nicht.")
+                ref.fail(f"Bound source “{name}” is missing or its SHA-256 does not match.")
     except (ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
         if isinstance(exc, ProjectError):
             raise
-        raise ProjectError(f"Ungültige oder veränderte Abnahme „{source.name}“.") from exc
+        raise ProjectError(f"Invalid or modified approval “{source.name}”.") from exc
     project.metadata.add(source.relative_to(root))
     project.film = project.film.with_suffix(".approved.mp4")
     project.preview = project.film.with_suffix(".animatic.mp4")
     if project.film.exists() and project.film.is_symlink():
-        raise ProjectError("Unzulässiges Ausgabeziel der Abnahme.")
+        raise ProjectError("Invalid approval destination.")
     return project
 
 
@@ -111,7 +111,7 @@ def positions(cut):
 
 
 def review(project, cut):
-    meta = project.review or Field({}, "Schnitt")
+    meta = project.review or Field({}, "Cut")
     meta.fields(optional=("scenes", "shots", "comments"))
     slots = {item.clip.shot.id: item for item in cut.placements}
     scenes = read_screenplay(project).scenes
@@ -120,12 +120,12 @@ def review(project, cut):
             continue
         rows = meta[group]
         if not isinstance(rows.value, dict):
-            rows.fail("Status je ID erwartet.")
+            rows.fail("Expected one status per ID.")
         for name in rows.value:
             if rows[name].text() not in STATES:
-                rows[name].fail("Status open, working, review oder approved erwartet.")
+                rows[name].fail("Expected status open, working, review or approved.")
             if name not in (scenes if group == "scenes" else slots):
-                rows[name].fail("Unbekannte ID im Produktionsstand.")
+                rows[name].fail("Unknown ID in production status.")
     shots = positions(cut)
     for row, item in zip(shots, cut.placements, strict=True):
         sources = [item.clip.picture, *(s.source for s in item.clip.sounds)]
@@ -145,12 +145,12 @@ def review(project, cut):
         for k in ("author", "id", "text", "status"):
             c[k].text()
         if c.value["id"] in ids:
-            c.fail("Doppelte Kommentar-ID.")
+            c.fail("Duplicate comment ID.")
         ids.add(c.value["id"])
         start = frames(c["frame"], cut.fps)
         end = frames(c["end_frame"], cut.fps) if "end_frame" in c.value else start + 1
         if start >= end:
-            c.fail("Kommentar benötigt einen positiven Bereich.")
+            c.fail("Comment needs a positive range.")
         base = 0
         limit = cut.frames
         if "occurrence" in c.value:
@@ -182,7 +182,7 @@ def approve(project):
     path = _file(project.root, project.cut_id)
     with locked(project):
         if path.exists():
-            raise ProjectError("Abnahme existiert bereits. Verwende eine neue Fassungs-ID.")
+            raise ProjectError("Approval already exists. Use a new cut ID.")
         project.metadata.add(path.relative_to(project.root))
         project.manifest.value["render"]["strict"] = True
         clips, notes, _ = resolve_clips(project, "film")
@@ -210,7 +210,7 @@ def approve(project):
             tmp.flush()
             os.fsync(tmp.fileno())
             if _file(project.root, project.cut_id) != path:
-                raise ProjectError("Ziel der Abnahme geändert.")
+                raise ProjectError("Approval destination changed.")
             os.link(tmp.name, path)
         sync_directory(path.parent)
         return path
@@ -219,7 +219,7 @@ def approve(project):
 def execute(args):
     project = open_project(args.project, getattr(args, "id", None))
     if args.action == "approve":
-        print(f"Fassung abgenommen · {approve(project)}")
+        print(f"Cut approved · {approve(project)}")
         return 0
     if args.action == "list":
         records = [
@@ -230,7 +230,7 @@ def execute(args):
             print(json.dumps({"cuts": records}, ensure_ascii=False))
         else:
             for r in records:
-                print(r["id"], "· abgenommen" if r["approved"] else "· offen")
+                print(r["id"], "· approved" if r["approved"] else "· open")
         return 0
     project.reporting = True
     clips, notes, _ = resolve_clips(project, "validate", inspect_only=True)
@@ -238,23 +238,23 @@ def execute(args):
     if args.json:
         print(json.dumps(data, ensure_ascii=False))
         return 0
-    print(f"Fassung {project.cut_id} · {data['frames']} Bilder · {data['fps']} fps")
+    print(f"Cut {project.cut_id} · {data['frames']} frames · {data['fps']} fps")
     for key, value in data["scenes"].items():
-        print(f"Szene {key} · {value}")
+        print(f"scene {key} · {value}")
     for row in data["shots"]:
         print(
-            f"{row['id']} ({row['definition']}) · {row['status']} · Film {row['timecode']} · Quelle {row['source_timecode']} · [{row['first_frame']}, {row['end_frame']})"
+            f"{row['id']} ({row['definition']}) · {row['status']} · film {row['timecode']} · source {row['source_timecode']} · [{row['first_frame']}, {row['end_frame']})"
         )
-        for group, label in (("pending", "Freigabe offen"), ("missing", "Medium fehlt")):
+        for group, label in (("pending", "approval pending"), ("missing", "missing media")):
             if row[group]:
                 print(label, "·", ", ".join(row[group]))
     for issue in data["tracks"]:
         print(
             issue["track"],
-            "· Medium fehlt" if issue["status"] == "missing" else "· Freigabe offen",
+            "· missing media" if issue["status"] == "missing" else "· approval pending",
             issue["source"],
         )
     for c in data["comments"]:
-        location = f"[{c['first_frame']}, {c['stop']})" if c["resolved"] else "ungeklärt"
+        location = f"[{c['first_frame']}, {c['stop']})" if c["resolved"] else "unresolved"
         print(f"{c['id']} · {c['author']} · {c['status']} · {location} · {c['text']}")
     return 0

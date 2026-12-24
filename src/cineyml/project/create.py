@@ -44,18 +44,20 @@ def _populate(root: Path, title: str):
 
 def create(directory: str) -> Path:
     if not directory.strip():
-        raise ProjectError("Das Zielverzeichnis darf nicht leer sein.")
+        raise ProjectError("Destination directory must not be blank.")
     if not shutil.which("git"):
-        raise ProjectError("Git fehlt. Installiere Git vor dem Anlegen des Projekts.")
+        raise ProjectError("Git is missing. Install Git before creating a project.")
     if not shutil.which("ffprobe"):
-        raise ProjectError("ffprobe fehlt. Die Medienprüfung benötigt das Ubuntu-Paket ffmpeg.")
+        raise ProjectError(
+            "ffprobe is missing. Media validation requires the Ubuntu ffmpeg package."
+        )
     target = Path(directory).resolve()
     if (
         not target.name.strip()
         or target.exists()
         and (not target.is_dir() or any(target.iterdir()))
     ):
-        raise ProjectError("Projektziel ist belegt. Wähle einen neuen oder leeren Ordner.")
+        raise ProjectError("Destination in use. Choose a new or empty directory.")
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=target.parent, prefix=".cineyml-") as directory_name:
         staging = Path(directory_name)
@@ -65,7 +67,7 @@ def create(directory: str) -> Path:
         else:
             # Auch bei 'init .' muss das Arbeitsverzeichnis erhalten bleiben.
             if any(target.iterdir()):
-                raise ProjectError("Projektziel ist inzwischen belegt.")
+                raise ProjectError("Project destination is now in use.")
             moved = []
             try:
                 for source in sorted(
@@ -73,7 +75,7 @@ def create(directory: str) -> Path:
                 ):
                     destination = target / source.name
                     if os.path.lexists(destination):
-                        raise ProjectError("Projektziel ist inzwischen belegt.")
+                        raise ProjectError("Project destination is now in use.")
                     source.rename(destination)
                     moved.append(destination)
             except BaseException:

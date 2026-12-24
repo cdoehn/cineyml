@@ -360,14 +360,14 @@ class OfflineFilm(MaterialCase):
                 ]
             },
         )
-        self.assertIn("Freigabe", self.cli("render", success=False))
+        self.assertIn("not approved", self.cli("render", success=False))
         data = self.get()
         data["render"]["strict"] = False
         self.put("cineyml.yml", data)
         result = subprocess.run(
             ["cineyml", "render"], cwd=self.root, capture_output=True, text=True, check=True
         )
-        self.assertIn("unwirksam", result.stderr)
+        self.assertIn("has no effect", result.stderr)
         self.assertLess(max(pixels(self.film)), 10)
         self.assertLess(max(map(abs, waveform(self.film))), 0.001)
         for index in (0, 1, 0):

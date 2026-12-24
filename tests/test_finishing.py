@@ -252,7 +252,7 @@ class FinishTests(MaterialCase):
         (self.root / self.font).write_bytes(b"edited")
         self.assertIn(self.font, self.cli("render", "--approved", "main", success=False))
         self.put("source.yml", dict(profile="wrong"))
-        self.assertIn("Farbprofil", self.cli("validate", success=False))
+        self.assertIn("Color profile", self.cli("validate", success=False))
 
     def test_titles_subtitles(self):
         self.movie()

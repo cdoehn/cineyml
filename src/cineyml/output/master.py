@@ -30,7 +30,7 @@ class Profile:
 
     def check(self, cut):
         if self.codec not in ("ffv1", "prores") or self.color_space not in PROFILES:
-            raise ProjectError("Unzulässiges Bildformat oder Farbprofil für das Master.")
+            raise ProjectError("Invalid master format or color profile.")
         if (
             any(
                 type(n) is not int or n < 1
@@ -39,7 +39,7 @@ class Profile:
             or max(self.width, self.height) > 16384
             or self.sample_rate not in (44100, 48000, 88200, 96000, 192000)
         ):
-            raise ProjectError("Unzulässige Abmessungen oder Abtastrate für das Master.")
+            raise ProjectError("Invalid master dimensions or sample rate.")
         fps = Fraction(self.fps)
         if (
             not 0 < fps <= 240
@@ -47,7 +47,7 @@ class Profile:
             or self.samples != boundary(self.frames / fps, self.sample_rate)
             or self.sample_delta != self.samples - boundary(cut.duration, self.sample_rate)
         ):
-            raise ProjectError("Bild- und Samplegrenzen passen nicht zur Abnahme.")
+            raise ProjectError("Frame and sample boundaries do not match approval.")
         return self
 
 
@@ -55,9 +55,9 @@ def profile(args, cut, settings):
     try:
         fps = Fraction(args.fps) if args.fps is not None else cut.fps
     except ValueError, ZeroDivisionError:
-        raise ProjectError("Ungültige Bildrate für das Master.") from None
+        raise ProjectError("Invalid master frame rate.") from None
     if not 0 < fps <= 240 or max(fps.numerator, fps.denominator) > 2147483647:
-        raise ProjectError("Ungültige Bildrate für das Master.")
+        raise ProjectError("Invalid master frame rate.")
     rate = cut.audio_fps if args.sample_rate is None else args.sample_rate
     frames = boundary(cut.duration, fps)
     samples = boundary(frames / fps, rate)
@@ -207,7 +207,7 @@ def verify_master(path, profile):
         ):
             raise ValueError
     except KeyError, ValueError, ZeroDivisionError, TypeError:
-        raise ProjectError(f"Master „{path.name}“ entspricht nicht dem Abgabeprofil.") from None
+        raise ProjectError(f"Master “{path.name}” does not match the delivery profile.") from None
 
 
 def pcm_digest(path):

@@ -55,7 +55,7 @@ class Parser(argparse.ArgumentParser):
         # argparse enthält in Fehlertexten möglicherweise vertrauliche Eingaben.
         self.exit(
             2,
-            f"Fehler – Befehl oder Argument fehlt oder ist ungültig. Siehe {self.prog} --help.\n",
+            f"Error – Missing or invalid command or argument. See {self.prog} --help.\n",
         )
 
 
@@ -67,7 +67,7 @@ def doctor(args: argparse.Namespace) -> int:
 
 def initialize(args):
     root = create(args.directory)
-    print(f"Filmprojekt „{root.name}“ angelegt. Prüfe es mit cineyml validate.")
+    print(f"Created film project “{root.name}”. Run cineyml validate to check it.")
     return 0
 
 
@@ -92,13 +92,11 @@ def validate(args):
         print(note)
     project.check_git()
     if not shots:
-        print(
-            "Hinweis – Die Timeline ist leer. Ergänze vor dem Rendern mindestens eine Einstellung."
-        )
+        print("Note – The timeline is empty. Add at least one shot before rendering.")
     title = project.manifest.value["project"]["title"]
-    scene_count = _count(scenes, "Szene", "Szenen")
-    shot_count = _count(len(shots), "Einstellung", "Einstellungen")
-    print(f"Geprüft – {title} · {scene_count} · {shot_count}")
+    scene_count = _count(scenes, "scene", "scenes")
+    shot_count = _count(len(shots), "shot", "shots")
+    print(f"Validated – {title} · {scene_count} · {shot_count}")
     return 0
 
 
@@ -129,9 +127,9 @@ def export_film(args):
         scale=args.scale,
     )
     for note in notes:
-        print(f"Warnung – {note}", file=sys.stderr)
-    frames = _count(cut.frames, "Bild", "Bilder")
-    print(f"Film erstellt · {target} · {frames} · {float(cut.duration):g} s")
+        print(f"Warning – {note}", file=sys.stderr)
+    frames = _count(cut.frames, "frame", "frames")
+    print(f"Film rendered · {target} · {frames} · {float(cut.duration):g} s")
     return 0
 
 
@@ -148,7 +146,7 @@ def storyboard(args):
         for row in rows:
             row.update(indexes[row["id"]])
     if args.html:
-        print(f"Storyboard erstellt · {board_data.write_board(project, clips, rows)}")
+        print(f"Storyboard created · {board_data.write_board(project, clips, rows)}")
         return 0
     if args.json:
         print(json.dumps({"shots": rows}, ensure_ascii=False))
@@ -160,7 +158,7 @@ def storyboard(args):
         for line in board_data.details(row):
             print("  " + line)
     if not rows:
-        print("Die Timeline ist leer.")
+        print("The timeline is empty.")
     return 0
 
 
@@ -178,12 +176,10 @@ def _manage_assets(project, args):
         catalog.get_asset(args.id)
         load_shots(project, read_screenplay(project), catalog)
         candidate = catalog.add(args.id, Path(args.file))
-        print(f"Importiert · {args.id} · {candidate}")
+        print(f"Imported · {args.id} · {candidate}")
     elif args.action in {"select", "approve"}:
         candidate = catalog.decide(args.id, getattr(args, "candidate", None))
-        print(
-            f"{'Ausgewählt' if args.action == 'select' else 'Freigegeben'} · {args.id} · {candidate}"
-        )
+        print(f"{'Selected' if args.action == 'select' else 'Approved'} · {args.id} · {candidate}")
     else:
         rows = (
             [catalog.get_asset(args.id)] if args.action == "show" else list(catalog.assets.values())
@@ -192,25 +188,25 @@ def _manage_assets(project, args):
             print(json.dumps({"assets": [row.value for row in rows]}, ensure_ascii=False))
             return 0
         if not rows:
-            print("Noch keine Assets deklariert.")
+            print("No assets declared yet.")
         for row in rows:
             data = row.value
             print(f"{data['id']} · {data['kind']} · {data['description']}")
-            print(f"  Kandidaten · {len(data['candidates'])}")
+            print(f"  Candidates · {len(data['candidates'])}")
             if args.action == "show":
                 for item in data["candidates"]:
                     print(
-                        f"    {item['id']} · {item['path']} · {item['mime_type']} · {item['size_bytes']} Bytes"
+                        f"    {item['id']} · {item['path']} · {item['mime_type']} · {item['size_bytes']} bytes"
                     )
             for key, caption, when in (
-                ("selection", "Auswahl", "selected_at"),
-                ("approval", "Freigabe", "approved_at"),
+                ("selection", "Selection", "selected_at"),
+                ("approval", "Approval", "approved_at"),
             ):
                 decision = data.get(key)
                 value = (
                     f"{decision['candidate']} · {decision['actor']} · {decision[when]}"
                     if decision
-                    else "offen"
+                    else "pending"
                 )
                 print(f"  {caption} · {value}")
     return 0
@@ -283,7 +279,7 @@ def screenplay(args):
             for scene in rows:
                 print(f"{scene['number']} · {scene['id']} · {scene['title']}")
             if not rows:
-                print("Noch keine Szenen im Drehbuch.")
+                print("No scenes in the screenplay yet.")
     return 0
 
 
@@ -311,6 +307,13 @@ def build_parser():
     commands = parser.add_subparsers(
         title="Commands", metavar="COMMAND", required=True, dest="command"
     )
+    from . import edit, inspection
+
+    edit.register(commands)
+    inspection.register(commands)
+    from .generation import kling_cli
+
+    kling_cli.register(commands)
     asset_commands(commands)
     delivery_commands(commands)
     production_commands(commands)
@@ -682,16 +685,16 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         if args.locations and args.command in ("doctor", "init"):
-            raise ProjectError(f"{args.command} akzeptiert kein --project.")
+            raise ProjectError(f"{args.command} does not accept --project.")
         if len(args.locations) > 1 or (
             args.locations and args.command == "validate" and args.directory is not None
         ):
-            raise ProjectError("Projektordner doppelt angegeben. Verwende nur eine Projektangabe.")
+            raise ProjectError("Project directory specified twice. Specify it only once.")
         args.project = args.locations[0] if args.locations else getattr(args, "directory", None)
         return args.handler(args)
     except ProjectError as exc:
-        print(protected(f"Fehler – {exc}"), file=sys.stderr)
+        print(protected(f"Error – {exc}"), file=sys.stderr)
         return 1
     except OSError as exc:
-        print(f"Fehler – Dateizugriff fehlgeschlagen (Systemfehler {exc.errno}).", file=sys.stderr)
+        print(f"Error – File access failed (system error {exc.errno}).", file=sys.stderr)
         return 1

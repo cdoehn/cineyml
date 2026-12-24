@@ -60,7 +60,7 @@ class Tracks(MaterialCase):
         return Path(self.cli("audio", "export", *args).strip().split(" · ")[-1])
 
     def test_layer_order_timing_and_event(self):
-        self.assertIn("Überstand", self.cli("validate"))
+        self.assertIn("Trimmed", self.cli("validate"))
         self.cli("render")
         colors = pixels(self.film)
         self.assertEqual(len(colors), 300)

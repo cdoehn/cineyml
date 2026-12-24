@@ -17,41 +17,39 @@ BUNDLE = "libcsound64.so.7.0"
 def program_file(project, field):
     path = resolve(project.root, field)
     if path.suffix.lower() != ".csd" or not path.is_file() or path.stat().st_nlink != 1:
-        field.fail("Erwarte eine eigene Csound-Datei mit der Endung .csd im Projekt.")
+        field.fail("Expected a separate .csd file inside the project.")
     project.metadata.add(path.relative_to(project.root))
     return path
 
 
 def program_snapshot(project, route, job):
     if "content" not in job.value:
-        job.fail("content.program fehlt.")
+        job.fail("content.program is missing.")
     key = job["content"]["program"].text()
     if key not in route.value["programs"]:
-        job.fail("Klangprogramm fehlt im Profil.")
+        job.fail("Missing synthesis program in profile.")
     path = program_file(project, route["programs"][key])
     try:
         raw = path.read_bytes()
         source = raw.decode()
     except UnicodeError, OSError:
-        job.fail("Das Klangprogramm muss als UTF-8-Text lesbar sein.")
+        job.fail("The synthesis program must be readable as UTF-8.")
     if (
         not source.strip()
         or "\0" in source
         or re.search(r"<CsOptions>\s*(?!\s*</CsOptions>)\S", source, re.I)
     ):
-        job.fail(
-            "Leeres Klangprogramm oder unzulässige CsOptions. Verwende einen leeren Optionsblock."
-        )
+        job.fail("Empty program or forbidden CsOptions. Use an empty options block.")
     params = job.value.get("parameters", {})
     if not isinstance(params, dict):
-        job.fail("Parameter als Zuordnung angeben.")
+        job.fail("Specify parameters as a mapping.")
     for name, value in params.items():
         if (
             not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,62}", name)
             or type(value) not in (int, float)
             or name in ("duration_seconds", "take")
         ):
-            job.fail("Klangparameter benötigen einen Makronamen und eine Zahl.")
+            job.fail("Sound parameters need a macro name and a number.")
     return {
         "program": {
             "id": key,
@@ -66,14 +64,14 @@ def program_snapshot(project, route, job):
 def _runtime():
     binary = shutil.which("csound")
     if not binary:
-        raise ProjectError("Csound 7 fehlt im Suchpfad.")
+        raise ProjectError("Csound 7 is missing from PATH.")
     binary = Path(binary).resolve()
     if not (binary.parent / BUNDLE).is_file() or not (binary.parent / "plugins").is_dir():
         raise ProjectError(
-            "Erwarte das Linux-Paket von Csound 7 mit Bibliothek und plugins neben csound."
+            "Expected the Csound 7 Linux package with its library and plugins next to csound."
         )
     if not Path("/usr/bin/bwrap").is_file() or not Path("/usr/bin/strace").is_file():
-        raise ProjectError("Für die Zugriffsbeschränkung fehlen bubblewrap oder strace.")
+        raise ProjectError("Install bubblewrap and strace to restrict access.")
     return binary
 
 
@@ -105,9 +103,9 @@ def _check_access(trace, files):
             and "O_RDWR" not in line
         ):
             continue
-        raise ProjectError("Csound versucht einen nicht freigegebenen Dateizugriff.")
+        raise ProjectError("Csound attempted unauthorized file access.")
     if not started:
-        raise ProjectError("Dateizugriffe des Klangprogramms konnten nicht überprüft werden.")
+        raise ProjectError("Could not verify file access by the synthesis program.")
 
 
 def _synthesize(binary, folder, files, arguments):
@@ -203,14 +201,12 @@ def _synthesize(binary, folder, files, arguments):
             check=False,
         )
     except OSError, subprocess.TimeoutExpired:
-        raise ProjectError(
-            "Csound konnte nicht isoliert ausgeführt werden oder die Zeit ist abgelaufen."
-        ) from None
+        raise ProjectError("Could not isolate Csound or the time limit expired.") from None
     trace = result.stderr.decode(errors="replace")
     version = re.search(r"--Csound version (7\.\d+(?:\.\d+)?)", trace)
     if result.returncode or not version:
         raise ProjectError(
-            "Csound 7 oder die Zugriffsbeschränkung meldet einen Fehler. Prüfe Installation und Programm."
+            "Csound 7 or its sandbox reported an error. Check the installation and program."
         )
     _check_access(trace, files)
     return version[1]
@@ -223,9 +219,9 @@ class Csound:
         if request["output_format"] not in (None, "wav") or set(request["parameters"]) - {
             "duration_seconds"
         }:
-            raise ProjectError("Csound unterstützt WAV und duration_seconds.")
+            raise ProjectError("Csound supports WAV and duration_seconds.")
         if any(ref["role"] != "source_audio" for ref in request["resolved_inputs"]):
-            raise ProjectError("Csound benötigt freigegebene Samples mit der Rolle source_audio.")
+            raise ProjectError("Csound requires approved source_audio samples.")
         if ready:
             _runtime()
         return dict(output_format="wav", **request["synthesis_parameters"], **request["parameters"])
@@ -252,11 +248,11 @@ class Csound:
             order["parameters"] = params
             data = (folder / "take.wav").read_bytes()
             if data[:4] not in (b"RIFF", b"RF64") or data[8:12] != b"WAVE":
-                raise ProjectError("Csound hat keine WAV-Datei erzeugt.")
+                raise ProjectError("Csound produced no WAV file.")
             return Reply("completed", outputs=[Result("take", data)])
 
     def status(self, request, order):
-        return Reply("failed", error="Lokale Synthese beendet.")
+        return Reply("failed", error="Local synthesis completed.")
 
     def collect(self, output):
         return output.content

@@ -42,7 +42,7 @@ def _expand(project: Project):
         path = resolve(project.root, reference)
         if iterator is None:
             if path in active:
-                reference.fail(f"Zyklus bei include „{reference.value}“.")
+                reference.fail(f"Cycle in include “{reference.value}”.")
             active.add(path)
             doc = project.document(reference, exact=True)
             doc.fields(("timeline",), () if chain else ("review", "tracks", "finish"))
@@ -55,7 +55,7 @@ def _expand(project: Project):
             iterator = iter(doc["timeline"].items())
         for entry in iterator:
             if not isinstance(entry.value, dict):
-                entry.fail("Erwarte einen Shot oder eine Einbindung.")
+                entry.fail("Expected a shot or include.")
             if "use" in entry.value:
                 entry.fields(("use",), ("occurrence", "duration", "start", "end", "speed"))
                 definition = project.document(entry["use"], exact=True)
@@ -66,7 +66,7 @@ def _expand(project: Project):
                     or not isinstance(items[0].value, dict)
                     or "id" not in items[0].value
                 ):
-                    entry.fail("use benötigt eine Datei mit genau einer Shot-Definition.")
+                    entry.fail("use requires a file containing a single shot definition.")
                 data = dict(items[0].value)
                 if set(entry.value) & {"start", "end", "duration"}:
                     for k in ("start", "end", "duration"):
@@ -94,18 +94,18 @@ def _source(project: Project, assets: dict[str, Field], ref: Field, *, picture: 
         path = project.media_path(ref)
         project.direct[path] = ref
         if not path.is_file() and not project.reporting:
-            ref.fail(f"Medienquelle „{ref.value}“ fehlt.")
+            ref.fail(f"Media source “{ref.value}” is missing.")
         return
     if picture:
         ref.fields(("asset",))
     if "asset" not in ref.value or "file" in ref.value:
-        ref.fail("Erwarte entweder file oder asset.")
+        ref.fail("Expected file or asset.")
     name = ref["asset"].text()
     if name not in assets:
-        ref["asset"].fail(f"Unbekanntes Asset „{name}“.")
+        ref["asset"].fail(f"Unknown asset “{name}”.")
     kinds = ("image", "video") if picture else ("sound", "speech", "music")
     if assets[name].value["kind"] not in kinds:
-        ref["asset"].fail(f"Asset „{name}“ hat die falsche Medienart.")
+        ref["asset"].fail(f"Asset “{name}” has the wrong media type.")
 
 
 def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot: Shot):
@@ -117,6 +117,8 @@ def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot:
             "occurrence",
             "events",
             "speed",
+            "frame_map",
+            "inspection",
             "color",
             "profile",
             "start",
@@ -143,13 +145,13 @@ def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot:
     if "occurrence" in row.value:
         row["occurrence"].text()
     if row["scene"].text() not in script.scenes:
-        row["scene"].fail(f"Unbekannte Szene „{shot.scene}“.")
+        row["scene"].fail(f"Unknown scene “{shot.scene}”.")
     if "beats" in row.value:
         for unit in row["beats"].items():
             if unit.text() not in script.beats[shot.scene]:
-                unit.fail(f"Beat gehört nicht zur Szene „{shot.scene}“.")
+                unit.fail(f"Beat does not belong to scene “{shot.scene}”.")
     if "source" in row.value and not isinstance(row.value["source"], (str, dict)):
-        row["source"].fail("Bildquelle oder Asset erwartet.")
+        row["source"].fail("Expected picture source or asset.")
     _source(project, assets, row["source"], picture=True)
     for name in ("ambience", "sfx", "j_cut"):
         if name not in row.value:
@@ -169,10 +171,10 @@ def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot:
                 )
             )
             if ("file" in track.value) == ("asset" in track.value):
-                track.fail("Erwarte genau eine Tonquelle mit file oder asset.")
+                track.fail("Specify exactly one audio source with file or asset.")
             if "file" in track.value:
                 if "preview_candidate" in track.value:
-                    track["preview_candidate"].fail("Provisorischer Ton benötigt ein Ton-Asset.")
+                    track["preview_candidate"].fail("Temporary audio needs an audio asset.")
                 track["file"].text()
                 _source(project, assets, track["file"], picture=False)
             else:
@@ -183,15 +185,19 @@ def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot:
                     item.get("id") == dialogue
                     for item in script.scenes[shot.scene].value.get("content", [])
                 ):
-                    track["dialogue"].fail("Unbekannter Dialog in dieser Szene.")
+                    track["dialogue"].fail("Unknown dialogue in this scene.")
                 if (
                     "asset" in track.value
                     and assets[track.value["asset"]].value["kind"] != "speech"
                 ):
-                    track["asset"].fail("Ein Dialog benötigt ein Sprach-Asset.")
+                    track["asset"].fail("Dialogue requires a speech asset.")
 
 
 def _settings(row: Field):
+    if "inspection" in row.value:
+        from .inspection import settings
+
+        settings(row["inspection"])
     if "video_audio" in row.value:
         row["video_audio"].boolean()
     if "duration" in row.value:
@@ -236,7 +242,7 @@ def load_shots(project: Project, script: Screenplay, catalog: Catalog) -> list[S
         if shot.id in seen:
             first = seen[shot.id]
             shot.source["id"].fail(
-                f"Doppelte Shot-ID „{shot.id}“, zuerst in {first.file} · {first.key}."
+                f"Duplicate shot ID “{shot.id}”, first in {first.file} · {first.key}."
             )
         seen[shot.id] = shot.source
         signature = {
@@ -247,12 +253,12 @@ def load_shots(project: Project, script: Screenplay, catalog: Catalog) -> list[S
         if shot.definition in definitions:
             previous, original = definitions[shot.definition]
             if "occurrence" not in shot.source.value or "occurrence" not in previous.value:
-                shot.source.fail("Mehrfache Verwendung erfordert eindeutige occurrence-IDs.")
+                shot.source.fail("Repeated use requires unique occurrence IDs.")
             if signature != original:
-                shot.source.fail("Abweichende Definition für dieselbe Shot-ID.")
+                shot.source.fail("Inconsistent definition for the same shot ID.")
         definitions[shot.definition] = shot.source, signature
         shots.append(shot)
     for path, ref in project.direct.items():
         if candidate := catalog.registered(path):
-            ref.fail(f"Registrierter Kandidat. Verwende das Asset „{candidate.asset}“.")
+            ref.fail(f"Registered candidate. Use asset “{candidate.asset}”.")
     return shots

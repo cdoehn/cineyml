@@ -13,6 +13,29 @@ from .audio import audio
 from .pictures import pictures
 
 
+def frame_selection(indices, fps):
+    """Select decoded frames by ordinal, then expose each until the next timestamp."""
+    from collections import Counter
+
+    counts = Counter(indices)
+    runs = []
+    holds = ["N"]
+    for i, (frame, repeats) in enumerate(counts.items()):
+        if not runs or runs[-1][1] + 1 != frame:
+            runs.append([frame, frame])
+        else:
+            runs[-1][1] = frame
+        if repeats > 1:
+            holds.append(f"{repeats - 1}*gte(N,{i + 1})")
+    select = "+".join(f"between(n,{a},{b})" for a, b in runs)
+    return [
+        f"trim=end_frame={indices[-1] + 1}",
+        f"select='{select}'",
+        f"settb=expr={1 / fps}",
+        f"setpts='{'+'.join(holds)}'",
+    ]
+
+
 def _command(command, *, fds=(), timeout=None, cwd=None):
     try:
         result = subprocess.run(
@@ -26,9 +49,9 @@ def _command(command, *, fds=(), timeout=None, cwd=None):
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ProjectError(f"{command[0]} ist nicht verfügbar oder antwortet nicht.") from exc
+        raise ProjectError(f"{command[0]} is unavailable or not responding.") from exc
     if result.returncode:
-        raise ProjectError(f"{command[0]} konnte die Medien nicht vollständig verarbeiten.")
+        raise ProjectError(f"{command[0]} could not finish processing the media.")
     return result.stdout
 
 
@@ -37,7 +60,7 @@ def _check_features(option, required, kind):
     names = {parts[1] for line in text.splitlines() if len(parts := line.split()) >= 2}
     missing = required - names
     if missing:
-        raise ProjectError(f"FFmpeg – fehlende {kind} · {', '.join(sorted(missing))}.")
+        raise ProjectError(f"FFmpeg – missing {kind} · {', '.join(sorted(missing))}.")
 
 
 def _seconds(value):
@@ -81,7 +104,10 @@ class Graph:
         if source.path:
             inputs = f"[{self.input(source.path)}:v:0]"
             ops = []
-            if source.kind == "video":
+            indices = item.clip.shot.source.value.get("frame_map")
+            if indices:
+                ops.extend(frame_selection(indices, fps))
+            elif source.kind == "video":
                 ops.extend(
                     [
                         "setpts=PTS-STARTPTS",
@@ -121,7 +147,7 @@ class Graph:
         environment = inspect_environment()
         for name in ("ffmpeg", "ffprobe"):
             if getattr(environment, name).status != "ok":
-                raise ProjectError(f"{name} fehlt oder ist nicht verfügbar.")
+                raise ProjectError(f"{name} is missing or unavailable.")
         _check_features("-filters", self.filters, "Filter")
         _check_features("-encoders", {"libx264", "aac"}, "Encoder")
         return environment
@@ -232,7 +258,7 @@ class Graph:
                 return
         except ValueError, TypeError, KeyError, ZeroDivisionError:
             pass
-        raise ProjectError("Bild- oder Tonspur entspricht nicht dem berechneten Schnitt.")
+        raise ProjectError("Video or audio track does not match the calculated edit.")
 
 
 def color_flags(cut):

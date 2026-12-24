@@ -100,7 +100,7 @@ class SoundTests(MaterialCase):
         self.assertLess(magnitude(data, 1.0, 440), 0.001)
         self.assertGreater(magnitude(data, 1.0, 880), 0.03)
         self.scene(self.ref, duration=1, sfx=[{"asset": "musik", "dialogue": "ruf"}])
-        self.assertIn("Sprach", self.cli("validate", success=False))
+        self.assertIn("speech", self.cli("validate", success=False))
 
     def test_sound_overlap_follows_cross_file_picture_edit(self):
         a = dict(
@@ -138,7 +138,7 @@ class SoundTests(MaterialCase):
         self.assertGreater(magnitude(samples, 5.8, 880), 0.08)
         del a["transition"]
         self.put("timeline/99.yml", {"timeline": [a]})
-        self.assertIn("Vorlauf", self.cli("validate", success=False))
+        self.assertIn("pre-roll", self.cli("validate", success=False))
         self.cli("render", success=False)
         b["j_cut"] = {"file": self.high, "before": 1}
         self.put("timeline/01.yml", {"timeline": [b]})

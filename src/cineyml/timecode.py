@@ -19,7 +19,7 @@ def frames(value: Field, fps: Fraction):
         h, m, s, f = map(int, v.split(":"))
         if f < rate(fps):
             return ((h * 60 + m) * 60 + s) * rate(fps) + f
-    value.fail("Unzulässige Framenummer oder ungültiger Zeitcode HH:MM:SS:FF.")
+    value.fail("Invalid frame number or timecode HH:MM:SS:FF.")
 
 
 def code(frame, fps):
@@ -36,7 +36,7 @@ def seconds(field: Field, fps):
     if isinstance(field.value, str):
         return frames(field, fps) / Fraction(fps)
     if type(field.value) not in (Fraction, int, float, Decimal):
-        field.fail("Erwarte Sekunden, frame oder Zeitcode.")
+        field.fail("Expected seconds, frame or timecode.")
     return Fraction(str(field.value))
 
 

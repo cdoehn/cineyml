@@ -13,25 +13,25 @@ TAGS = {"scene": "o_106", "character": "o_102"}
 
 def definition(model, key):
     if key not in model.elements:
-        raise ProjectError("Unbekanntes Element.")
+        raise ProjectError("Unknown element.")
     item = model.elements[key]
     kind = item["kind"].text()
     script = read_screenplay(model.project)
     targets = {"scene": script.scenes, "character": script.characters}
     if kind not in targets or item["local_id"].text() not in targets[kind]:
-        item.fail("Unbekannte Figur oder Szene im Drehbuch.")
+        item.fail("Unknown screenplay character or scene.")
     if len(item["name"].text()) > 20 or len(item["description"].text()) > 100:
-        item.fail("Kling erlaubt höchstens 20 Zeichen im Namen und 100 in der Beschreibung.")
+        item.fail("Kling allows up to 20 characters in a name and 100 in a description.")
     if "budget" in item.value:
         limits(item["budget"])
     ids = [ref.text() for ref in item["references"].items()]
     if not 2 <= len(ids) <= 4 or len(ids) != len(set(ids)):
         item.fail(
-            "Element benötigt ein Frontbild und ein bis drei weitere verschiedene Bild-Assets."
+            "An element needs a front view and one to three distinct additional image assets."
         )
     route = model.route("image.generate")
     if route.value["adapter"] != "kling" or route.value["model"] != "kling-3.0-omni":
-        route.fail("Elemente benötigen eine Kling-3.0-Omni-Bildroute.")
+        route.fail("Elements require a Kling 3.0 Omni image route.")
     return item, route
 
 
@@ -61,7 +61,7 @@ def binding(model, key):
 
 def resolve_elements(model, field, request):
     if request["adapter"] != "kling":
-        field.fail("Diese Anbindung unterstützt keine Kling-Elemente.")
+        field.fail("This adapter does not support Kling elements.")
     result = []
     for alias in field.items():
         value = binding(model, alias.text())
@@ -71,7 +71,7 @@ def resolve_elements(model, field, request):
             or "pending" in value
             or value in result
         ):
-            alias.fail("Keine eindeutige aktive Zuordnung zum Kling-Konto.")
+            alias.fail("No unique active binding for the Kling account.")
         result.append(value)
     return result
 
@@ -79,13 +79,13 @@ def resolve_elements(model, field, request):
 def element_request(model, key, action, confirm=None, *, ready):
     current = binding(model, key)
     if "pending" in current:
-        raise ProjectError(f"Element hat einen offenen Lauf. Prüfe {current['pending']}.")
+        raise ProjectError(f"Element has a pending run. Check {current['pending']}.")
     item, route = definition(model, key)
     deleting = action == "delete"
     if deleting != ("element_id" in current):
-        raise ProjectError("Element ist bereits vorhanden oder zum Löschen nicht zugeordnet.")
+        raise ProjectError("Element already exists or has no binding to delete.")
     if deleting and confirm != f"{current['account']}:{current['element_id']}":
-        raise ProjectError("Löschen erfordert --confirm mit der exakten Angabe KONTO:ELEMENT-ID.")
+        raise ProjectError("Deletion requires --confirm with the exact ACCOUNT:ELEMENT-ID.")
     refs = []
     if not deleting:
         job = Field(
@@ -99,7 +99,7 @@ def element_request(model, key, action, confirm=None, *, ready):
         )
         refs = bind_inputs(Catalog(model.project), job)
         if len(set(r["sha256"] for r in refs)) != len(refs):
-            item.fail("Verwende verschiedene Ansichten des Elements.")
+            item.fail("Use distinct views of the element.")
         if any(
             r["mime_type"] not in ("image/png", "image/jpeg")
             or r["size_bytes"] > 10485760
@@ -107,9 +107,7 @@ def element_request(model, key, action, confirm=None, *, ready):
             or not 0.4 <= r["width"] / r["height"] <= 2.5
             for r in refs
         ):
-            item.fail(
-                "Kling-Referenzbilder müssen JPEG oder PNG sein und den Bildmaßen entsprechen."
-            )
+            item.fail("Kling references must be JPEG or PNG and meet the size requirements.")
     if ready:
         credential("kling", current["account"])
     data = dict(
@@ -133,5 +131,5 @@ def element_request(model, key, action, confirm=None, *, ready):
         },
     )
     if protected(str(data)) != str(data):
-        item.fail("Zugangsdaten sind in Produktionsdaten unzulässig.")
+        item.fail("Credentials are not allowed in production data.")
     return data

@@ -30,7 +30,7 @@ def _timestamp(field: Field):
         if datetime.fromisoformat(field.text()).tzinfo is None:
             raise ValueError
     except ValueError:
-        field.fail("Erwarte einen Zeitpunkt mit Zeitzone.")
+        field.fail("Expected a timestamp with a time zone.")
 
 
 def _actor():
@@ -38,9 +38,9 @@ def _actor():
         Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "cineyml/config.yml"
     )
     if config.is_file():
-        doc = load_yaml(config, "Benutzerkonfiguration")
+        doc = load_yaml(config, "User configuration")
         if not isinstance(doc.value, dict):
-            doc.fail("Eine Zuordnung wird erwartet.")
+            doc.fail("Expected a mapping.")
         if "actor" in doc.value:
             return doc["actor"].text()
     return getpass.getuser()
@@ -68,25 +68,25 @@ class Candidate:
 
     def fail(self, reason):
         self.record["path"].fail(
-            f"Asset {self.asset}, Kandidat {self.id}, „{self.record['path'].value}“ — {reason}"
+            f"Asset {self.asset}, candidate {self.id}, “{self.record['path'].value}” — {reason}"
         )
 
     def verify(self, *, full=True) -> Media:
         if not self.path.is_file():
-            self.fail("Datei fehlt.")
+            self.fail("File missing.")
         try:
             if full and fingerprint(self.path) != (
                 self.record.value["size_bytes"],
                 self.record.value["sha256"],
             ):
-                raise ProjectError("Größe oder SHA-256 stimmt nicht.")
+                raise ProjectError("Size or SHA-256 mismatch.")
             media = probe(self.path)
         except OSError:
-            self.fail("Datei nicht lesbar.")
+            self.fail("File is unreadable.")
         except ProjectError as exc:
             self.fail(str(exc))
         if not media.fits(self.kind) or media.mime != self.record.value["mime_type"]:
-            self.fail("Medientyp passt nicht.")
+            self.fail("Media type mismatch.")
         return media
 
 
@@ -111,13 +111,13 @@ def _candidate(project, asset, record):
         if "run" not in record.value or not re.fullmatch(
             r"run-[A-Za-z0-9_-]+", record["run"].text()
         ):
-            record.fail("Ein erzeugter Kandidat benötigt eine gültige Lauf-ID.")
+            record.fail("A generated candidate needs a valid run ID.")
     elif record.value["origin"] != "imported" or "run" in record.value:
-        record["origin"].fail("Erwarte imported ohne Lauf oder generated mit Lauf.")
+        record["origin"].fail("Use imported without a run or generated with a run.")
     _timestamp(record["created_at"])
     record["size_bytes"].positive(integer=True)
     if not re.fullmatch("[0-9a-f]{64}", record["sha256"].text()):
-        record["sha256"].fail("Erwarte einen SHA-256-Wert mit 64 Hexadezimalstellen.")
+        record["sha256"].fail("Expected a SHA-256 digest of 64 hexadecimal digits.")
     for key in ("width", "height", "duration", "fps", "audio_fps", "channels"):
         if key in record.value:
             record[key].positive(integer=key not in {"duration", "fps"})
@@ -126,7 +126,7 @@ def _candidate(project, asset, record):
             record[key].text()
     path = project.media_path(record["path"])
     if path == project.media or not path.is_relative_to(project.media):
-        record["path"].fail(f"„{record['path'].value}“ liegt außerhalb des Medienordners.")
+        record["path"].fail(f"“{record['path'].value}” is outside the media directory.")
     return Candidate(asset["id"].text(), asset["kind"].text(), record, path)
 
 
@@ -143,17 +143,17 @@ class Catalog:
             asset.fields(("id", "kind", "description", "candidates"), ("selection", "approval"))
             name = asset["id"].text()
             if name in self.assets:
-                asset["id"].fail(f"Doppelte Asset-ID „{name}“.")
+                asset["id"].fail(f"Duplicate asset ID “{name}”.")
             self.assets[name] = asset
             if asset["kind"].text() not in FOLDERS:
-                asset["kind"].fail("Unbekannte Medienart.")
+                asset["kind"].fail("Unknown media type.")
             asset["description"].text()
             for item in asset["candidates"].items():
                 candidate = _candidate(project, asset, item)
                 if candidate.id in self.candidates:
-                    item["id"].fail(f"Doppelte Kandidaten-ID „{candidate.id}“.")
+                    item["id"].fail(f"Duplicate candidate ID “{candidate.id}”.")
                 if self.registered(candidate.path):
-                    item["path"].fail("Die Datei ist bereits registriert.")
+                    item["path"].fail("File already registered.")
                 self.candidates[candidate.id] = candidate
                 self.paths[candidate.path] = candidate
                 if candidate.path.is_file():
@@ -175,13 +175,13 @@ class Catalog:
 
     def get_asset(self, name):
         if name not in self.assets:
-            raise ProjectError(f"Unbekanntes Asset „{name}“.")
+            raise ProjectError(f"Unknown asset “{name}”.")
         return self.assets[name]
 
     def get_candidate(self, name, field):
         candidate = self.candidates.get(field.text())
         if candidate is None or candidate.asset != name:
-            field.fail(f"Der Kandidat „{field.value}“ gehört nicht zum Asset „{name}“.")
+            field.fail(f"Candidate “{field.value}” does not belong to asset “{name}”.")
         return candidate
 
     def validate(self, *, full):
@@ -191,7 +191,7 @@ class Catalog:
             selected = asset.value.get("selection", {}).get("candidate")
             approved = asset.value.get("approval", {}).get("candidate")
             if selected and approved and selected != approved:
-                yield f"Hinweis – Asset {name} · Auswahl {selected} weicht von Freigabe {approved} ab."
+                yield f"Note – Asset {name} · selection {selected} differs from approval {approved}."
 
     def _save(self):
         path = resolve(self.project.root, self.project.file("assets"))
@@ -201,12 +201,12 @@ class Catalog:
         asset = self.get_asset(name)
         if choice is None:
             if "selection" not in asset.value:
-                asset.fail("Zuerst einen Kandidaten auswählen.")
+                asset.fail("Select a candidate first.")
             key = "approval"
             candidate = self.get_candidate(name, asset["selection"]["candidate"])
         else:
             key = "selection"
-            candidate = self.get_candidate(name, Field(choice, "Kommandozeile", "candidate"))
+            candidate = self.get_candidate(name, Field(choice, "Command line", "candidate"))
         candidate.verify()
         asset.value[key] = {"candidate": candidate.id, "actor": _actor(), DECISIONS[key]: _now()}
         self._save()
@@ -218,10 +218,10 @@ class Catalog:
         source = source.resolve()
         media = probe(source)
         if not media.fits(kind):
-            asset["kind"].fail(f"Quelle passt nicht zur Medienart {kind} des Assets „{name}“.")
+            asset["kind"].fail(f"Source does not match media type {kind} of asset “{name}”.")
         identifier = candidate_id or "cand-" + uuid4().hex
         if identifier in self.candidates or not re.fullmatch(r"cand-[0-9a-f]{32}", identifier):
-            raise ProjectError("Die Kandidaten-ID ist ungültig oder bereits vergeben.")
+            raise ProjectError("Invalid or duplicate candidate ID.")
         project = self.project
         reuse = (
             run_id is None
@@ -239,7 +239,7 @@ class Catalog:
                 or target != project.root / relative
                 or target in self.paths
             ):
-                raise ProjectError("Unzulässiges Ziel für den Medienimport.")
+                raise ProjectError("Invalid destination for media import.")
         project.sources.add(target.relative_to(project.root))
         project.check_git()
         created = False
@@ -254,7 +254,7 @@ class Catalog:
                     out.flush()
                     os.fsync(out.fileno())
                 if probe(temporary) != media or fingerprint(temporary) != fingerprint(source):
-                    raise ProjectError("Die Importquelle wurde während des Kopierens verändert.")
+                    raise ProjectError("Import source changed while copying.")
                 # Ein harter Link veröffentlicht nur die vollständige Kopie.
                 # Ein bereits vorhandener Name wird niemals überschrieben.
                 os.link(temporary, target)

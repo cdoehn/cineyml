@@ -34,30 +34,30 @@ def _inputs(catalog, run):
             or candidate.asset != ref["asset"]
             or candidate.record.value["sha256"] != ref["sha256"]
         ):
-            raise ProjectError("Eingabefreigabe hat sich geändert.")
+            raise ProjectError("Input approval changed.")
         candidate.verify()
         content = candidate.path.read_bytes()
         if hashlib.sha256(content).hexdigest() != ref["sha256"]:
-            raise ProjectError("Eingabe wurde während des Ladens geändert.")
+            raise ProjectError("Input changed while loading.")
         values.append(content)
     return values
 
 
 def _store(catalog, run, order, output, adapter):
     if not identifier(output.key):
-        raise ProjectError("Ungültige Ergebnis-ID.")
+        raise ProjectError("Invalid result ID.")
     # Die Zuordnung übersteht einen Abbruch zwischen Manifest und Laufdatei.
     key = hashlib.sha256(f"{order['reference']}/{output.key}".encode()).hexdigest()
     candidate_id = "cand-" + key[:32]
     previous = catalog.candidates.get(candidate_id)
     if previous:
         if previous.asset != run["target_asset"] or previous.record.value.get("run") != run["id"]:
-            raise ProjectError("Kandidaten-ID bereits vergeben.")
+            raise ProjectError("Candidate ID already taken.")
         previous.verify()
     else:
         content = adapter.collect(output)
         if not isinstance(content, bytes) or not content:
-            raise ProjectError("Leere oder abgebrochene Übertragung.")
+            raise ProjectError("Empty or interrupted transfer.")
         catalog.project.media.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(dir=catalog.project.media, suffix=".tmp") as work:
             work.write(content)
@@ -121,7 +121,7 @@ class Engine:
             if run["status"] in FINAL:
                 return run
             if run["adapter"] == "csound":
-                return self._finish(run, "Lokale Synthese unterbrochen. Bei Bedarf neu starten.")
+                return self._finish(run, "Local synthesis interrupted. Restart if needed.")
             current = Production(self.project, self.registry)
             route = current.route(
                 "image.generate" if run.get("element") else run["operation"]
@@ -131,11 +131,9 @@ class Engine:
                 or route["adapter"] != run["adapter"]
                 or run["adapter"] not in self.registry
             ):
-                raise ProjectError(
-                    "Zur Fortsetzung das ursprüngliche Konto und den Anbieter wählen."
-                )
+                raise ProjectError("Choose the original account and provider to resume.")
             if not run["orders"]:
-                return self._finish(run, "Vor dem Versand unterbrochen.")
+                return self._finish(run, "Interrupted before submission.")
             catalog = Catalog(self.project)
             adapter = self.registry[run["adapter"]]
             self.project.check_git()
@@ -154,9 +152,9 @@ class Engine:
             try:
                 current_request = current.request(run["job"], ready=True, catalog=catalog)
             except ProjectError:
-                return self._finish(run, "Auftrag nicht mehr verfügbar. Keine weitere Bestellung.")
+                return self._finish(run, "Job no longer available. No further orders.")
             if any(run.get(k) != v for k, v in current_request.items()):
-                return self._finish(run, "Auftrag oder Budget geändert. Keine weitere Bestellung.")
+                return self._finish(run, "Job or budget changed. No further orders.")
             return self._series(run, catalog, adapter)
 
     def _series(self, run, catalog, adapter, previous=None):
@@ -173,7 +171,7 @@ class Engine:
             except ProjectError, OSError:
                 return self._finish(
                     run,
-                    "Freigegebene Eingabedatei lokal oder beim ursprünglichen Anbieter nicht mehr verfügbar.",
+                    "Approved input no longer available locally or at the original provider.",
                 )
             order = dict(
                 reference="order-" + uuid4().hex,
@@ -194,9 +192,7 @@ class Engine:
                     order["state"] = "failed"
                     return self._finish(
                         run,
-                        str(exc)
-                        if isinstance(exc, ProjectError)
-                        else "Lokale Synthese fehlgeschlagen.",
+                        str(exc) if isinstance(exc, ProjectError) else "Local synthesis failed.",
                     )
                 return self._uncertain(run, order, exc)
             if not self._apply(run, order, reply, catalog, adapter):
@@ -216,10 +212,10 @@ class Engine:
         state = "running" if order.get("job_id") else "submission_unknown"
         run["status"] = order["state"] = state
         run["error"] = (
-            "Netzwerk- oder Übertragungsfehler. Annahme oder Ergebnis ungeklärt. Nur mit run resume fortsetzen."
+            "Network or transfer error. Acceptance or result unknown. Continue only with run resume."
         )
         if getattr(exc, "code", None) == "rate_limit":
-            run["error"] = "Anfragelimit erreicht. Später mit run resume abgleichen."
+            run["error"] = "Rate limit reached. Reconcile later with run resume."
         self.ledger.save(run)
         return run
 
@@ -230,7 +226,7 @@ class Engine:
             order["state"] = "failed"
             self._finish(
                 run,
-                "Anbieter hat eine bereits bekannte Bestellung gemeldet. Keine doppelte Übernahme.",
+                "Provider returned an existing order. No duplicate imported.",
             )
             return False
         if (
@@ -263,7 +259,7 @@ class Engine:
             }
         if reply.state in ("failed", "rejected"):
             order["state"] = reply.state
-            self._finish(run, reply.error or "Anbieter meldet einen Fehler.")
+            self._finish(run, reply.error or "Provider reported an error.")
             return False
         if reply.state in ("submitted", "running"):
             run["status"] = order["state"] = reply.state
@@ -295,7 +291,9 @@ class Engine:
             try:
                 cid, digest = _store(catalog, run, order, output, adapter)
             except ProjectError, OSError:
-                message = f"Ergebnis {index + 1} konnte nicht vollständig geladen, geprüft oder registriert werden."
+                message = (
+                    f"Result {index + 1} could not be fully downloaded, verified or registered."
+                )
                 if message not in run["errors"]:
                     run["errors"].append(message)
             else:
@@ -307,7 +305,7 @@ class Engine:
         order["state"] = "completed"
         order["completed_at"] = _now()
         if not order["results"] and not run["errors"]:
-            self._finish(run, "Teilauftrag ohne neue verwertbare Kandidaten.")
+            self._finish(run, "Suborder yielded no usable new candidates.")
             return False
         if run["errors"]:
             self._finish(run)

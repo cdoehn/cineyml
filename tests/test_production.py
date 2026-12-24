@@ -166,9 +166,9 @@ class ProductionTests(MaterialCase):
         path = f"generation-runs/{run['id']}.yml"
         run["orders"][0]["usage"] = {"currency": [], "cost": "1"}
         self.put(path, {"run": run})
-        with self.assertRaisesRegex(ProjectError, "beschädigt"):
+        with self.assertRaisesRegex(ProjectError, "corrupt"):
             self.engine.resume(run["id"])
-        with self.assertRaisesRegex(ProjectError, "beschädigt"):
+        with self.assertRaisesRegex(ProjectError, "corrupt"):
             self.start()
         self.assertEqual(len(self.adapter.submissions), 1)
         self.assertEqual(list((self.root / "generation-runs").iterdir()), [self.root / path])
@@ -178,7 +178,7 @@ class ProductionTests(MaterialCase):
         run = self.start(Reply("submitted", "provider-id"))
         self.route["account"] = "different"
         self.save()
-        with self.assertRaisesRegex(ProjectError, "Konto"):
+        with self.assertRaisesRegex(ProjectError, "account"):
             self.engine.resume(run["id"])
         self.assertFalse(self.adapter.polls)
         self.route["account"] = "studio"
@@ -186,7 +186,7 @@ class ProductionTests(MaterialCase):
         self.adapter.queue.append(Reply("rejected", "provider-id"))
         self.assertEqual(self.engine.resume(run["id"])["status"], "failed")
         self.assertEqual(self.engine.costs()["totals"]["EUR"]["reserved"], "0")
-        with locked(self.project), self.assertRaisesRegex(ProjectError, "Änderung"):
+        with locked(self.project), self.assertRaisesRegex(ProjectError, "change"):
             self.engine.generate("new")
         self.assertEqual(len(self.adapter.submissions), 1)
 
@@ -216,7 +216,7 @@ class ProductionTests(MaterialCase):
         selected = self.register("blick", self.picture("B.png", "lime"))
         self.job["inputs"] = [dict(asset="blick", role="reference_image")]
         self.cli("asset", "select", "blick", selected)
-        with self.assertRaisesRegex(ProjectError, "Freigabe"):
+        with self.assertRaisesRegex(ProjectError, "requires approval"):
             self.start()
         self.approve("blick", previous)
         self.cli("asset", "select", "blick", selected)

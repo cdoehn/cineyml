@@ -1,4 +1,4 @@
-"""Deutsche CLI für die Medienproduktion."""
+"""Media production CLI."""
 
 import argparse
 import json
@@ -23,7 +23,7 @@ def execute(args):
             if args.json:
                 _print(entry.value)
             else:
-                print("Prompt" if args.command == "prompt" else "Auftrag", protected(args.id))
+                print("Prompt" if args.command == "prompt" else "Job", protected(args.id))
                 _print(entry.value)
         else:
             entries = model.prompts if args.command == "prompt" else model.jobs
@@ -36,7 +36,7 @@ def execute(args):
                     )
                     print(protected(f"{key} · {label}"))
                 if not entries:
-                    print("Keine Einträge vorhanden.")
+                    print("No entries.")
         return 0
     engine = Engine(project)
     options = {}
@@ -54,20 +54,20 @@ def execute(args):
                 for row in rows:
                     print(
                         protected(
-                            f"{row['alias']} · {row['kind']} · {row['local_id']} · {row['account']} · {row.get('element_id', 'nicht zugeordnet')} · {row.get('pending', '')}"
+                            f"{row['alias']} · {row['kind']} · {row['local_id']} · {row['account']} · {row.get('element_id', 'unassigned')} · {row.get('pending', '')}"
                         )
                     )
                 if not rows:
-                    print("Keine Elemente vorhanden.")
+                    print("No elements.")
             return 0
         options = {"element": args.action, "confirm": getattr(args, "confirm", None)}
     if args.command in ("generate", "element") and args.dry_run:
         request = engine.preview(args.id, **options)
         if not args.json:
-            print("Probelauf · Aufgelöster Auftrag ohne Versand")
+            print("Dry run · Resolved request without submission")
         _print(request)
         if not request["budget"]["allowed"]:
-            print("Fehler – " + request["budget"]["reason"], file=sys.stderr)
+            print("Error – " + request["budget"]["reason"], file=sys.stderr)
             return 1
         return 0
     if args.command in ("generate", "element"):
@@ -78,16 +78,16 @@ def execute(args):
             _print(report)
         else:
             if not report["orders"]:
-                print("Keine externen Bestellungen.")
+                print("No external orders.")
             for row in report["orders"]:
                 print(
                     protected(
-                        f"{row['run']} · {row['job']} · {row['adapter']} · {row['account']} · {row['status']} · {row['currency'] or 'Währung unbekannt'} · Ist {row['cost'] or 'unbekannt'} · gebunden {row['reserved'] or ('unbekannt' if row['unknown'] else '0')} · Schätzung {row['estimate'] or 'unbekannt'}"
+                        f"{row['run']} · {row['job']} · {row['adapter']} · {row['account']} · {row['status']} · {row['currency'] or 'Unknown currency'} · actual {row['cost'] or 'unknown'} · reserved {row['reserved'] or ('unknown' if row['unknown'] else '0')} · estimate {row['estimate'] or 'unknown'}"
                     )
                 )
             for code, row in report["totals"].items():
                 print(
-                    f"Summe {code} · Ist {row['actual']} · gebunden {row['reserved']} · Schätzung {row['estimated']} · unbekannt {row['unknown']}"
+                    f"Total {code} · actual {row['actual']} · reserved {row['reserved']} · estimate {row['estimated']} · unknown {row['unknown']}"
                 )
         return 0
     elif args.action == "status":
@@ -98,23 +98,23 @@ def execute(args):
         _print({"run": run})
     else:
         detail = (
-            f"Element {run.get('element_id', 'offen')}"
+            f"Element {run.get('element_id', 'pending')}"
             if run.get("element")
-            else f"Varianten {len(run['candidates'])}/{run['requested_candidate_count']}"
+            else f"variants {len(run['candidates'])}/{run['requested_candidate_count']}"
         )
-        print(protected(f"Lauf {run['id']} · {run['job']} · {run['status']} · {detail}"))
+        print(protected(f"Run {run['id']} · {run['job']} · {run['status']} · {detail}"))
         for candidate in run["candidates"]:
-            print(protected(f"Kandidat · {candidate}"))
+            print(protected(f"Candidate · {candidate}"))
         if run.get("error"):
-            print(protected(f"Hinweis – {run['error']}"))
+            print(protected(f"Note – {run['error']}"))
         if run["status"] in ("running", "submitted", "submission_unknown"):
-            print(f"Fortsetzen mit cineyml run resume {run['id']}")
+            print(f"Resume with cineyml run resume {run['id']}")
     if (
         run["status"] in ("failed", "partially_completed", "submission_unknown")
         and getattr(args, "action", None) != "status"
     ):
         print(
-            protected(f"Fehler – {run.get('error') or 'Lauf nicht abgeschlossen.'}"),
+            protected(f"Error – {run.get('error') or 'Run did not complete.'}"),
             file=sys.stderr,
         )
         return 1
@@ -154,7 +154,11 @@ def production_commands(commands):
             "Inspect prompts for media generation.",
             [
                 ("list", "", "List prompt IDs and types."),
-                ("show", "PROMPT-ID", "Show the prompt text, negative prompt and tags."),
+                (
+                    "show",
+                    "PROMPT-ID",
+                    "Show the prompt text, negative prompt, tags and ordered local references.",
+                ),
             ],
         ),
         "job": (

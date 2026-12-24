@@ -15,7 +15,7 @@ def _measure(path: Path, ref: Field):
     try:
         media = probe(path)
         if media.mime != "audio/wav" or media.duration is None:
-            raise ProjectError("Keine lesbare WAV-Datei.")
+            raise ProjectError("No readable WAV file.")
         with path.open("rb") as stream:
             result = subprocess.run(
                 [
@@ -48,17 +48,17 @@ def _measure(path: Path, ref: Field):
         loudness = re.search(r"\bI:\s+(-?(?:\d+(?:\.\d+)?|inf)) LUFS", summary)
         peak = re.search(r"Peak:\s+(-?(?:\d+(?:\.\d+)?|inf)) dBFS", summary)
         if result.returncode or not loudness or not peak:
-            raise ProjectError("Die Analyse mit dem FFmpeg-Filter ebur128 ist fehlgeschlagen.")
+            raise ProjectError("FFmpeg ebur128 analysis failed.")
     except (OSError, ProjectError) as error:
-        ref.fail(f"„{ref.value}“ — {error}")
+        ref.fail(f"“{ref.value}” — {error}")
     return media.duration, loudness[1], peak[1]
 
 
 def analyze(project: Project, directory: str):
-    ref = Field(directory, "Kommandozeile", "directory")
+    ref = Field(directory, "Command line", "directory")
     folder = resolve(project.root, ref)
     if not folder.is_dir():
-        ref.fail(f"„{directory}“ ist kein erreichbarer Projektordner.")
+        ref.fail(f"“{directory}” is not an accessible project directory.")
     rows = []
     for file in sorted(folder.iterdir()):
         if file.suffix.lower() != ".wav":
@@ -68,5 +68,5 @@ def analyze(project: Project, directory: str):
         duration, loudness, peak = _measure(path, item)
         rows.append(f"{file.name} · {duration:.6f} s · {loudness} LUFS · {peak} dBFS")
     if not rows:
-        ref.fail(f"Keine WAV-Datei im Ordner „{directory}“.")
+        ref.fail(f"No WAV files in directory “{directory}”.")
     return rows

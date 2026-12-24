@@ -113,7 +113,7 @@ def verify_edit(document, project, cut, target):
 
     def frames(point):
         if point["rate"] != float(cut.fps) or not 0 <= point["value"] < float("inf"):
-            raise ProjectError("Ungültige Zeitbasis in edit.otio.")
+            raise ProjectError("Invalid time base in edit.otio.")
         return point["value"]
 
     tracks = document["tracks"]["children"]
@@ -122,7 +122,7 @@ def verify_edit(document, project, cut, target):
         or not tracks
         or [dict(name=t["name"], kind=t["kind"]) for t in tracks] != edits["tracks"]
     ):
-        raise ProjectError("Unvollständige Spuren in edit.otio.")
+        raise ProjectError("Incomplete tracks in edit.otio.")
     for row in tracks:
         lengths = []
         for entry in row["children"]:
@@ -134,32 +134,30 @@ def verify_edit(document, project, cut, target):
                     interval["first_frame"],
                     interval["end_frame"],
                 ):
-                    raise ProjectError("Abweichende Blende in edit.otio.")
+                    raise ProjectError("Transition mismatch in edit.otio.")
                 continue
             frames(entry["source_range"]["start_time"])
             lengths.append(frames(entry["source_range"]["duration"]))
             if typ == "Gap.1":
                 continue
             if typ != "Clip.2":
-                raise ProjectError("Unbekanntes Schnittelement in edit.otio.")
+                raise ProjectError("Unknown edit item in edit.otio.")
             ref = entry["media_references"][entry["active_media_reference_key"]]
             url = unquote(ref["target_url"])
             if ref["OTIO_SCHEMA"] != "ExternalReference.1" or (
                 url not in originals and url not in replacements
             ):
-                raise ProjectError("Nicht gebundener Medienverweis in edit.otio.")
+                raise ProjectError("Unbound media reference in edit.otio.")
             refs[url] += 1
         if not isclose(fsum(lengths), cut.frames, rel_tol=0, abs_tol=1e-7):
-            raise ProjectError(f"Falsche Spurlänge in edit.otio · {row['name']}.")
+            raise ProjectError(f"Wrong track length in edit.otio · {row['name']}.")
     for record in edits["replacements"]:
         path = record["path"]
         if (
             refs[path] != 1
             or record["project_path"] != (target / path).relative_to(project.root).as_posix()
         ):
-            raise ProjectError(
-                f"Fehlender oder mehrfach eingesetzter Ersatz in edit.otio · {path}."
-            )
+            raise ProjectError(f"Missing or repeated replacement in edit.otio · {path}.")
 
 
 class Editorial:
@@ -220,7 +218,9 @@ class Editorial:
         features = []
         for i, p in enumerate(cut.placements):
             row = p.clip.shot.source.value
-            fx = [k for k in ("color", "motion", "shake", "speed", "profile") if k in row]
+            fx = [
+                k for k in ("color", "motion", "shake", "speed", "frame_map", "profile") if k in row
+            ]
             if p.transition and p.transition.kind in DIP | FADE:
                 fx.append(p.transition.kind)
             if p.clip.direction.sequence in style.sequences:

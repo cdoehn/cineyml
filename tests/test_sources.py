@@ -17,16 +17,16 @@ class ResolutionTests(MaterialCase):
     def test_storyboard_before_first_import_description_and_missing_duration(self):
         self.scene({"asset": "ort"})
         output = self.cli("storyboard")
-        for text in ("bahnhof", "shot", "5 s", "Beschreibung ort", "Asset ort", "Bild offen"):
+        for text in ("bahnhof", "shot", "5 s", "Beschreibung ort", "Asset ort", "Picture pending"):
             self.assertIn(text, output)
         self.scene({"asset": "zug"}, description="Abfahrt")
         output = self.cli("storyboard")
-        self.assertIn("Dauer offen", output)
+        self.assertIn("Duration pending", output)
         self.assertIn("Abfahrt", output)
         data = json.loads(self.cli("storyboard", "--json"))
         self.assertIsNone(data["shots"][0]["duration"])
         self.assertEqual(data["shots"][0]["status"], "open")
-        with self.assertRaisesRegex(ProjectError, "Dauer"):
+        with self.assertRaisesRegex(ProjectError, "Unknown duration"):
             self.resolve()
         self.cli("validate", success=False)
 
@@ -43,7 +43,7 @@ class ResolutionTests(MaterialCase):
         doc = self.get()
         doc["render"]["strict"] = True
         self.put("cineyml.yml", doc)
-        with self.assertRaisesRegex(ProjectError, "keine Freigabe"):
+        with self.assertRaisesRegex(ProjectError, "not approved"):
             self.resolve()
         self.scene({"asset": "zug"}, start=2, end=5, duration=4)
         self.cli("validate", success=False)
@@ -56,7 +56,7 @@ class ResolutionTests(MaterialCase):
         self.scene({"asset": "ort"}, preview_candidate=second)
         before = (self.root / MANIFEST).read_bytes()
         self.cli("validate")
-        self.assertIn("Entwurf", self.cli("storyboard"))
+        self.assertIn("draft", self.cli("storyboard"))
         self.assertEqual(self.resolve("animatic")[0][0].picture.candidate, second)
         self.assertEqual(self.resolve()[0][0].picture.candidate, first)
         self.assertEqual((self.root / MANIFEST).read_bytes(), before)
@@ -88,7 +88,7 @@ class ResolutionTests(MaterialCase):
         self.put("cineyml.yml", doc)
         self.scene({"asset": "ort"}, preview_candidate=key)
         self.assertEqual(self.resolve("animatic")[0][0].picture.status, "preview")
-        with self.assertRaisesRegex(ProjectError, "Freigabe"):
+        with self.assertRaisesRegex(ProjectError, "not approved"):
             self.resolve()
         self.scene({"asset": "zug"}, preview_candidate=key, duration=3)
         self.assertIn("preview_candidate", self.cli("validate", success=False))
@@ -115,6 +115,6 @@ class ResolutionTests(MaterialCase):
             self.scene("takes/zug.mp4", **options)
             self.cli("validate", success=False)
         self.scene("takes/gong.wav")
-        self.assertIn("Medienart", self.cli("validate", success=False))
+        self.assertIn("media type", self.cli("validate", success=False))
         self.scene("takes/zug.mp4", sfx=[{"file": "takes/zug.mp4"}])
-        self.assertIn("Medienart", self.cli("validate", success=False))
+        self.assertIn("media type", self.cli("validate", success=False))

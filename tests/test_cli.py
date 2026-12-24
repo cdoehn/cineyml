@@ -72,15 +72,16 @@ class InstalledCLI(unittest.TestCase):
                 result = self.cli(*args)
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stdout, "")
-                self.assertIn("Fehler", result.stderr)
+                self.assertIn("Error", result.stderr)
                 self.assertIn("--help", result.stderr)
                 self.assertNotIn("privat", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
 
+    @patch.dict(os.environ, {"LANGUAGE": "de", "LC_ALL": "de_DE.UTF-8"})
     def test_missing_tools_are_reported_separately(self):
         result = self.cli("doctor", path=self.folder)
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout.count("nicht im PATH gefunden"), 2)
+        self.assertEqual(result.stdout.count("not found in PATH"), 2)
         result = self.cli("doctor", "--json", path=self.folder)
         self.assertEqual(result.returncode, 1)
         report = json.loads(result.stdout)

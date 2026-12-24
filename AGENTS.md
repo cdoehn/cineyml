@@ -48,7 +48,7 @@ Repariere Fehler in Code, Testaufbau oder Prüfwerkzeug an der Ursache. Schwäch
 
 ## 3. Entwickeln und gezielt prüfen
 
-Installiere das Paket mit `python -m pip install '.[dev]'` in der Testumgebung neu. Prüfe zuerst das betroffene Verhalten. Starte die installierte CLI auch aus einem leeren Verzeichnis. Prüfe englische Hilfeseiten, Befehlsnamen und JSON-Schlüssel, deutsche Laufzeitmeldungen, Exitcodes und den Schutz vertraulicher Eingaben. Sichere bei zufälligen Fehlern den Seed oder das Gegenbeispiel.
+Installiere das Paket mit `python -m pip install '.[dev]'` in der Testumgebung neu. Prüfe zuerst das betroffene Verhalten. Starte die installierte CLI auch aus einem leeren Verzeichnis. Prüfe englische Hilfeseiten, Befehlsnamen und JSON-Schlüssel, englische Laufzeitmeldungen, Exitcodes und den Schutz vertraulicher Eingaben. Sichere bei zufälligen Fehlern den Seed oder das Gegenbeispiel.
 
 Bei gemeinsamen Schnittstellen prüfe beide Seiten und die betroffenen Aufrufer. Lege zu Fehlerkorrekturen einen Regressionstest an. Verwende für 1.0 insbesondere das lokale Projekt aus AK-31 und die Bahnhofsszene aus AK-35, sobald die benötigten Schritte erreicht sind. Kennzeichne Teilnachweise, solange ein Szenario nur teilweise ausführbar ist.
 

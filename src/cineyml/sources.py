@@ -56,10 +56,10 @@ def number(row: Field, key: str, default=0, *, negative=False) -> Fraction:
         return Fraction(default)
     value = row[key].value
     if type(value) not in (int, float, Decimal, Fraction):
-        row[key].fail("Erwarte eine Zahl.")
+        row[key].fail("Expected a number.")
     result = Fraction(str(value))
     if not negative and result < 0:
-        row[key].fail("Negative Werte sind nicht zulässig.")
+        row[key].fail("Negative values are not allowed.")
     return result
 
 
@@ -70,28 +70,28 @@ def _range(shot: Shot, source: Source, purpose: Purpose):
     end = number(row, "end") if "end" in row.value else None
     if source.kind == "image":
         if "start" in row.value or end is not None or row.value.get("video_audio"):
-            row.fail("Start, Ende und Videoton sind nur bei Videos zulässig.")
+            row.fail("Start, end and video audio are only valid for videos.")
         return Fraction(0), duration or Fraction(5)
     if source.media:
         if row.value.get("video_audio") and not source.media.properties.get("channels"):
-            row["video_audio"].fail("Das Video hat keine Tonspur.")
+            row["video_audio"].fail("Video has no audio track.")
         if source.media.duration is None:
-            row["source"].fail("Videolänge nicht bestimmbar.")
-        length = Fraction(str(source.media.duration))
+            row["source"].fail("Cannot determine video duration.")
+        length = source.media.exact_duration or Fraction(str(source.media.duration))
         if start >= length or (end is not None and end > length):
-            row.fail("Gewählter Bereich liegt außerhalb des Videos.")
+            row.fail("Selected range is outside the video.")
         if end is None:
             end = length
     if end is not None:
         if start >= end:
-            row["end"].fail("Das Videoende muss nach start liegen.")
+            row["end"].fail("Video end must follow start.")
         if "end" in row.value and duration and duration != end - start:
-            row.fail("Widersprüchliche Dauer und Schnittgrenzen.")
+            row.fail("Duration and edit boundaries conflict.")
         if duration and duration > end - start:
-            row["duration"].fail("Dauer überschreitet den gewählten Videobereich.")
+            row["duration"].fail("Duration exceeds selected video interval.")
         duration = duration or end - start
     if duration is None and purpose != "storyboard":
-        row.fail("Dauer nicht bestimmbar. Ergänze duration oder ein begrenztes Videointervall.")
+        row.fail("Unknown duration. Add duration or a bounded video interval.")
     return start, duration
 
 
@@ -108,7 +108,7 @@ class Resolver:
             ref = ref["file"]
         if isinstance(ref.value, str):
             if preview:
-                preview.fail("Die Vorschau benötigt ein Bild-Asset.")
+                preview.fail("Preview needs a visual asset.")
             path = self.project.media_path(ref)
             if self.project.reporting and not path.is_file():
                 return Source(
@@ -129,32 +129,32 @@ class Resolver:
                         media.kind, "direct", path=path, sha256=fingerprint(path)[1], media=media
                     )
                 except (ProjectError, OSError) as exc:
-                    ref.fail(f"„{ref.value}“ ist keine lesbare Mediendatei. {exc}")
+                    ref.fail(f"“{ref.value}” is not readable media. {exc}")
             source = self.cache[path]
             self.project.bind(path, source.sha256)
             if (source.kind in ("image", "video")) != picture:
-                ref.fail(f"„{ref.value}“ hat die falsche Medienart.")
+                ref.fail(f"“{ref.value}” has the wrong media type.")
             return source
         name = ref["asset"].text()
         asset = self.catalog.get_asset(name)
         kind = asset["kind"].text()
         if preview:
-            if picture and kind != "image":
-                preview.fail("Vorschaukandidaten sind nur bei Bild-Assets zulässig.")
+            if picture and kind not in {"image", "video"}:
+                preview.fail("Preview candidates require image or video assets.")
             candidate = self.catalog.get_candidate(name, preview)
         elif "approval" in asset.value:
             candidate = self.catalog.get_candidate(name, asset["approval"]["candidate"])
         else:
             status = "open"
             if self.purpose in {"film", "animatic"}:
-                reason = f"Asset „{name}“ hat keine Freigabe."
+                reason = f"Asset “{name}” is not approved."
                 if "selection" in asset.value:
-                    reason += f" Auswahl „{asset.value['selection']['candidate']}“ ist unwirksam."
+                    reason += f" Selection “{asset.value['selection']['candidate']}” has no effect."
                 if self.project.manifest.value["render"]["strict"]:
                     ref.fail(reason)
                 status = "black" if picture else "silent"
                 self.warnings.append(
-                    reason + (" Verwende Schwarz." if picture else " Ton entfällt.")
+                    reason + (" Using black frames." if picture else " Using silence.")
                 )
             return Source(kind, status, asset=name)
         status = "preview" if preview else "approved"
@@ -192,7 +192,14 @@ class Resolver:
                 if picture.asset
                 else Path(row.value["source"]).name
             )
-        start, duration = _range(shot, picture, self.purpose)
+        from .tempo import frame_mapping, mapping
+
+        if "frame_map" in row.value:
+            tempo = frame_mapping(row, picture, self.project.fps)
+            start, duration = tempo[0].start, tempo[-1].stop
+        else:
+            start, duration = _range(shot, picture, self.purpose)
+            tempo = mapping(row, start, duration, self.project.fps, picture.kind)
         sounds = []
         for group in ("ambience", "sfx", "j_cut"):
             if group not in row.value:
@@ -212,16 +219,13 @@ class Resolver:
                     draft = track["preview_candidate"]
                     if self.purpose == "animatic":
                         self.warnings.append(
-                            f"{shot.id} · Provisorischer Ton für {track.value['asset']} · {draft.text()}"
+                            f"{shot.id} · Temporary audio for {track.value['asset']} · {draft.text()}"
                         )
                 sounds.append(
                     Sound(group, track, self.resolve(track, picture=False, preview=draft))
                 )
         if "l_cut" in row.value:
             number(row["l_cut"], "duration")
-        from .tempo import mapping
-
-        tempo = mapping(row, start, duration, self.project.fps, picture.kind)
         return Clip(
             shot,
             picture,
@@ -243,9 +247,7 @@ def resolve_clips(project: Project, purpose: Purpose, *, full=False, inspect_onl
     if purpose == "validate" and not inspect_only:
         resolver.warnings.extend(catalog.validate(full=full))
     if not shots and purpose in {"film", "animatic"}:
-        raise ProjectError(
-            "Die Timeline ist leer. Ergänze vor dem Rendern mindestens eine Einstellung."
-        )
+        raise ProjectError("The timeline is empty. Add at least one shot before rendering.")
     bible = Bible(script, catalog)
     clips = [resolver.clip(shot, bible.for_shot(shot)) for shot in shots]
     return clips, resolver.warnings, len(script.scenes)

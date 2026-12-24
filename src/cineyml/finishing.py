@@ -61,14 +61,14 @@ def profile(project, ref):
         ref.fields(("profile",))
         ref = ref["profile"]
     if ref.text() not in PROFILES:
-        ref.fail("Farbprofil muss bt709 oder smpte170m sein.")
+        ref.fail("Color profile must be bt709 or smpte170m.")
     return ref.text()
 
 
 def binary(project, ref, description):
     path = project.media_path(ref)
     if not path.is_file():
-        ref.fail(f"{description} „{ref.value}“ fehlt.")
+        ref.fail(f"{description} “{ref.value}” is missing.")
     project.bind(path, fingerprint(path)[1])
     return path.read_bytes()
 
@@ -114,7 +114,7 @@ def cube(project, ref):
         if not size or not 2 <= size <= 65 or size**3 != len(rows):
             raise ValueError
     except ValueError, UnicodeError:
-        ref.fail(f"Ungültige 3D-LUT „{ref.value}“.")
+        ref.fail(f"Invalid 3D LUT “{ref.value}”.")
     return (f"LUT_3D_SIZE {size}\n" + "\n".join(rows) + "\n").encode()
 
 
@@ -126,7 +126,7 @@ def look(project, ref):
         lut.fields(("file", "input", "output"), ("intensity",))
         for key in ("input", "output"):
             if profile(project, lut[key]) != "bt709":
-                lut[key].fail("LUT passt nicht zum Arbeitsfarbraum bt709.")
+                lut[key].fail("LUT does not match the BT.709 working space.")
         result.update(
             cube=cube(project, lut["file"]),
             sha256=project.bindings[
@@ -145,7 +145,7 @@ def mask(project, row, cut, off, a, b):
     ref.fields(optional=("file", "asset", "start", "invert", "softness"))
     src = source(project, ref, True)
     if not src.path:
-        ref.fail("Für die Maske fehlt die freigegebene Quelle.")
+        ref.fail("Missing approved mask source.")
     start = instant(ref, "start", cut) + max(0, off - instant(row, "start", cut))
     if start < 0 or (
         src.kind == "video"
@@ -155,7 +155,7 @@ def mask(project, row, cut, off, a, b):
             or Fraction(str(src.media.duration)) < start + (b - a) / cut.fps
         )
     ):
-        ref.fail("Maskenbereich außerhalb der Quelle.")
+        ref.fail("Mask range outside the source.")
     inverse = ref["invert"].boolean() if "invert" in ref.value else False
     return src, start, inverse, param(ref, "softness", 0, 0, 100)
 
@@ -170,24 +170,24 @@ def caption(project, row, cut, subtitle=False):
     b = a + length
     first, stop = boundary(a, cut.fps), boundary(b, cut.fps)
     if a < 0 or b > cut.duration or first >= stop:
-        row.fail("Ungültiges Textintervall.")
+        row.fail("Invalid text interval.")
     fades = [instant(row, key, cut) for key in ("fade_in", "fade_out")]
     if min(fades) < 0 or sum(fades) > length:
-        row.fail("Ungültige Textblende.")
+        row.fail("Invalid text fade.")
     text = row["text"].text()
     if "\x00" in text or "\r" in text or "\n\n" in text:
-        row.fail("Ungültiger Text oder Leerzeile.")
+        row.fail("Invalid text or blank line.")
     font = None
     if "font" in row.value:
-        font = binary(project, row["font"], "Schrift")
+        font = binary(project, row["font"], "Font")
         if font[:4] not in (b"OTTO", b"\x00\x01\x00\x00"):
-            row["font"].fail("TTF- oder OTF-Schrift erwartet.")
+            row["font"].fail("Expected a TTF or OTF font.")
     elif not subtitle:
-        row.fail("Eine Projekt-Schrift als font angeben.")
+        row.fail("Set font to a project font.")
     size = integer(row, "size", 32)
     rgb = row["color"].text() if "color" in row.value else "ffffff"
     if not re.fullmatch("[0-9A-Fa-f]{6}", rgb) or not 1 <= size <= 4096:
-        row.fail("Schriftgröße oder sechsstellige RGB-Farbe ungültig.")
+        row.fail("Invalid font size or six-digit RGB color.")
     return dict(
         text=text,
         first=first,
@@ -228,25 +228,25 @@ def finishing(project, cut):
         grain.fields(("strength", "seed"))
         strength, seed = integer(grain, "strength"), integer(grain, "seed")
         if not 0 <= strength <= 100 or not 0 <= seed <= 2147483647:
-            grain.fail("Ungültige Körnung oder Startwert.")
+            grain.fail("Invalid grain or seed.")
         result.grain = (strength, seed)
     if "titles" in root.value:
         result.titles = [caption(project, t, cut) for t in root["titles"].items()]
     if "subtitles" in root.value:
         subs = root["subtitles"]
         if not isinstance(subs.value, dict):
-            subs.fail("Sprachkennungen mit Textlisten erwartet.")
+            subs.fail("Expected language codes with lists of captions.")
         for language in subs.value:
             if not re.fullmatch(r"[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*", language):
-                subs.fail("Ungültige Sprachkennung.")
+                subs.fail("Invalid language code.")
             entries = [caption(project, t, cut, True) for t in subs[language].items()]
             if not entries:
-                subs[language].fail("Keine Untertitel vorhanden.")
+                subs[language].fail("No subtitles available.")
             result.subtitles[language] = entries
     return result
 
 
 def language_entries(cut, lang):
     if lang not in cut.finish.subtitles:
-        raise ProjectError(f"Unbekannte Untertitelsprache „{lang}“.")
+        raise ProjectError(f"Unknown subtitle language “{lang}”.")
     return cut.finish.subtitles[lang]

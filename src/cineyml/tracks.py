@@ -54,14 +54,14 @@ def integer(row, key, default=0):
         return default
     value = row[key].value
     if type(value) is not int:
-        row[key].fail("Ganze Zahl erwartet.")
+        row[key].fail("Expected an integer.")
     return value
 
 
 def param(row, key, default, low, high):
     v = number(row, key, default, negative=True)
     if not low <= v <= high:
-        row[key].fail(f"Wert außerhalb des Bereichs {low} bis {high}.")
+        row[key].fail(f"Value outside the range {low} bis {high}.")
     return float(v)
 
 
@@ -71,7 +71,7 @@ def instant(row, key, cut, default=0):
 
 def source(project, row, picture=False):
     if ("file" in row.value) == ("asset" in row.value):
-        row.fail("Genau eine Quelle mit file oder asset angeben.")
+        row.fail("Specify exactly one source with file or asset.")
     ref = (
         row["file"]
         if "file" in row.value
@@ -83,7 +83,7 @@ def source(project, row, picture=False):
     _source(project, resolver.catalog.assets, ref, picture=picture)
     result = resolver.resolve(ref, picture=picture)
     if "file" in row.value and resolver.catalog.registered(result.path):
-        row.fail("Registrierte Medien über ihr Asset verwenden.")
+        row.fail("Reference registered media through their asset.")
     return result
 
 
@@ -91,12 +91,12 @@ def _position(row, cut, events):
     if "event" not in row.value:
         return instant(row, "at", cut)
     if "at" in row.value:
-        row.fail("Entweder at oder event angeben.")
+        row.fail("Specify either at or event.")
     ref = row["event"]
     ref.fields(("occurrence", "id"), ("offset_frames",))
     key = ref["occurrence"].text(), ref["id"].text()
     if key not in events:
-        ref.fail(f"Unbekanntes Ereignis „{key[0]} · {key[1]}“.")
+        ref.fail(f"Unknown event “{key[0]} · {key[1]}”.")
     return (events[key] + integer(ref, "offset_frames")) / cut.fps
 
 
@@ -110,7 +110,7 @@ def _interval(row, media, cut, events, notes, picture):
     )
     loop = row["loop"].boolean() if "loop" in row.value else False
     if "duration" not in row.value and available is None:
-        row.fail("Die Spur benötigt eine Dauer.")
+        row.fail("Track needs a duration.")
     length = instant(row, "duration", cut, (available or 0) - offset)
     if (
         offset < 0
@@ -120,14 +120,14 @@ def _interval(row, media, cut, events, notes, picture):
             and (offset >= available or (not loop and offset + length > available))
         )
     ):
-        row.fail("Unzulässiger Quellbereich der Spur.")
+        row.fail("Invalid source interval for track.")
     if position < 0 or position + length > cut.duration:
-        notes.append(f"{row.file} · {row.key} – Überstand an den Filmgrenzen abgeschnitten.")
+        notes.append(f"{row.file} · {row.key} – Trimmed at film boundaries.")
     rate = cut.fps if picture else cut.audio_fps
     first = boundary(position, rate)
     stop = boundary(position + length, rate)
     if first == stop:
-        row.fail("Die Spur ist kürzer als eine Einheit der Ausgabe.")
+        row.fail("Track shorter than one output unit.")
     shift = max(0, -first)
     return (
         max(0, first),
@@ -165,10 +165,10 @@ def _mix(row, cut, group):
             point.fields(("time", "value"))
             pos = instant(point, "time", cut)
             if pos < 0 or pos > cut.duration or (curve and pos <= curve[-1][0]):
-                point.fail("Kurvenpunkte im Film zeitlich aufsteigend angeben.")
+                point.fail("Specify curve points in ascending order in the film.")
             curve.append((float(pos), param(point, "value", 0, *limits)))
         if not curve:
-            ref.fail("Leere Kurve.")
+            ref.fail("Empty curve.")
         result[k] = curve
     if "effects" in row.value:
         result["effects"] = []
@@ -176,17 +176,17 @@ def _mix(row, cut, group):
             fx.fields(("type",), ("enabled", *(k for values in EFFECTS.values() for k in values)))
             kind = fx["type"].text()
             if kind not in EFFECTS:
-                fx.fail("Unbekannter Toneffekt.")
+                fx.fail("Unknown audio effect.")
             fx.fields(("type",), ("enabled", *EFFECTS[kind]))
             enabled = fx["enabled"].boolean() if "enabled" in fx.value else True
             options = {k: param(fx, k, *values) for k, values in EFFECTS[kind].items()}
             if options.get("hz", 0) >= cut.audio_fps / 2:
-                fx.fail("EQ-Frequenz zu hoch.")
+                fx.fail("EQ frequency too high.")
             result["effects"].append(dict(type=kind, enabled=enabled, **options))
     if "duck" in row.value:
         duck = row["duck"]
         if group != "music":
-            duck.fail("Dialogabsenkung ist für Musik vorgesehen.")
+            duck.fail("Dialogue ducking applies to music.")
         duck.fields(optional=tuple(EFFECTS["compressor"]))
         result["duck"] = {k: param(duck, k, *limits) for k, limits in EFFECTS["compressor"].items()}
     return result
@@ -199,13 +199,13 @@ def layout(project, cut, notes):
         if "events" in row.value:
             points = row["events"]
             if not isinstance(points.value, dict):
-                points.fail("Ereignis-ID und Zeitangabe erwartet.")
+                points.fail("Expected event ID and time.")
             for key in points.value:
                 from .tempo import events
 
                 anchor, frame = events(points, key, item, cut)
                 if not key.strip():
-                    points[key].fail("Ereignis-ID fehlt.")
+                    points[key].fail("Missing event ID.")
                 result.anchors[(item.clip.shot.id, key)] = anchor
                 result.events[(item.clip.shot.id, key)] = frame
     root = getattr(project, "layout", None)
@@ -230,7 +230,7 @@ def layout(project, cut, notes):
             or value in seen
             or value.startswith("shot-")
         ):
-            row["id"].fail("Ungültige, reservierte oder doppelte Spur-ID.")
+            row["id"].fail("Invalid, reserved or duplicate track ID.")
         seen.add(value)
         return value
 
@@ -261,7 +261,7 @@ def layout(project, cut, notes):
         a, b, off, _ = _interval(row, media, cut, result.events, notes, True)
         w, h = (integer(row, k, profile[k]) for k in ("width", "height"))
         if min(w, h) < 1:
-            row.fail("Ungültige Ebenengröße.")
+            row.fail("Invalid layer size.")
         from .finishing import correction, mask
 
         matte = mask(project, row, cut, off, a, b)
@@ -297,7 +297,7 @@ def layout(project, cut, notes):
         key = name(row)
         group = row["group"].text()
         if group not in GROUPS:
-            row["group"].fail("Ungültige Tongruppe.")
+            row["group"].fail("Invalid audio group.")
         clips = []
         for clip in row["clips"].items():
             clip.fields(

@@ -72,7 +72,7 @@ class ScreenplayTests(FilmCase):
         data = self.get("screenplay.yml")
         data["screenplay"] = {"logline": "Am Ende bleibt der Bahnhof."}
         self.put("screenplay.yml", data)
-        self.assertIn("leer", self.cli("validate"))
+        self.assertIn("empty", self.cli("validate"))
         self.assertEqual(json.loads(self.cli("screenplay", "list", "--json")), {"scenes": []})
         data["scenes"] = [{"id": "z", "heading": "INT. Café"}, {"id": "a", "title": "Nacht"}]
         self.put("screenplay.yml", data)
@@ -101,7 +101,7 @@ class ScreenplayTests(FilmCase):
                 "Mila (flüstert) · Ich bleibe.",
             ],
         )
-        self.assertIn("Unbekannte Szene", self.cli("screenplay", "show", "fehlt", success=False))
+        self.assertIn("Unknown scene", self.cli("screenplay", "show", "fehlt", success=False))
 
     def test_character_optional_details_and_name_only(self):
         self.put("screenplay.yml", story())
