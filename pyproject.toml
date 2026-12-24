@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cineyml"
-version = "3.0.0"
+version = "3.1.0"
 description = "Write films in YAML and render storyboards, animatics and cuts locally with FFmpeg"
 readme = "README.md"
 license = "MIT"

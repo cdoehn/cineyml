@@ -79,7 +79,7 @@ def render(
         preview
         and not cut.layout.video
         and not cut.finish.active
-        and not any(p.camera for p in cut.placements)
+        and not any(p.camera or p.projection for p in cut.placements)
     )
     graph = Graph(
         cut, dict(profile, width=window.width, height=window.height) if quick else profile, window

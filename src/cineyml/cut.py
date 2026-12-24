@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from fractions import Fraction
 
 from .camera import Camera, camera
+from .homography import Homography, homography
 from .project.data import Field, ProjectError
 from .project.loader import Project
 from .sources import Clip, number
@@ -35,6 +36,11 @@ class Placement:
     transition: Transition | None
     audio_transition: Transition | None
     camera: Camera | None
+    homography: Homography | None = None
+
+    @property
+    def projection(self):
+        return None if self.homography is None or self.homography.neutral else self.homography
 
     def shot_time(self, film_time: Fraction):
         return film_time - self.start
@@ -143,6 +149,9 @@ def arrange(project: Project, clips: list[Clip], notes: list[str]) -> Cut:
                 image,
                 audio,
                 camera(row, clip.duration),
+                homography(
+                    row, clip.duration, fps, profile.value["width"], profile.value["height"]
+                ),
             )
         )
     frames = boundary(cursor, fps)

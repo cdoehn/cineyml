@@ -145,6 +145,49 @@ os.execv(sys.executable,[sys.executable,*argv[1:]])
             "timeline.yml", dict(timeline=[dict(id="view", scene="s", beats=["b"], source=source)])
         )
 
+    def test_projected_candidate_edit_freeze_and_archive(self):
+        self.video(True)
+        edit = "edit set shot view --file -"
+        query = "inspect homography --shot view --frame 12"
+        original = Path("timeline.yml").read_bytes()
+        settings = {
+            "homography": {
+                "keyframes": [
+                    {"time": 0, "pose": {}},
+                    {"time": {"frame": 24}, "pose": {"yaw": 32, "scale": 0.8}},
+                ]
+            }
+        }
+        proposed = self.data(edit + " --dry-run", stdin=json.dumps(settings))
+        self.assertEqual(proposed["entry"]["homography"], settings["homography"])
+        self.assertEqual(original, Path("timeline.yml").read_bytes())
+        self.cli(edit, stdin="homography: {pose: {yaw: 90}}", fail=True)
+        self.assertEqual(original, Path("timeline.yml").read_bytes())
+        self.data(edit, stdin=json.dumps(settings))
+        self.assertEqual(
+            self.data("edit get shot view")["entry"]["homography"], settings["homography"]
+        )
+        measured = self.data(query + " --all-frames")
+        self.assertEqual(measured["checked_frames"], 24)
+        self.assertEqual(measured["time_seconds"], 0.5)
+        for option in ("--shot missing", "--shot view --frame -1", "--shot view --frame 24"):
+            error = self.cli("inspect homography " + option + " --json", fail=True)
+            self.assertIn("error", json.loads(error))
+        self.cli("cut approve main")
+        first = self.data("render --approved main")
+        previous = streams(Path(first["target"]))
+        self.data(edit, stdin="homography: {pose: {x: 0.25}}")
+        current = self.data(query)["matrix"]
+        self.assertNotEqual(current, measured["matrix"])
+        self.assertEqual(measured["matrix"], self.data(query + " --approved main")["matrix"])
+        self.assertNotEqual(previous, streams(Path(self.data("render")["target"])))
+        self.cli("package create ../planes.zip")
+        self.cli("package import ../planes.zip --to ../restored")
+        with chdir("../restored"):
+            self.assertEqual(current, self.data(query)["matrix"])
+            self.assertEqual(measured["matrix"], self.data(query + " --approved main")["matrix"])
+            self.assertEqual(previous, streams(Path(self.data("render --approved main")["target"])))
+
     def test_identity_failover_and_export(self):
         self.cli("server setup studio")
         self.cli(f"volume add studio spare {self.base}/spare")

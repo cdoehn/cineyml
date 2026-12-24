@@ -69,6 +69,7 @@ def dependencies(graph, report, kind, window):
                     clip.tempo,
                     clip.picture,
                     item.camera,
+                    item.homography,
                     transition,
                     style.shots[name],
                     style.effects.get(name),

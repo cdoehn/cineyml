@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from .cut import boundary
+from .homography import Homography, homography
 from .project.data import Field
 from .sound import Track
 from .sources import Source, number
@@ -30,6 +31,8 @@ class Overlay:
     mask: object = None
     correction: object = None
     effects: list = field(default_factory=list)
+    homography: Homography | None = None
+    plane_start: int = 0
 
 
 @dataclass
@@ -136,6 +139,8 @@ def _interval(row, media, cut, events, notes, picture):
         min(cut.frames if picture else cut.samples, stop),
         offset + Fraction(shift, rate),
         loop,
+        length,
+        first,
     )
 
 
@@ -260,6 +265,7 @@ def layout(project, cut, notes):
                 "y",
                 "rank",
                 "opacity",
+                "homography",
                 "mask",
                 "color",
                 "profile",
@@ -270,7 +276,7 @@ def layout(project, cut, notes):
         media = media_source(row, key, True)
         if media.status == "missing" and project.reporting:
             continue
-        a, b, off, _ = _interval(row, media, cut, result.events, notes, True)
+        a, b, off, _, length, plane_start = _interval(row, media, cut, result.events, notes, True)
         w, h = (integer(row, k, profile[k]) for k in ("width", "height"))
         if min(w, h) < 1:
             row.fail("Invalid layer size.")
@@ -278,6 +284,7 @@ def layout(project, cut, notes):
 
         matte = mask(project, row, cut, off, a, b)
         grade = correction(project, row)
+        plane = homography(row, length, cut.fps, w, h, layer=True)
         if b > a and media.path:
             result.video.append(
                 Overlay(
@@ -295,6 +302,8 @@ def layout(project, cut, notes):
                     matte,
                     grade,
                     stack(project, row["effects"]) if "effects" in row.value else [],
+                    plane,
+                    plane_start,
                 )
             )
     result.video.sort(key=lambda v: v.rank)
@@ -329,7 +338,7 @@ def layout(project, cut, notes):
             media = media_source(clip, key)
             if media.status == "missing" and project.reporting:
                 continue
-            a, b, off, loop = _interval(clip, media, cut, result.events, notes, False)
+            a, b, off, loop, _, _ = _interval(clip, media, cut, result.events, notes, False)
             if b > a and media.path:
                 clips.append(
                     Track(

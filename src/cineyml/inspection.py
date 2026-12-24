@@ -288,9 +288,12 @@ def register(commands):
         "inspect",
         prog="cineyml inspect",
         syntax="COMMAND",
-        description="Measure local motion, edit boundaries, sound and sync or verify a render receipt.",
+        description="Inspect perspective, measure local motion, edit boundaries, sound and sync or verify a render receipt.",
     )
     actions = group.add_subparsers(dest="action", required=True)
+    from . import projection_cli
+
+    projection_cli.register(actions)
     output = actions.add_parser(
         "output",
         prog="cineyml inspect output",

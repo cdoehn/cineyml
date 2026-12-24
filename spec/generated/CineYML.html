@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-NYYoJdcC9kqrLLoKwhdEXSZ9XRFpnetXBbQqnD6kZfw='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="generator" content="SpecRoad 1.2.1 · HTML-Lesefassung">
-<meta name="specroad-model-sha256" content="d174abfd35ef69dc3e9524aab21890a7ae3d33f74878a222f80d5fa4c8801d7f">
-<title>CineYML 1.0–3.0 – Produktspezifikation · Entwurf</title>
+<meta name="specroad-model-sha256" content="fcd787fab7f2d77ff97ab6ba4620dedc24b9ecf303628262f7db8d23d5375175">
+<title>CineYML 1.0–3.1 – Produktspezifikation · Entwurf</title>
 <style>:root{
   --paper:#fdfdfb;--ink:#172a2c;--text:#2c4144;--sub:#576c6d;--rule:#d8e2df;--sea:#00695e;--pale:#e5f3ed;--aqua:#9de4cf;--orange:#ac5216;
   --mono:"JetBrains Mono","Cascadia Mono",ui-monospace,monospace;--bar:4rem;--width:77rem;
@@ -167,7 +167,7 @@ h1 span{white-space:nowrap}
 <body id="anfang">
 <a class="skip" href="#kapitel-01">Zum Text</a>
 <header><div class="bar">
-<a class="brand" href="#anfang"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 9 2 5l17-4 1 4zM7 4l3 3m3-4 3 3M10 13l5 2-5 2z"/></svg>CineYML <span>1.0–3.0</span></a>
+<a class="brand" href="#anfang"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 9 2 5l17-4 1 4zM7 4l3 3m3-4 3 3M10 13l5 2-5 2z"/></svg>CineYML <span>1.0–3.1</span></a>
 <div class="tools" hidden><div class="search" role="search">
 <label for="suche"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.6" cy="10.6" r="6.9"/><path d="m16 16 5 5"/></svg></label>
 <input id="suche" type="search" placeholder="Spezifikation durchsuchen" aria-label="Spezifikation durchsuchen" autocomplete="off" aria-controls="treffer"><kbd>/</kbd>
@@ -176,14 +176,14 @@ h1 span{white-space:nowrap}
 </div></header>
 <div class="layout"><aside>
 <details id="menue" open>
-<summary data-count="21 Kapitel">Inhalt</summary>
-<nav aria-label="Inhaltsverzeichnis"><a href="#kapitel-01"><span>01</span>Vom Drehbuch zum Film</a><a href="#kapitel-02"><span>02</span>Filmprojekt und Dateien</a><a href="#kapitel-03"><span>03</span>Drehbuch und Shots</a><a href="#kapitel-04"><span>04</span>Prompts und Aufträge</a><a href="#kapitel-05"><span>05</span>Produktionsprofile und Adapter</a><a href="#kapitel-06"><span>06</span>Kling-API, Figuren und Szenen</a><a href="#kapitel-07"><span>07</span>Sprache, Geräusche und Musik</a><a href="#kapitel-08"><span>08</span>Medien, Auswahl und Freigabe</a><a href="#kapitel-09"><span>09</span>Generierungsläufe und Herkunft</a><a href="#kapitel-10"><span>10</span>Filmschnitt, Ausgabe und Tonanalyse</a><a href="#kapitel-11"><span>11</span>Befehle und Ausgaben</a><a href="#kapitel-12"><span>12</span>Validierung und Sicherheit</a><a href="#kapitel-13"><span>13</span>Technischer Rahmen und Grenzen</a><a href="#kapitel-14"><span>14</span>Abnahme für 1.0 und 1.1</a><a href="#kapitel-15"><span>15</span>Regie und Vorproduktion · 1.2</a><a href="#kapitel-16"><span>16</span>Schnittfassungen und Abnahme · 1.3</a><a href="#kapitel-17"><span>17</span>Mehrspurmontage und Tonmischung · 2.0</a><a href="#kapitel-18"><span>18</span>Bildgestaltung und Sprachen · 2.1</a><a href="#kapitel-19"><span>19</span>Lange Filme rendern · 2.2</a><a href="#kapitel-20"><span>20</span>Master und Schnittübergabe · 2.3</a><a href="#kapitel-21"><span>21</span>Portable Filmprojekte · 3.0</a>
+<summary data-count="22 Kapitel">Inhalt</summary>
+<nav aria-label="Inhaltsverzeichnis"><a href="#kapitel-01"><span>01</span>Vom Drehbuch zum Film</a><a href="#kapitel-02"><span>02</span>Filmprojekt und Dateien</a><a href="#kapitel-03"><span>03</span>Drehbuch und Shots</a><a href="#kapitel-04"><span>04</span>Prompts und Aufträge</a><a href="#kapitel-05"><span>05</span>Produktionsprofile und Adapter</a><a href="#kapitel-06"><span>06</span>Kling-API, Figuren und Szenen</a><a href="#kapitel-07"><span>07</span>Sprache, Geräusche und Musik</a><a href="#kapitel-08"><span>08</span>Medien, Auswahl und Freigabe</a><a href="#kapitel-09"><span>09</span>Generierungsläufe und Herkunft</a><a href="#kapitel-10"><span>10</span>Filmschnitt, Ausgabe und Tonanalyse</a><a href="#kapitel-11"><span>11</span>Befehle und Ausgaben</a><a href="#kapitel-12"><span>12</span>Validierung und Sicherheit</a><a href="#kapitel-13"><span>13</span>Technischer Rahmen und Grenzen</a><a href="#kapitel-14"><span>14</span>Abnahme für 1.0 und 1.1</a><a href="#kapitel-15"><span>15</span>Regie und Vorproduktion · 1.2</a><a href="#kapitel-16"><span>16</span>Schnittfassungen und Abnahme · 1.3</a><a href="#kapitel-17"><span>17</span>Mehrspurmontage und Tonmischung · 2.0</a><a href="#kapitel-18"><span>18</span>Bildgestaltung und Sprachen · 2.1</a><a href="#kapitel-19"><span>19</span>Lange Filme rendern · 2.2</a><a href="#kapitel-20"><span>20</span>Master und Schnittübergabe · 2.3</a><a href="#kapitel-21"><span>21</span>Portable Filmprojekte · 3.0</a><a href="#kapitel-22"><span>22</span>Perspektivische Bildbewegung · 3.1</a>
 <a class="statuslink" href="#stand"><span>↳</span>Dokumentstand</a></nav>
 </details></aside>
 <main><span id="artifact-53522d444f432d35385a594b32373158365a5432434b4836435154383636595242" class="anchor"></span>
 <div class="intro">
 <div class="eyebrow">Produktspezifikation <span class="badge">Entwurf</span></div>
-<h1>CineYML <span>1.0–3.0</span></h1>
+<h1>CineYML <span>1.0–3.1</span></h1>
 <p>Vom ersten lokalen Schnitt bis zur Übergabe eines fertigen Films. Jede Version hat einen eigenen, überprüfbaren Funktionsumfang.</p>
 <div class="generator"><a href="CineYML-Implementierungsplan.html">Zum Implementierungsplan ↗</a></div>
 <ol class="flow" aria-label="Produktionsablauf"><li><a href="#cy-03-01">Drehbuch</a></li><li><a href="#cy-04-04">Auftrag</a></li><li><a href="#cy-08-02">Kandidaten</a></li><li><a href="#cy-08-07">Auswahl</a></li><li><a href="#cy-08-08">Freigabe</a></li><li><a href="#cy-10-04">Film</a></li></ol>
@@ -191,10 +191,10 @@ h1 span{white-space:nowrap}
     <div><label for="version">Umfang bis einschließlich</label>
     <a href="#sr-block-1yjevpadecxzmcqtxs2sf5d145">Versionsübersicht</a></div>
     <select id="version" aria-controls="kapitelansicht">
-    <option value="">Alle Versionen</option><option value="1.0" data-info="Aus Standbildern entsteht eine MP4-Vorschau mit Kamera, Übergängen und Ton. Mit eigenem Material lässt sich auch der vollständige Film schneiden.">1.0 · Animatic und lokaler Schnitt</option><option value="1.1" data-info="Das Team erzeugt Varianten mit Kling und ElevenLabs, vergleicht Takes und begrenzt die Kosten. Für lokale Klänge ist Csound vorgesehen.">1.1 · Medien erzeugen und auswählen</option><option value="1.2" data-info="Film-Bibel und Regieangaben halten die Anschlüsse fest. Das Team sichtet einzelne Abschnitte mit vorläufigem Ton in kleiner Auflösung.">1.2 · Regie und Vorproduktion</option><option value="1.3" data-info="Kinofassung und Trailer verwenden dasselbe Material. Das Team kommentiert einzelne Stellen und kann eine freigegebene Fassung unverändert wiederherstellen.">1.3 · Schnittfassungen und Abnahme</option><option value="2.0" data-info="Mehrere Bild- und Tonspuren laufen unabhängig. Musik reicht über Schnitte hinweg, Geräusche folgen der Handlung und die Mischung lässt sich in Gruppen ausgeben.">2.0 · Mehrspurmontage und Tonmischung</option><option value="2.1" data-info="Die Redaktion gestaltet Bildlook, Masken, Tempo, Vor- und Abspann und liefert mehrere Untertitelsprachen.">2.1 · Bildgestaltung und Sprachen</option><option value="2.2" data-info="Bei einer Änderung berechnet CineYML nur die betroffenen Abschnitte neu. Ein abgebrochener Export lässt sich fortsetzen und unabhängige Abschnitte lassen sich parallel rendern.">2.2 · Lange Filme rendern</option><option value="2.3" data-info="Für die Abgabe entstehen ein hochwertiges Master, getrennte Tonmischungen und eine Schnittliste für die Weiterarbeit mit anderer Software.">2.3 · Master und Schnittübergabe</option><option value="3.0" data-info="Ein Film verweist auf Medien nach Inhalt. SSH-Speicher, Belege, Bewegungsfelder, Effekte und schnelle Vorschauen lassen sich über die CLI steuern.">3.0 · Portable Filmprojekte</option></select>
+    <option value="">Alle Versionen</option><option value="1.0" data-info="Aus Standbildern entsteht eine MP4-Vorschau mit Kamera, Übergängen und Ton. Mit eigenem Material lässt sich auch der vollständige Film schneiden.">1.0 · Animatic und lokaler Schnitt</option><option value="1.1" data-info="Das Team erzeugt Varianten mit Kling und ElevenLabs, vergleicht Takes und begrenzt die Kosten. Für lokale Klänge ist Csound vorgesehen.">1.1 · Medien erzeugen und auswählen</option><option value="1.2" data-info="Film-Bibel und Regieangaben halten die Anschlüsse fest. Das Team sichtet einzelne Abschnitte mit vorläufigem Ton in kleiner Auflösung.">1.2 · Regie und Vorproduktion</option><option value="1.3" data-info="Kinofassung und Trailer verwenden dasselbe Material. Das Team kommentiert einzelne Stellen und kann eine freigegebene Fassung unverändert wiederherstellen.">1.3 · Schnittfassungen und Abnahme</option><option value="2.0" data-info="Mehrere Bild- und Tonspuren laufen unabhängig. Musik reicht über Schnitte hinweg, Geräusche folgen der Handlung und die Mischung lässt sich in Gruppen ausgeben.">2.0 · Mehrspurmontage und Tonmischung</option><option value="2.1" data-info="Die Redaktion gestaltet Bildlook, Masken, Tempo, Vor- und Abspann und liefert mehrere Untertitelsprachen.">2.1 · Bildgestaltung und Sprachen</option><option value="2.2" data-info="Bei einer Änderung berechnet CineYML nur die betroffenen Abschnitte neu. Ein abgebrochener Export lässt sich fortsetzen und unabhängige Abschnitte lassen sich parallel rendern.">2.2 · Lange Filme rendern</option><option value="2.3" data-info="Für die Abgabe entstehen ein hochwertiges Master, getrennte Tonmischungen und eine Schnittliste für die Weiterarbeit mit anderer Software.">2.3 · Master und Schnittübergabe</option><option value="3.0" data-info="Ein Film verweist auf Medien nach Inhalt. SSH-Speicher, Belege, Bewegungsfelder, Effekte und schnelle Vorschauen lassen sich über die CLI steuern.">3.0 · Portable Filmprojekte</option><option value="3.1" data-info="Bilder und Videos lassen sich als Fläche drehen, verschieben und mit vier Zielecken in eine Szene einsetzen.">3.1 · Perspektivische Bildbewegung</option></select>
     <p id="versionsinfo" role="status" hidden></p>
     </div>
-<div class="stats" aria-live="polite"><a href="#kapitel-01">21 Kapitel</a><a href="#cy-01-01">189 Anforderungen</a><a href="#ak-01">60 Abnahmefälle</a><a href="#ak-14">25 ergänzende Prüffälle</a></div>
+<div class="stats" aria-live="polite"><a href="#kapitel-01">22 Kapitel</a><a href="#cy-01-01">193 Anforderungen</a><a href="#ak-01">64 Abnahmefälle</a><a href="#ak-14">25 ergänzende Prüffälle</a></div>
 </div>
 <div id="kapitelansicht"><section id="kapitel-01" aria-labelledby="titel-1">
         <div class="opening"><span id="artifact-53522d5345432d3454304559574858374d4356384353564246384d37574258444a" class="anchor"></span><h2 id="titel-1" data-search="01 · Vom Drehbuch zum Film"><span>01</span>Vom Drehbuch zum Film</h2>
@@ -265,6 +265,8 @@ h1 span{white-space:nowrap}
 <li><p><strong>2.3 · Master und Schnittübergabe</strong> Für die Abgabe entstehen ein hochwertiges Master, getrennte Tonmischungen und eine Schnittliste für die Weiterarbeit mit anderer Software.</p>
 </li>
 <li><p><strong>3.0 · Portable Filmprojekte</strong> Ein Film verweist auf Medien nach Inhalt. SSH-Speicher, Belege, Bewegungsfelder, Effekte und schnelle Vorschauen lassen sich über die CLI steuern.</p>
+</li>
+<li><p><strong>3.1 · Perspektivische Bildbewegung</strong> Bilder und Videos lassen sich als Fläche drehen, verschieben und mit vier Zielecken in eine Szene einsetzen.</p>
 </li>
 </ul>
 <p><strong>Geltung ab 3.0.</strong> Kapitel 21 ersetzt die bisherigen Regeln für lokale Medienpfade, automatische Qualitätsprüfungen und feste Kodierung. Die vorigen Kapitel dokumentieren die jeweiligen früheren Stände und die Eingaben der Migration. Alle übrigen Regeln gelten fort.</p></div><details class="example" data-since="1.0" data-search="Ein Animatic aus zwei Standbildern" id="sr-block-18xramkzm3dgzfc83exs6wypbz">
@@ -2888,13 +2890,80 @@ cineyml storyboard --html --layout mobile
     <div class="trace"><span>Anforderung</span> <a href="#cy-21-28" title="Storyboard mit der gleichen Layoutwahl exportieren">CY-21.28</a></div>
     </article>
         <a class="toplink" href="#anfang">Zur Übersicht ↑</a>
+        </section><section id="kapitel-22" aria-labelledby="titel-22">
+        <div class="opening"><span id="artifact-53522d5345432d325148453437324457595354484343534134514658585a563147" class="anchor"></span><h2 id="titel-22" data-search="22 · Perspektivische Bildbewegung · 3.1"><span>22</span>Perspektivische Bildbewegung · 3.1</h2>
+        <details class="example short" data-since="3.1" data-search="Ein Bild im Raum bewegen" id="sr-block-3q1m0qwmhytvjeadyzzcn9v0ww">
+        <summary><span class="lang">YAML / BASH</span> Ein Bild im Raum bewegen</summary>
+        <span id="artifact-53522d424c4f434b2d3351314d3051574d485954564a454144595a5a434e3956305757" class="anchor"></span><div class="inside"><p><strong>Anwendung.</strong> Eine Tafel dreht sich zum Betrachter. Die Illustration des Animatics und der spätere Videoclip verwenden dieselbe Bewegung. Die Projektion bildet eine Ebene ab. Sie rekonstruiert keine verdeckten Bildteile. Das Filmformat bleibt 2.0.</p>
+<p><strong>Beispiel für eine Einstellung.</strong> Die rechte Kante weicht zurück. Die Angaben beziehen sich auf die Zeichenfläche nach Einpassen und Beschnitt.</p>
+<pre><code>homography:
+  keyframes:
+    - time: 0
+      pose: {}
+    - time: 2
+      pose: {yaw: 30, roll: -4, x: -0.05, scale: 0.8}
+</code></pre>
+<p><strong>Einzelbild prüfen.</strong> Bei 24 Bildern je Sekunde zeigt der folgende Aufruf die Abbildung nach einer Sekunde.</p>
+<pre><code>cineyml inspect homography --shot panel --frame 24 --json
+cineyml inspect homography --shot panel --all-frames
+</code></pre></div></details></div>
+        <span id="artifact-53522d424c4f434b2d355a443750383841375658474a47344133383450543858574a47" class="anchor"></span><article class="entry must" data-since="3.1" id="cy-22-01" data-search="CY-22.01 · Vier Ecken und räumliche Lage festlegen">
+    <span id="artifact-53522d5245512d3057483533395659514b31415652593634355037394248585145" class="anchor"></span>
+    <div class="entryline"><a href="#cy-22-01" class="key">CY-22.01</a><span class="force">Muss</span><span class="since">ab 3.1</span></div>
+    <h3>Vier Ecken und räumliche Lage festlegen</h3>
+    <p>Das optionale Feld homography einer Einstellung oder Videoebene enthält genau eine Angabe aus corners, pose oder keyframes. Vier Zielecken stehen in Quellreihenfolge links oben, rechts oben, rechts unten, links unten. Die Zeichenfläche reicht von 0 bis 1 nach rechts und unten. Die Mitte von Pixel (i, j) hat die Position ((i + 0,5) / Breite, (j + 0,5) / Höhe). Punkte außerhalb sind erlaubt. Eine homogene 3×3-Matrix bildet die Einheitsecken auf die Zielecken ab. Bei pose sind x und y Verschiebungen als Anteil der Breite und Höhe. pivot ist ein normierter Drehpunkt, standardmäßig in der Mitte. Nach gleichförmiger Skalierung um den Drehpunkt folgen pitch um die Querachse, yaw um die Hochachse und roll in der Bildebene, jeweils in Grad. Positive Werte bewegen unten und rechts in die Tiefe und drehen im Uhrzeigersinn. distance ist der positive Kameraabstand in Bildbreiten. Projiziert wird unter Berücksichtigung des Seitenverhältnisses um den Drehpunkt. Anschließend wird verschoben. Vorgaben sind Abstand 2, Maßstab 1 und sonst null.</p>
+    <div class="trace"><span>Prüffall</span> <a href="#ak-86" title="Vier Ecken und räumliche Lage festlegen prüfen">AK-86</a></div>
+    </article><article class="entry must" data-since="3.1" id="cy-22-02" data-search="CY-22.02 · Bewegung und Prüfung an die Einstellung binden">
+    <span id="artifact-53522d5245512d325a435a3752565a4b345a344b50394a455637584b534a354b37" class="anchor"></span>
+    <div class="entryline"><a href="#cy-22-02" class="key">CY-22.02</a><span class="force">Muss</span><span class="since">ab 3.1</span></div>
+    <h3>Bewegung und Prüfung an die Einstellung binden</h3>
+    <p>Eine Folge streng aufsteigender lokaler Zeiten verwendet durchgehend Ecken oder durchgehend räumliche Parameter. Sekunden, Frame und Zeitcode gelten ab dem ersten Ausgabebild der Einstellung oder Ebene. Vor und nach der Folge gilt der jeweilige Endwert. interpolation ist linear. Ecken oder Parameter werden vor der Projektion interpoliert. Die Matrix wird pro Bild neu bestimmt. Ein Wechsel der Quelle, ein Quellbeschnitt, das Tempo und die Auswahl des Renderbereichs verschieben diese Uhr nicht. Ungültige Zwischenlagen, Kameradurchgang und numerisch unsichere Abbildungen mit Kennung und Zeitpunkt melden. Die Struktur und Stützpunkte sind immer zu prüfen. Eine vollständige Bildfolge wird nur auf Anforderung vorab geprüft. Kein ungültiges Bild darf eine vorhandene Ausgabe ersetzen.</p>
+    <div class="trace"><span>Prüffall</span> <a href="#ak-87" title="Bewegung und Prüfung an die Einstellung binden prüfen">AK-87</a></div>
+    </article><article class="entry must" data-since="3.1" id="cy-22-03" data-search="CY-22.03 · Transparenz, Schnitt und Ton erhalten">
+    <span id="artifact-53522d5245512d3354514a475a32594b464832303235544d33445831574647524a" class="anchor"></span>
+    <div class="entryline"><a href="#cy-22-03" class="key">CY-22.03</a><span class="force">Muss</span><span class="since">ab 3.1</span></div>
+    <h3>Transparenz, Schnitt und Ton erhalten</h3>
+    <p>Standbilder und Videos aus Medien, Entwürfen und freigegebenen Varianten verwenden dieselbe Projektion. Auf Quellkorrektur, Einpassen, Beschnitt und vorhandene Kamerabewegung mit Wackeln folgt die Homographie. Der freie Grund der Einstellung ist schwarz oder die explizite Farbe fill. Zusätzliche Ebenen erhalten nach eigenen Effekten, Deckkraft und Maske ihre eigene Projektion mit transparentem Rand vor dem Einsetzen. Überstehende Pixel abschneiden. Die Projektion beider Seiten erfolgt vor der Überblendung. Abschließende Texte bleiben im Bildschirmraum. Bildfolge, Tonpositionen und Abtastrate bleiben erhalten. Ohne Transformation bleibt der bisherige Pfad bestehen. Vorschau, Animatic, Ausschnitt, Cache, Wiederanlauf und Endfassung haben dieselbe Geometrie im jeweiligen Maßstab.</p>
+    <div class="trace"><span>Prüffall</span> <a href="#ak-88" title="Transparenz, Schnitt und Ton erhalten prüfen">AK-88</a></div>
+    </article><article class="entry must" data-since="3.1" id="cy-22-04" data-search="CY-22.04 · Homographien bearbeiten und ohne Rendern auslesen">
+    <span id="artifact-53522d5245512d3234505648524759534331535048484e39535235413247534136" class="anchor"></span>
+    <div class="entryline"><a href="#cy-22-04" class="key">CY-22.04</a><span class="force">Muss</span><span class="since">ab 3.1</span></div>
+    <h3>Homographien bearbeiten und ohne Rendern auslesen</h3>
+    <p>edit get shot und edit set shot lesen und schreiben homography einschließlich YAML über die Standardeingabe, Probelauf und JSON. inspect homography --shot ID zeigt ohne Rendern Zielecken, lokale Bildzeit und normierte Matrix für --frame N, standardmäßig Bild 0. --all-frames prüft die gesamte Einstellung auf Wunsch und meldet das Ergebnis kompakt. Schnittfassung oder eingefrorene Freigabe und eindeutige Vorkommen berücksichtigen. Text, JSON und Fehler sind englisch. README und Hilfe erklären Befehle und Beispiele. Eine Änderung der Projektion berücksichtigt betroffene Bildabschnitte im Cache. Freigabe und Quellenpaket erhalten die jeweiligen Werte unabhängig vom Arbeitsstand.</p>
+    <div class="trace"><span>Prüffall</span> <a href="#ak-89" title="Homographien bearbeiten und ohne Rendern auslesen prüfen">AK-89</a></div>
+    </article><span id="artifact-53522d424c4f434b2d35374b4b5a365834484a43345333453958474742483432345933" class="anchor"></span><article class="entry acceptance" data-since="3.1" id="ak-86" data-search="AK-86 · Vier Ecken und räumliche Lage festlegen prüfen">
+    <span id="artifact-53522d544553542d36315a444839584d4a5356414d33314b434248484d4744343147" class="anchor"></span>
+    <div class="entryline"><a href="#ak-86" class="key">AK-86</a><span class="force">Abnahmefall</span><span class="since">ab 3.1</span></div>
+    <h3>Vier Ecken und räumliche Lage festlegen prüfen</h3>
+    <p>Die Einheitsmatrix und vier asymmetrische Zielpunkte auf einer breiten Zeichenfläche nachrechnen. Mit positivem yaw verkürzt sich die rechte Kante. Drehpunkt, Translation, Overscan und nichtquadratische Ein- und Ausgabe prüfen. Gemischte Modi, ungültige Zahlen, unzulässige Skalen, kollabierte, gespiegelte oder sich kreuzende Flächen ablehnen.</p>
+    <div class="trace"><span>Anforderung</span> <a href="#cy-22-01" title="Vier Ecken und räumliche Lage festlegen">CY-22.01</a></div>
+    </article><article class="entry acceptance" data-since="3.1" id="ak-87" data-search="AK-87 · Bewegung und Prüfung an die Einstellung binden prüfen">
+    <span id="artifact-53522d544553542d373550485938584e314b303041335150504b4b575a4e58313743" class="anchor"></span>
+    <div class="entryline"><a href="#ak-87" class="key">AK-87</a><span class="force">Abnahmefall</span><span class="since">ab 3.1</span></div>
+    <h3>Bewegung und Prüfung an die Einstellung binden prüfen</h3>
+    <p>Erstes, mittleres und letztes Bild sowie Haltezeiten und Bruchteile bei versetztem Beginn prüfen. Zwei gültige Eckensätze mit ungültiger Zwischenlage und eine durch die Kamera wandernde Ebene müssen scheitern. Falsche Zeiten, Feldnamen und leere Listen ablehnen. Nach einem Fehler bleiben Quelle, bisherige Ausgabe und bearbeitetes Dokument geschützt.</p>
+    <div class="trace"><span>Anforderung</span> <a href="#cy-22-02" title="Bewegung und Prüfung an die Einstellung binden">CY-22.02</a></div>
+    </article><article class="entry acceptance" data-since="3.1" id="ak-88" data-search="AK-88 · Transparenz, Schnitt und Ton erhalten prüfen">
+    <span id="artifact-53522d544553542d353833514d433456593154354652463356524e565a4436395a39" class="anchor"></span>
+    <div class="entryline"><a href="#ak-88" class="key">AK-88</a><span class="force">Abnahmefall</span><span class="since">ab 3.1</span></div>
+    <h3>Transparenz, Schnitt und Ton erhalten prüfen</h3>
+    <p>Ein markiertes Raster und bewegtes asymmetrisches Motiv auf höchstens zwei Pixel Rundungsabweichung prüfen. Geraden, transparente Kanten, Hintergrundfarbe, Ebenenmaske, Wackeln und Kreuzblende vergleichen. Bei stillstehender Ebene bleibt die Bewegung innerhalb des Videos sichtbar. Bildmarke und Tonimpuls bleiben synchron. Identität mit dem bisherigen Weg vergleichen. Einzelfassung, Ausschnitt und verkleinerte Vorschau mit dem Vollfilm abgleichen und den verlustfreien Cache wiederverwenden.</p>
+    <div class="trace"><span>Anforderung</span> <a href="#cy-22-03" title="Transparenz, Schnitt und Ton erhalten">CY-22.03</a></div>
+    </article><article class="entry acceptance" data-since="3.1" id="ak-89" data-search="AK-89 · Homographien bearbeiten und ohne Rendern auslesen prüfen">
+    <span id="artifact-53522d544553542d3131444e5137575959355934374b4e414730534a453953395035" class="anchor"></span>
+    <div class="entryline"><a href="#ak-89" class="key">AK-89</a><span class="force">Abnahmefall</span><span class="since">ab 3.1</span></div>
+    <h3>Homographien bearbeiten und ohne Rendern auslesen prüfen</h3>
+    <p>Bearbeiten über stdin, Auslesen und Probelauf vergleichen. Unbekannte Einstellung, ungültiger Bildindex und fehlerhafte Projektion ergeben verwertbare Diagnosen. CLI-Hilfe und README müssen zusammenpassen. Die Matrix einer Freigabe nach Bearbeitung erneut lesen. Nach Paketexport und Import die Einstellungen vergleichen. Ein geänderter Bildabschnitt darf seinen alten Cache nicht verwenden.</p>
+    <div class="trace"><span>Anforderung</span> <a href="#cy-22-04" title="Homographien bearbeiten und ohne Rendern auslesen">CY-22.04</a></div>
+    </article>
+        <a class="toplink" href="#anfang">Zur Übersicht ↑</a>
         </section></div>
 <footer id="stand">
 <h2>Dokumentstand</h2>
 <p>Für CineYML ist allein das SpecRoad-Projekt maßgeblich. Änderungen an dieser HTML-Datei werden beim nächsten Export überschrieben.</p>
 <dl><dt>Fachlicher Stand</dt><dd>24.12.2026 · Entwurf</dd>
-<dt>SpecRoad-Dokument</dt><dd>SR-DOC-58ZYK271X6ZT2CKH6CQT866YRB · Revision 4</dd>
-<dt>Modell · SHA-256</dt><dd>d174abfd35ef69dc3e9524aab21890a7ae3d33f74878a222f80d5fa4c8801d7f</dd></dl>
+<dt>SpecRoad-Dokument</dt><dd>SR-DOC-58ZYK271X6ZT2CKH6CQT866YRB · Revision 5</dd>
+<dt>Modell · SHA-256</dt><dd>fcd787fab7f2d77ff97ab6ba4620dedc24b9ecf303628262f7db8d23d5375175</dd></dl>
 <p class="generator"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAHyUlEQVR4nO2dX2xTVRzHf3db3BSEGsDpIG5g0PHgVgETSTB2BhUW47pXMKELPGhM3OaLI+HPFBOWqGwjJiRKsu0BEp62GQNBjB1iAkaBDh8cJIyO8EcEoWMMELfV873dKbe3t+257bnbvV0/ybKtvV3aT39/zjm396yAkuGurqGJsIcUclNYcROFXTQjUEKkhAMUpgDlKX0UONSb8EjDW93veCg83sH+QBnlgKUgKfl1FPi+L/4uPZXVTFzYRzniUZRO6j9UF3NTzAGV1WeYPDflSIyiBJjEl/mvedE7IpGXk5cKOIKrSSIRiJo3Me6nHOLk5VehJkYiEA0jhzkmnbEByjovTVA3ZcjrK18iuzF8d5QCA4NkGXlUW0ATiofppHTwvFJB9etryPvGKrIrPT+doLrtrRQauUvSYe4KmDzTjcP15Gzq+KzR1uI4eI5lJU9T1eYtFkgMuxWqqL5tZoYBef59u8hd/jw5icDABQskKiEmcJ2p/PXva1FTV8/Q1esUvPo3TTeuJ2dR5YtLDO+zQmKBmYN9NWvi5PWfG6SGL76hvt/Okh3A88ObbASyBtkjU2KemYPRMLRAnmdTk23kicAlohTJQFhgWUlxXN3zNuy0prtJ5Njvf1DXdz/G3CZTorjAhcUxvyP6gqzuOQHftt2WSRQW6NYV5j72zjoJqyQKC0R302L31DXCCommmkg2IFti1gnUz30xR9/47hr1O//q6D2qjgm1pCvR1DjQCaC0DI+M0lxNyenc+bHQYyGxu3UrGyc2kShZmcKduhQ1Awbi7vIlwsdnpcDmvfvV8V+6eFZWCB+bdSkMkMaeTZ+oU09MAFIJwWpNacmjca5+xJGMrBTI6ezlqbw/6XHNH2ygHe9voHSYccMY2WRVBLqemKDK5/6N/n5s4HGymqwQ6Fl2n+rfDJF3RfzsqOfUbGo/6qK+P62R6WiBiLiOzdcNxXFwH77ajjxFjQfmk2wcKxDy/Fsuk1uTssloePs2e8w41e0rJpk4tokg8kTlcXyv3aG2DTdIJo4UiJqXLG2TUf9WiMrmj5EsHClwR80tyoTm2n9IFo6rgah9nmX3KBNqlo+SLBwXge5Sc3XPCDQTGX8HOC4Cy+b/RzJAJMvAcQI7j89RvzIB8kL35CRf1i4moNNiWoehjqf8vnob0rb39Cxq7p6XE6gHwmqW31VlYZiDOqcF8+LaPc9Kn9I5WiCkbVx9Rx0T8kH1pz3zKHCpkM08QqrE4Xv55LVAHMeRAiHNt3okOpzp+mWOKg6zkx3eR2O83tOzyfdtsbR0NcIxAlH4MYvAdIx3YohDPXPNGlfl8bRF1PnYnLfnlPjKcrrYXiAXx1NSS+m8MTXiIJXTz9LX215CwZtT89JsK9BIHCKrYXJJqtl7K25Ggohs2L/A0pTVY0uB6KJISe2gWVvPILZUN6Bu/8GlyptqbCXQaIGURx0fPON+bcoCrPFlOrhOF9sI9K4YjWkEHD8bfmBZ3mgB1eohigi2EGgUVRxEI1IaTUEvz9OykAJDhTSdSK+2EIFoEgED4TM7L8XJQzOoalkUPaumrp7YUB6QGoG8+INUdQnHdn90LS5lGw8sYCeAIlddeIdK6OJXwZhj7CQPSItARBOEcCCydf1Nw2MRcf6my3FiaveUROXxmmdneUBKBOLFdtdfjYsmozNhkMejlKMXk+iMG7qxneQBKRHYuv5GwjNkEIY6Byki8gAiWf/3pnOokoyMIxAzhUQdlAMZkGi0mnxRN+XCaUf9DAN10Y7yQEYC0QgQfSIkWoqHXH/TleinBjDL0IKOzOuiHUlboKswFNM0MgF1EqkdYumsBcMYTN/sTNo18MFYEQ1JXvHQNiG+qmJ30hc4XkSeXYvUFyobvp43lasq6ZLRM8QLtEIi5rd2G64kIuO3mEtEsZcBOu50Lg6YRUoRg0Re7HG+Il2w5mfnjmuE1C6QiUSUAbt3XCOkL2elI9FJTUOPJc8YEpGOothxjiuKZW85JIp0ZzQfu07TRBAWGDgXexVkqqt/kI4YCA/rZhdaIHg6TgTp0b8WMxeTCwvUX96Py0ZTXZSHZXistCSSaIe6h9eg37YqeEV8KwPhJoLrcLE3jPaasjMHv1Z37NC/Y/3nB9Utl9THsdqGGqdfxlI/w6Kpe9hhqPIF8askZeBh4vTbuET2vxEXaGrjHbzI7tZtQsfimlvtdihY9uIrN1gkwOCbgyjAm2EH9M87Ffn0zNJG9r1I5OCBi5dp6Bo7b1uVes8sr+dVOnjkZwqNRE4wnbxQRIsXjNFitvS/9suF0dSNbCXVQq45cvZxyYS67bujmSOEQsP5VLx0LfuxTPQxaCZI0VUV5Ukvjy8qfExNkYNHjtODhw/V23rY0ObkYJH68TPO3q0fGm4lNZUgbWsbPzcnL8Kv2HysjShcT2kQ2YxnSdyWKFp6/CcS7uGHN6DhvRqaLlC70TDS3/9GaZe2AeOMJC+/KrKHauW6IIWplHKIo9AQ9R8ui1RyJd9HOcwx6Swywv3rfJA1k8Xsp9w2yGJ0Uf+hNvyg34g7QOFwJeVIjKL0M3nRQIudR0Xu6KIciejSygPxE9Gzh33qJtMokjkiwAWcwE3cXclQhzjqNsnuyL/EoLk0E2AzDPVfYZASoLxwHwUO9yQ69H9SB1xd0fcWIQAAAABJRU5ErkJggg==" alt="" width="22" height="22">Lesefassung erzeugt mit SpecRoad 1.2.1</p>
 <a class="toplink" href="#anfang">Zur Übersicht ↑</a></footer>
 </main></div>

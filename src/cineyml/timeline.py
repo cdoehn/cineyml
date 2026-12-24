@@ -140,6 +140,7 @@ def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot:
             "description",
             "motion",
             "shake",
+            "homography",
             "transition",
             "audio_transition",
             "ambience",

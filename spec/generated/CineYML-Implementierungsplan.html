@@ -2,8 +2,8 @@
 <html lang="de-DE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lXp3AggMl4mRsmn+5beH6PJ2H7Wtv4GegRMHV3uqRhk='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="generator" content="SpecRoad 1.2.1 · CineYML">
-<meta name="specroad-model-sha256" content="d174abfd35ef69dc3e9524aab21890a7ae3d33f74878a222f80d5fa4c8801d7f">
-<title>CineYML 1.0 bis 3.0 – Implementierungsplan · Entwurf</title><style>:root{
+<meta name="specroad-model-sha256" content="fcd787fab7f2d77ff97ab6ba4620dedc24b9ecf303628262f7db8d23d5375175">
+<title>CineYML 1.0 bis 3.1 – Implementierungsplan · Entwurf</title><style>:root{
   --paper:#fdfdfb;--ink:#172a2c;--text:#2c4144;--sub:#576c6d;--rule:#d8e2df;--sea:#00695e;--pale:#e5f3ed;--aqua:#9de4cf;--orange:#ac5216;
   --mono:"JetBrains Mono","Cascadia Mono",ui-monospace,monospace;--bar:4rem;--width:77rem;
   font:100%/1.6 "Lato","Segoe UI",system-ui,sans-serif;color:var(--text);background:var(--paper);
@@ -204,17 +204,17 @@ nav a{padding:.68rem}
 <header><div class="bar"><a class="brand" href="#anfang">CineYML <span>Implementierungsplan</span></a>
 <a class="spec" href="CineYML.html">Zur Spezifikation ↗</a></div></header>
 <div class="layout"><aside><details id="menue" open>
-<summary data-count="9 Versionen">Inhalt</summary>
-<nav aria-label="Produktversionen"><a href="#p-1-0"><span>1.0</span>Animatic und lokaler Filmschnitt</a><a href="#p-1-1"><span>1.1</span>Medien erzeugen und Kosten kontrollieren</a><a href="#p-1-2"><span>1.2</span>Regie und Vorproduktion</a><a href="#p-1-3"><span>1.3</span>Schnittfassungen und Abnahme</a><a href="#p-2-0"><span>2.0</span>Mehrspurmontage und Tonmischung</a><a href="#p-2-1"><span>2.1</span>Bildgestaltung, Tempo und Sprachen</a><a href="#p-2-2"><span>2.2</span>Lange Filme berechnen und fortsetzen</a><a href="#p-2-3"><span>2.3</span>Master und Schnittübergabe</a><a href="#p-3-0"><span>3.0</span>Portable Medien und Postproduktion</a>
+<summary data-count="10 Versionen">Inhalt</summary>
+<nav aria-label="Produktversionen"><a href="#p-1-0"><span>1.0</span>Animatic und lokaler Filmschnitt</a><a href="#p-1-1"><span>1.1</span>Medien erzeugen und Kosten kontrollieren</a><a href="#p-1-2"><span>1.2</span>Regie und Vorproduktion</a><a href="#p-1-3"><span>1.3</span>Schnittfassungen und Abnahme</a><a href="#p-2-0"><span>2.0</span>Mehrspurmontage und Tonmischung</a><a href="#p-2-1"><span>2.1</span>Bildgestaltung, Tempo und Sprachen</a><a href="#p-2-2"><span>2.2</span>Lange Filme berechnen und fortsetzen</a><a href="#p-2-3"><span>2.3</span>Master und Schnittübergabe</a><a href="#p-3-0"><span>3.0</span>Portable Medien und Postproduktion</a><a href="#p-3-1"><span>3.1</span>Perspektivische Bildbewegung</a>
 <a class="statuslink" href="#stand"><span>↳</span>Planstand</a></nav></details></aside>
 <main id="plan"><div class="intro">
-<div class="eyebrow">CineYML · 1.0 bis 3.0 <span class="badge">Entwurf</span></div>
+<div class="eyebrow">CineYML · 1.0 bis 3.1 <span class="badge">Entwurf</span></div>
 <h1>Implementierungsplan</h1>
 <p>Zuerst entsteht ein lokal nutzbarer Filmschnitt. Die Bahnhofsszene begleitet die Entwicklung vom leeren Projekt über das Storyboard bis zur fertigen MP4. Spätere Versionen verwenden denselben Film als Vergleich und erweitern ihn bis zur Übergabe an die Postproduktion.</p>
-<div class="totals"><span><b>84</b> Schritte</span><span><b>4</b> davon optional</span>
-<span><b>189</b> Anforderungen</span><span><b>85</b> Prüffälle</span></div>
-<div class="meter"><progress value="80" max="80" aria-label="Fortschritt"></progress>
-80 von 80 regulären Schritten erledigt</div></div>
+<div class="totals"><span><b>88</b> Schritte</span><span><b>4</b> davon optional</span>
+<span><b>193</b> Anforderungen</span><span><b>89</b> Prüffälle</span></div>
+<div class="meter"><progress value="84" max="84" aria-label="Fortschritt"></progress>
+84 von 84 regulären Schritten erledigt</div></div>
 <div id="weg"><h2>Zwischenstände für 1.0</h2>
 <ol><li><a href="#p-1-0-04" title="Medien auch vor dem ersten Git-Commit ausschließen">1.0-04</a> <span>Ein neues Filmprojekt lässt sich anlegen, prüfen und ohne Medien versionieren.</span></li><li><a href="#p-1-0-09" title="Auswahl, Freigabe und Integrität absichern">1.0-09</a> <span>Das Team kann Material importieren, sichten und mit nachvollziehbaren Entscheidungen freigeben.</span></li><li><a href="#p-1-0-10" title="Das Storyboard mit den wirksamen Quellen anzeigen">1.0-10</a> <span>Der Schnitt ist als Text prüfbar, auch bevor alle Bilder fertig sind.</span></li><li><a href="#p-1-0-12" title="Den ersten lokalen Film sicher als MP4 ausgeben">1.0-12</a> <span>Erste abspielbare MP4 aus lokalen Quellen mit harten Schnitten und stiller Tonspur.</span></li><li><a href="#p-1-0-15" title="Die Bahnhofsszene als Animatic und Film ausgeben">1.0-15</a> <span>Der erste vollständige Animatic kann mit extern erstellten Bildern über Codex oder von Hand geschnitten werden.</span></li><li><a href="#p-1-0-17" title="Den ersten Film offline abnehmen">1.0-17</a> <span>Abnahme 1.0</span></li></ol>
 <details class="example"><summary>Arbeitsweise und Abnahme</summary>
@@ -1014,11 +1014,51 @@ nav a{padding:.68rem}
         <p class="modules">Vorgesehene Bereiche · <code>output.board · output.destination · cli · tests</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-21-28" title="Storyboard mit der gleichen Layoutwahl exportieren">CY-21.28</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-85" title="Storyboard auf großem und kleinem Bildschirm vergleichen">AK-85</a></div>
+        </article><a class="toplink" href="#anfang">Zur Übersicht ↑</a></section><section id="p-3-1"><div class="opening">
+        <h2><span>3.1</span>Perspektivische Bildbewegung</h2><p>Die vier Aufgaben zu GitHub #12 in Reihenfolge bearbeiten. Auf Blade mit synthetischen Testquellen prüfen und nach grüner CI auf dev denselben Stand auf main prüfen. Anschließend die Pakete und die signierte Ubuntu-Ausgabe prüfen.</p>
+        <p class="goal"><strong>Versionsziel</strong> AK-86 bis AK-89, bisherige Regressionen, strikte Prüfung mit SpecRoad 1.2.1, installierte englische Hilfe, README und beide Lesefassungen abgleichen.</p>
+        <p class="modules">4 von 4 regulären Schritten erledigt · 0 optional</p></div>
+        <article class="entry must" id="p-3-1-01" data-terms="Vier Ecken und räumliche Lage festlegen Vier Ecken und räumliche Lage festlegen prüfen">
+        <div class="entryline"><a href="#p-3-1-01">3.1-01</a>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
+        <h3>Vier Ecken und räumliche Lage festlegen</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-3-0-28" title="Storyboard mit der gleichen Layoutwahl exportieren">3.0-28</a></div>
+        <p>Die optionale Abbildung mit Seitenverhältnis, vier Ecken, Lage, Projektion und normierter Matrix modellieren. Die Orientierung an unabhängigen Punkten prüfen.</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Die Einheitsmatrix und vier asymmetrische Zielpunkte auf einer breiten Zeichenfläche nachrechnen. Mit positivem yaw verkürzt sich die rechte Kante. Drehpunkt, Translation, Overscan und nichtquadratische Ein- und Ausgabe prüfen. Gemischte Modi, ungültige Zahlen, unzulässige Skalen, kollabierte, gespiegelte oder sich kreuzende Flächen ablehnen.</li></ul></div><p class="note">GitHub #12 · W umfasst den genannten Nutzpfad. R behandelt die aufgeführten Grenzen und Fehler. C wiederholt beide Prüfungen samt Regressionen.</p><p class="note">src/cineyml/homography.py und src/cineyml/cut.py · Geometry in tests/test_homography.py vergleicht Einheitsecken, Projektionszentrum und Gerade unabhängig vom Filter. Gegenproben betreffen auch Skala, Pivot, Faltung und Kamera.</p>
+        <p class="modules">Vorgesehene Bereiche · <code>homography · timeline · cut · tracks</code></p>
+        <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-22-01" title="Vier Ecken und räumliche Lage festlegen">CY-22.01</a></div>
+        <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-86" title="Vier Ecken und räumliche Lage festlegen prüfen">AK-86</a></div>
+        </article><article class="entry must" id="p-3-1-02" data-terms="Bewegung und Prüfung an die Einstellung binden Bewegung und Prüfung an die Einstellung binden prüfen">
+        <div class="entryline"><a href="#p-3-1-02">3.1-02</a>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
+        <h3>Bewegung und Prüfung an die Einstellung binden</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-3-1-01" title="Vier Ecken und räumliche Lage festlegen">3.1-01</a></div>
+        <p>Zeiten in das lokale Bildraster übersetzen und Stützpunkte auswerten. Geometrie auch zwischen gültigen Eckensätzen prüfen. Fehler am betroffenen Ort ausgeben.</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Erstes, mittleres und letztes Bild sowie Haltezeiten und Bruchteile bei versetztem Beginn prüfen. Zwei gültige Eckensätze mit ungültiger Zwischenlage und eine durch die Kamera wandernde Ebene müssen scheitern. Falsche Zeiten, Feldnamen und leere Listen ablehnen. Nach einem Fehler bleiben Quelle, bisherige Ausgabe und bearbeitetes Dokument geschützt.</li></ul></div><p class="note">GitHub #12 · W umfasst den genannten Nutzpfad. R behandelt die aufgeführten Grenzen und Fehler. C wiederholt beide Prüfungen samt Regressionen.</p><p class="note">src/cineyml/homography.py und src/cineyml/timecode.py · Geometry prüft Haltezeiten und eine Faltung zwischen zwei Bildern. Perspective prüft den optionalen Bilddurchlauf und den Erhalt der Ausgabedatei bei ungültiger Zwischenlage.</p>
+        <p class="modules">Vorgesehene Bereiche · <code>homography · timecode · cut</code></p>
+        <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-22-02" title="Bewegung und Prüfung an die Einstellung binden">CY-22.02</a></div>
+        <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-87" title="Bewegung und Prüfung an die Einstellung binden prüfen">AK-87</a></div>
+        </article><article class="entry must" id="p-3-1-03" data-terms="Transparenz, Schnitt und Ton erhalten Transparenz, Schnitt und Ton erhalten prüfen">
+        <div class="entryline"><a href="#p-3-1-03">3.1-03</a>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
+        <h3>Transparenz, Schnitt und Ton erhalten</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-3-1-02" title="Bewegung und Prüfung an die Einstellung binden">3.1-02</a></div>
+        <p>Die Transformation in FFmpeg mit transparentem Rand für beide Quellenarten ausführen. Ebenen und Masken im örtlichen Zeitraster abbilden. Raster, Ton, Effekte und Bereichsrender vergleichen.</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Ein markiertes Raster und bewegtes asymmetrisches Motiv auf höchstens zwei Pixel Rundungsabweichung prüfen. Geraden, transparente Kanten, Hintergrundfarbe, Ebenenmaske, Wackeln und Kreuzblende vergleichen. Bei stillstehender Ebene bleibt die Bewegung innerhalb des Videos sichtbar. Bildmarke und Tonimpuls bleiben synchron. Identität mit dem bisherigen Weg vergleichen. Einzelfassung, Ausschnitt und verkleinerte Vorschau mit dem Vollfilm abgleichen und den verlustfreien Cache wiederverwenden.</li></ul></div><p class="note">GitHub #12 · W umfasst den genannten Nutzpfad. R behandelt die aufgeführten Grenzen und Fehler. C wiederholt beide Prüfungen samt Regressionen.</p><p class="note">src/cineyml/output/perspective.py, src/cineyml/output/pictures.py und src/cineyml/output/dependencies.py · Perspective in tests/test_homography.py vergleicht Markierungen im Vollbild und in halber Auflösung, die Position des Tonimpulses, Überblendung, Masken und wiederaufgenommene Abschnitte.</p>
+        <p class="modules">Vorgesehene Bereiche · <code>output.pictures · output.ffmpeg · output.dependencies · output.sections</code></p>
+        <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-22-03" title="Transparenz, Schnitt und Ton erhalten">CY-22.03</a></div>
+        <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-88" title="Transparenz, Schnitt und Ton erhalten prüfen">AK-88</a></div>
+        </article><article class="entry must" id="p-3-1-04" data-terms="Homographien bearbeiten und ohne Rendern auslesen Homographien bearbeiten und ohne Rendern auslesen prüfen">
+        <div class="entryline"><a href="#p-3-1-04">3.1-04</a>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
+        <h3>Homographien bearbeiten und ohne Rendern auslesen</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-3-1-03" title="Transparenz, Schnitt und Ton erhalten">3.1-03</a></div>
+        <p>Lesen, Probelauf und Änderung über die CLI mit den Prüfbefehlen abgleichen. Dokumentation, Freigaben, Cache und Paketimport prüfen. Abschließend englische Hilfe, README, installierte Pakete und beide Lesefassungen gemeinsam abnehmen.</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Bearbeiten über stdin, Auslesen und Probelauf vergleichen. Unbekannte Einstellung, ungültiger Bildindex und fehlerhafte Projektion ergeben verwertbare Diagnosen. CLI-Hilfe und README müssen zusammenpassen. Die Matrix einer Freigabe nach Bearbeitung erneut lesen. Nach Paketexport und Import die Einstellungen vergleichen. Ein geänderter Bildabschnitt darf seinen alten Cache nicht verwenden.</li></ul></div><p class="note">GitHub #12 · W umfasst den genannten Nutzpfad. R behandelt die aufgeführten Grenzen und Fehler. C wiederholt beide Prüfungen samt Regressionen.</p><p class="note">src/cineyml/projection_cli.py, src/cineyml/help.py und README.md · tests/test_portable.py prüft die Änderung über stdin, getrennte Matrizen von Freigabe und Arbeitsstand sowie die dekodierte Ausgabe nach Archivimport. tests/test_help_pages.py prüft Hilfe und Befehlsübersicht.</p>
+        <p class="modules">Vorgesehene Bereiche · <code>inspection · edit · help · editions · storage.package</code></p>
+        <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-22-04" title="Homographien bearbeiten und ohne Rendern auslesen">CY-22.04</a></div>
+        <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-89" title="Homographien bearbeiten und ohne Rendern auslesen prüfen">AK-89</a></div>
         </article><a class="toplink" href="#anfang">Zur Übersicht ↑</a></section>
 <footer id="stand"><h2>Planstand</h2>
 <p>Der Fortschritt stammt aus dem SpecRoad-Projekt. Die Kennungen öffnen die zugehörigen Regeln und Prüffälle in der <a href="CineYML.html">Produktspezifikation</a>.</p>
 <dl><dt>Quelle · SpecRoad 1.2.1</dt><dd>spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md</dd>
-<dt>Plan · SHA-256</dt><dd>98b3ebc62b14ce404a3c6ad2cb3a91f031297fcdc3d82b415406bd51cb219284</dd><dt>Modell · SHA-256</dt><dd>d174abfd35ef69dc3e9524aab21890a7ae3d33f74878a222f80d5fa4c8801d7f</dd></dl>
+<dt>Plan · SHA-256</dt><dd>2e3a47f3459d19f64ef3f609601ee961c3175900d6c8ba303343a17f030687a1</dd><dt>Modell · SHA-256</dt><dd>fcd787fab7f2d77ff97ab6ba4620dedc24b9ecf303628262f7db8d23d5375175</dd></dl>
 <a class="toplink" href="#anfang">Zur Übersicht ↑</a></footer>
 </main></div><script>(() => {
   const menu = document.getElementById('menue');

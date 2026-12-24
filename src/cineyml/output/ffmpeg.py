@@ -76,6 +76,7 @@ class Graph:
         self.sources = []
         self.filters = set()
         self.graph = []
+        self.planes = []
         self.files = {}
         self.language = None
         self.solo = set()
@@ -130,7 +131,7 @@ class Graph:
                     f"scale={w}:{h}:force_original_aspect_ratio=increase:reset_sar=1",
                     f"crop={w}:{h}:exact=1",
                     "setsar=1",
-                    "format=yuv444p",
+                    "format=yuva444p" if item.projection else "format=yuv444p",
                     "tpad=stop_mode=clone:stop=1",
                     f"fps=fps={fps}:eof_action=pass",
                     f"tpad=stop_mode=clone:stop={frames}",
@@ -156,6 +157,9 @@ class Graph:
         return environment
 
     def run_graph(self, folder, outputs):
+        # Validate animated geometry only for a real encode, never for --dry-run.
+        for plane, first, count in self.planes:
+            plane.check_frames(first, count, self.cut.fps)
         with ExitStack() as stack:
             command = [
                 "ffmpeg",

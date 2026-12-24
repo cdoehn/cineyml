@@ -1,6 +1,6 @@
 # ![CineYML](docs/branding/cineyml-lichtband.jpg)
 
-[![Version 3.0.0](https://img.shields.io/badge/Release-3.0.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v3.0.0)
+[![Version 3.1.0](https://img.shields.io/badge/Release-3.1.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v3.1.0)
 [![Checks on main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Checks on dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
@@ -12,7 +12,9 @@
 
 Tell your agent, “Move the close-up before the wide shot and keep the original audio.” The agent edits the YAML project and runs the CLI. CineYML checks the cut and renders it locally with FFmpeg. Use another agent or edit and run everything yourself. CineYML never starts an agent or calls ChatGPT image generation.
 
-**New in 3.0.0** · Store media by content on SSH servers, restore complete source archives, use account-independent film subjects with Kling Elements, animate Blender, POV-Ray and Csound with shared keyframes, compare picture and sound events, and control effects, checks and preview encoding. See [every command and subcommand](#all-commands-at-a-glance).
+**New in 3.1.0** · [Tilt a storyboard panel or pin a video to four corners](#perspective-for-stills-and-video). Animate the perspective with local keyframes and inspect the matrix at any frame without rendering. Existing projects keep format 2.0.
+
+Store media by content on SSH servers, restore complete source archives, use account-independent film subjects with Kling Elements, animate Blender, POV-Ray and Csound with shared keyframes, compare picture and sound events, and control effects, checks and preview encoding. See [every command and subcommand](#all-commands-at-a-glance).
 
 [Installation](#installation) · [SSH storage](#your-first-media-library) · [Source archives](#archive-and-restore-a-film) · [Offline concept](#read-the-film-offline) · [Film subjects](#film-subjects-and-kling-elements) · [Local programs and keyframes](#local-programs-and-keyframes) · [Postproduction](#effects-mastering-and-quick-previews) · [First film](#first-film) · [Command reference](#command-reference) · [Cuts and approvals](#cuts-and-approvals) · [Production](#production) · [Development](#development) · [Music tools](#free-music-tools-for-the-command-line) · [Audio analysis](#audio-analysis)
 
@@ -55,7 +57,7 @@ The supported environment is Ubuntu 26.04 LTS with its Python 3.14.x and FFmpeg 
 ```bash
 sudo apt update
 sudo apt install openssh-client git python3.14-venv ffmpeg
-git clone --branch v3.0.0 --depth 1 https://github.com/cdoehn/cineyml.git
+git clone --branch v3.1.0 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -64,15 +66,15 @@ cineyml --version
 cineyml doctor
 ```
 
-In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v3.0.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
+In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v3.1.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
-python -m pip install ./cineyml-3.0.0-py3-none-any.whl
+python -m pip install ./cineyml-3.1.0-py3-none-any.whl
 cineyml doctor --json
 ```
 
-The source distribution `cineyml-3.0.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
+The source distribution `cineyml-3.1.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
 
 ## Your first media library
 
@@ -373,6 +375,7 @@ Each row is a separate example. Replace paths and IDs with values from your proj
 | `cineyml edit get scene station --json` | Read one entry in the working project. |
 | `cineyml edit set film --field synopsis --file - --dry-run --json` | Preview a UTF-8 synopsis from stdin. |
 | `cineyml inspect --help` | Explore [source measurements](#motion-and-edit-boundaries). |
+| `cineyml inspect homography --shot panel --frame 12 --json` | Read [projected corners and the matrix](#perspective-for-stills-and-video) without rendering. |
 | `cineyml inspect output --animatic --json` | Verify a full render and list the two files to transfer. |
 | `cineyml inspect motion take --expect left --json` | Report source-frame vectors and holds. |
 | `cineyml inspect join opening closing --json` | Compare the outgoing and incoming frames. |
@@ -555,6 +558,8 @@ Use global options before the command. Put each command’s own options after it
 **`cineyml edit get`** · `--resolve-references` Verify and expand authored research links. `--include-ancestors` Include the film, act, sequence, scene and assigned beats in context order. `--scene` Parent scene, required for beats. `--timeline` Linked shot file. Set can create a new file under timeline/. `--cut` Working cut for shot lookup. Defaults to main. `--json` Emit compact JSON instead of indented JSON.
 
 **`cineyml edit set`** · `--scene` Parent scene, required for beats. `--timeline` Linked shot file. Set can create a new file under timeline/. `--cut` Working cut for shot lookup. Defaults to main. `--json` Emit compact JSON instead of indented JSON. `--file` UTF-8 YAML mapping, relative to the project. Use - for stdin. `--field` Read the input as literal text for one field. `--before` Place the entry before this sibling. Renumber numbered scenes. `--after` Place the entry after this sibling. Renumber numbered scenes. `--dry-run` Report the proposed change without writing anything.
+
+**`cineyml inspect homography`** · `--shot` Shot occurrence or `--layer` visible video layer. `--frame` Local frame, default 0. `--all-frames` Check the whole movement. `--cut` Working cut, default main. `--approved` Frozen cut instead. `--json` Print the matrix and corners as JSON. [Examples and geometry errors](#inspect-a-projection-without-rendering).
 
 **`cineyml inspect output`** · `--cut` Working cut to check. Defaults to main. `--approved` Check the render for this recorded approval and its bound sources. `--animatic` Check the full animatic instead of the film. `--json` Print a machine-readable measurement report.
 
@@ -794,6 +799,106 @@ timeline:
 ```
 
 Use `ambience` for a looping bed, `sfx` for timed sounds and `video_audio: true` for embedded audio. A J-cut brings sound in before the picture. An L-cut extends ambience after the picture ends. Positive X and Y offsets move right and down. Visible gaps are black. In format 2.0, use a media ID for direct sources and an asset ID for versioned candidates.
+
+### Perspective for stills and video
+
+Use a **homography** to turn a flat picture in space. Start with an illustration in the animatic, then swap in the live take. Both follow the same path. A homography keeps straight lines straight. The surface has no thickness and cannot reveal the back of an object.
+
+#### Tilt a storyboard panel
+
+In this example, `cave` is a scene and `panel-art` is an image in the media library. The right edge recedes as the panel turns. The panel holds its final pose for one second.
+
+```yaml
+timeline:
+  - id: panel
+    scene: cave
+    source: {media: panel-art}
+    duration: 3
+    homography:
+      fill: "101820"
+      keyframes:
+        - time: 0
+          pose: {}
+        - time: 2
+          pose: {yaw: 30, roll: -4, x: -0.05, scale: 0.8}
+```
+
+```sh
+cineyml render --animatic --shot panel
+cineyml render --animatic --preview --shot panel --scale 0.5
+cineyml inspect homography --shot panel --frame 12 --json
+```
+
+The shot clock starts at output frame zero. Trimming a source, changing its playback rate or rendering part of a shot keeps the same projection at each local frame. Keyframe times can be seconds, `{frame: 24}` or a quoted timecode such as `"00:00:01:00"`. Times must increase and stay within the shot, including its end. The first and last values hold outside the keyframe interval. The only interpolation is `linear` (default). CineYML interpolates each corner or each pose parameter, then computes the matrix. Each pose starts from the defaults. Angles follow the numbers as written, so a roll from 0 to 360 makes one full turn.
+
+| Pose field | Unit and default | Effect of increasing the value |
+| --- | --- | --- |
+| `pivot` | `[0.5, 0.5]`, both coordinates from 0 to 1 | Moves the rotation center right and down. |
+| `scale` | Positive factor, default 1 | Enlarges the surface around the pivot. |
+| `pitch` | Degrees, default 0 | Tilts the bottom edge away. |
+| `yaw` | Degrees, default 0 | Turns the right edge away. |
+| `roll` | Degrees, default 0 | Rotates clockwise in the image plane. |
+| `distance` | Positive camera distance in canvas widths, default 2 | Reduces perspective foreshortening. |
+| `x`, `y` | Fractions of canvas width and height, default 0 | Shifts the result right or down. Negative values move left or up. |
+
+The order is scale, pitch, yaw, roll, perspective projection around the pivot, then translation. Rotation uses square pixels and the canvas aspect ratio. Pitch and yaw must each stay strictly between −90° and 90°. A point receding by `z` canvas widths scales by `distance / (distance + z)`. Keep the whole plane in front of the camera.
+
+#### Replace the still with video
+
+Use a video ID with at least three seconds of footage and embedded audio. This patch changes the source and keeps the homography. Review the JSON before running the write command. To use a registered candidate instead, supply `source: {asset: panel-takes}` and follow the usual preview and approval rules.
+
+```sh
+echo '{source: {media: take}, video_audio: true}' | cineyml edit set shot panel --file - --dry-run --json
+echo '{source: {media: take}, video_audio: true}' | cineyml edit set shot panel --file -
+cineyml edit get shot panel --json
+cineyml render --shot panel
+```
+
+Motion inside the clip continues. The transform leaves the frame count and audio timing intact. The working edit, approved snapshots, source packages and render cache retain their own transform settings. An edit invalidates affected image sections. Use `homography: null` in a patch to remove the transform.
+
+#### Pin an image to four corners
+
+For a fixed display, put this mapping on the shot. Use **one** of `corners`, `pose` or `keyframes`. All keys in one move must use the same form.
+
+```yaml
+homography:
+  corners: [[0.08, 0.06], [0.92, 0.20], [0.92, 0.80], [0.08, 0.94]]
+  fill: "000000"
+```
+
+The four destination points correspond to the source **top left, top right, bottom right, bottom left**. Coordinates run from 0 to 1 across the canvas, right and down. Pixel `(i, j)` has center `((i + 0.5) / width, (j + 0.5) / height)`. Points can extend beyond the canvas. CineYML clips the result and fills uncovered pixels with the quoted six-digit RGB color (default black). The identity corners are `[[0,0],[1,0],[1,1],[0,1]]`. The rendering tests allow two output pixels for sampling and codec rounding.
+
+To animate the pin, replace the static mapping in one edit.
+
+```sh
+cineyml edit set shot panel --file - <<'YAML'
+homography:
+  interpolation: linear
+  keyframes:
+    - time: 0
+      corners: [[0, 0], [1, 0], [1, 1], [0, 1]]
+    - time: 2
+      corners: [[0.08, 0.06], [0.92, 0.20], [0.92, 0.80], [0.08, 0.94]]
+YAML
+```
+
+The main picture is color corrected, fitted and cropped before pan, zoom and shake. The homography then projects that picture. For a transparent insert, use the same mapping **without** `fill` on an entry in `tracks.video`. The coordinates refer to the layer's own width and height. Layer effects, opacity and masks move with the projected layer. Its clock continues across shot boundaries. CineYML places the layers, applies the sequence and shot effects and blends the two independently projected sides of a transition. Final grading and screen-space titles follow. FFmpeg handles the projection in the existing 4:4:4 pipeline. No OpenCV installation is required for this feature.
+
+#### Inspect a projection without rendering
+
+```text
+cineyml inspect homography (--shot ID | --layer ID) [--frame N] [--all-frames] [--cut ID | --approved ID] [--json]
+```
+
+Use a shot occurrence or a visible video layer with a homography. Frame 0 is its first visible frame. The working cut defaults to `main` and uses preview candidates when specified. Use `--approved main` to read the frozen edit with the durations of its approved takes. The command reports normalized corners and the source-to-destination 3×3 matrix before screen overlays. Multiply the matrix by the column `[x, y, 1]` and divide the first two results by the third. The JSON report includes the local time, dimensions, frame count and number of checked frames. No output file is created.
+
+```sh
+cineyml inspect homography --shot panel --frame 24 --all-frames
+cineyml inspect homography --layer display --cut alternate --json
+cineyml inspect homography --shot panel --approved main --json
+```
+
+A normal read checks the authored keys and the requested frame. CineYML also detects folds between linearly moving corners. Use `--all-frames` to check every frame of a move before encoding. The command still prints just one matrix. An invalid ID, out-of-range frame, crossing edges, near-singular plane or camera crossing returns a nonzero exit status. With `--json`, a projection error is a JSON object on stderr. A real encode checks the geometry it needs before publishing its output.
 
 ### Motion and edit boundaries
 
@@ -1511,7 +1616,7 @@ ruff check src tests tools example
 python -m unittest discover -s tests -v
 ```
 
-The [native SpecRoad project](spec/specroad.json) is the source of truth. The [specification](spec/generated/CineYML.html) and [implementation plan](spec/generated/CineYML-Implementierungsplan.html) are German offline documents. Open them from the source distribution or download them together from the release. The [plan source](spec/spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md) lists acceptance criteria, dependencies and the implementation milestones through 3.0. See the [SpecRoad guide](spec/README.md) and [contributor instructions](AGENTS.md).
+The [native SpecRoad project](spec/specroad.json) is the source of truth. The [specification](spec/generated/CineYML.html) and [implementation plan](spec/generated/CineYML-Implementierungsplan.html) are German offline documents. Open them from the source distribution or download them together from the release. The [plan source](spec/spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md) lists acceptance criteria, dependencies and the implementation milestones through 3.1. See the [SpecRoad guide](spec/README.md) and [contributor instructions](AGENTS.md).
 
 ## Free music tools for the command line
 

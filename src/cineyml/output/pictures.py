@@ -37,13 +37,13 @@ def _offset(camera, axis):
     return f"round({expr})"
 
 
-def _card(graph, frames, color, label):
+def _card(graph, frames, color, label, *, alpha=False):
     fps = graph.cut.fps
     return graph.chain(
         "",
         [
             f"color=c={color}:s={graph.width}x{graph.height}:r={fps}",
-            "format=yuv444p",
+            "format=yuva444p" if alpha else "format=yuv444p",
             f"trim=end_frame={frames}",
             f"settb=expr={1 / fps}",
             "setpts=N",
@@ -64,7 +64,13 @@ def _effect(graph, item, i):
         camera = item.camera
         zoom = _interpolate(camera.keys, "zoom")
         x, y = _offset(camera, "x"), _offset(camera, "y")
-        background = _card(graph, frames, "black", f"bg{i}")
+        background = _card(
+            graph,
+            frames,
+            "black@0" if item.projection else "black",
+            f"bg{i}",
+            alpha=bool(item.projection),
+        )
         scaled = graph.chain(
             video,
             [
@@ -76,8 +82,19 @@ def _effect(graph, item, i):
         )
         video = graph.chain(
             background + scaled,
-            [f"overlay=x='{x}':y='{y}':eval=frame:format=yuv444:shortest=1", "format=yuv444p"],
+            [
+                f"overlay=x='{x}':y='{y}':eval=frame:format=yuv444:shortest=1",
+                "format=yuva444p" if item.projection else "format=yuv444p",
+            ],
             f"move{i}",
+        )
+    if item.projection:
+        from .perspective import warp
+
+        background = _card(graph, frames, "0x" + item.projection.fill, f"canvas{i}")
+        plane = warp(graph, video, item.projection, 0, frames, f"plane{i}")
+        video = graph.chain(
+            background + plane, ["overlay=format=yuv444:shortest=1", "format=yuv444p"], f"pinned{i}"
         )
     from dataclasses import replace
 
@@ -97,6 +114,7 @@ def _effect(graph, item, i):
             first=start - item.first_frame,
             stop=stop - item.first_frame,
             offset=layer.offset + rel,
+            plane_start=layer.plane_start - item.first_frame,
             mask=matte,
         )
         video = composite(graph, video, local, f"{i}_{n}")
@@ -188,6 +206,17 @@ def composite(graph, under, layer, index):
         matte = graph.chain(f"[{graph.input(src.path)}:v:0]", maskops, f"matte{index}")
         masked = graph.chain(alpha + matte, ["blend=all_mode=multiply"], f"masked{index}")
         foreground = graph.chain(rgb + masked, ["alphamerge"], f"merged{index}")
+    if layer.homography and not layer.homography.neutral:
+        from .perspective import warp
+
+        foreground = warp(
+            graph,
+            foreground,
+            layer.homography,
+            layer.first - layer.plane_start,
+            count,
+            f"pinlayer{index}",
+        )
     return graph.chain(
         under + foreground,
         [

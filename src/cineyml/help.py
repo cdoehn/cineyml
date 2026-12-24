@@ -31,6 +31,7 @@ ARGS = {
     "ALIAS": "Local alias of a Kling element.",
 }
 EXAMPLES = {
+    "inspect homography": "--shot panel --frame 12 --json",
     "inspect sound": "cue --json",
     "inspect output": "--animatic --json",
     "inspect sync": "take cue --json",
@@ -70,6 +71,9 @@ EXAMPLES = {
     "doctor": "--json",
 }
 NOTES = {
+    "inspect homography": "Coordinates are normalized to the canvas. The matrix maps source to destination before screen overlays. Use a static corners or pose mapping, or animate one form using local keyframes. The project stays unchanged.",
+    "edit get": "Use edit get shot ID --json to read motion, shake and homography. Use inspect homography --shot ID --frame N to evaluate the projected corners.",
+    "edit set": "Omitted fields stay intact. Lists are replaced in full. Use null to remove a field. For perspective, pipe a YAML homography mapping with corners, pose or keyframes into edit set shot ID --file - --dry-run. Omit --dry-run to save.",
     "concept": "All working cuts and all screenplay scenes are included by default. Only still images and short, manually played audio excerpts are embedded. Alternative candidates can be expanded. This file contains private material.",
     "init": "Register at least one writable target first with server setup HOST. This creates a format 2.0 project with its own Git repository.",
     "server": "Set up passwordless OpenSSH and verify the host key first. Connection details stay in the private user configuration. Use localhost for a library on this machine.",
@@ -83,7 +87,7 @@ NOTES = {
     "encoding": "MP4 uses H.264 and AAC. A video bitrate replaces CRF or vice versa. Select maxrate and bufsize together.",
     "inspect sync": "Coincidence is evaluated independently per brightness change. The same sound can match more than once. Use --delay-ms for the expected lag. The command never moves a clip.",
     "kling": "Use managed generate jobs for budgets, a local ledger and recovery. Direct submissions are separate. The app login and developer token use separate balances. No live requests without --submit.",
-    "inspect": "Measurements require NumPy and, for video analysis, OpenCV. They describe source frames before effects or retiming. Unclear means insufficient evidence. No files are created.",
+    "inspect": "Motion, edit and sound analysis use NumPy and video analysis uses OpenCV. Projection inspection and receipt verification need neither library. Unclear means insufficient evidence. No files are created.",
     "inspect output": "No optional libraries required. A missing file, wrong cut or digest mismatch fails the check. Keep both files together when copying to another project checkout. This does not establish that the current edit is up to date.",
     "edit": "Fields omitted from a patch stay intact. Lists are replaced in full. Use null to remove an optional field. Imports, selections and approvals are separate decisions.",
     "": "Use --help after any command or subcommand. Start with doctor, then run server setup HOST, init and validate. Project paths are relative to the film directory.",

@@ -220,7 +220,9 @@ class Editorial:
         for i, p in enumerate(cut.placements):
             row = p.clip.shot.source.value
             fx = [
-                k for k in ("color", "motion", "shake", "speed", "frame_map", "profile") if k in row
+                k
+                for k in ("color", "motion", "shake", "homography", "speed", "frame_map", "profile")
+                if k in row
             ]
             if p.transition and p.transition.kind in DIP | FADE:
                 fx.append(p.transition.kind)

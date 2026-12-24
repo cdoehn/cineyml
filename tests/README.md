@@ -1,4 +1,14 @@
-# Die Abnahme von CineYML 3.0 wiederholen
+# Die Abnahme von CineYML 3.1 wiederholen
+
+## Projektion und zeitlicher Verlauf in 3.1
+
+[AK-86 bis AK-89](test_homography.py) prüfen vier markierte Ecken und eine gerade Linie auf einem Raster von 320 × 180 Pixeln. Die Mittelpunkte der Markierungen dürfen im Ergebnis in 256 × 144 und 128 × 72 um höchstens zwei Pixel je Achse abweichen. Eine animierte Fläche mit beschnittenem Video behält die Bildmarke bei Bild 12 und den Impuls bei Sample 24000 des auf 48 kHz dekodierten Tons. Weitere Gegenproben betreffen kollabierende Vierecke, die Kameraebene, Transparenz, Masken, Wackeln, Kreuzblenden, Abschnitte und die Wiederverwendung des Caches.
+
+Der [Pakettest](test_portable.py) bearbeitet einen Videokandidaten über stdin und vergleicht den freigegebenen mit dem späteren Arbeitsstand. Die ursprüngliche Fassung muss nach dem Archivimport dieselbe Matrix und dieselben dekodierten Bild- und Tondaten liefern. Die [Hilfetests](test_help_pages.py) gleichen die englische CLI und README ab.
+
+```sh
+PYTHONPATH=tests python -m unittest -v test_homography test_portable.Portable.test_projected_candidate_edit_freeze_and_archive test_help_pages
+```
 
 ## Portable Filme und Postproduktion in 3.0
 
