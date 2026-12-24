@@ -166,3 +166,52 @@ class SynthTests(MaterialCase):
         )
         self.cli("generate", "gong", success=False)
         self.assertEqual(len(self.asset("gong")["candidates"]), 1)
+
+    def test_control_curve_uses_job_time(self):
+        self.installed()
+        # The second instrument instance starts after the ramp. No sound is needed for this test.
+        text = (
+            ORCHESTRA.format(
+                instrument="""kPower CineYML_Power
+kBias CineYML_Bias
+kTick timek
+printks "CY-CONTROL %.0f %.9f %.2f\\n", 0.01, kTick, kPower, kBias
+aZero init 0
+out aZero"""
+            )
+            .replace("instr 1", '#include "cineyml.inc"\ninstr 1')
+            .replace("i 1 0 $duration_seconds", "i 1 0 0.125\ni 1 0.125 0.125")
+        )
+        self.program.write_text(text)
+        self.job["parameters"] = dict(
+            Power=dict(keyframes=[dict(frame=0, value=0), dict(time=0.1, value=1)])
+        )
+        self.route["programs"]["gong"] = dict(
+            file="gong.csd", controls=dict(Power=dict(min=0, max=1), Bias=dict(default=2))
+        )
+        self.save()
+        values = json.loads(self.cli("job", "parameters", "gong", "--time", "0.05", "--json"))
+        self.assertEqual(values["values"], dict(Power=0.5, Bias=2))
+        import re
+        import subprocess
+
+        checked = []
+        original = subprocess.run
+
+        def observe(cmd, *args, **kwargs):
+            result = original(cmd, *args, **kwargs)
+            if cmd[0] == "/usr/bin/bwrap":
+                checked.extend(re.findall(rb"CY-CONTROL (\d+) ([0-9.]+) ([0-9.]+)", result.stderr))
+            return result
+
+        with patch("subprocess.run", observe):
+            run = Engine(open_project(str(self.root))).generate("gong")
+        self.assertEqual(run["status"], "completed", run.get("error"))
+        self.assertGreater(len(checked), 18)
+        for tick, power, bias in checked:
+            self.assertAlmostEqual(float(power), min(1, (int(tick) - 1) / 150), places=6)
+            self.assertEqual(float(bias), 2)
+        self.assertGreater(int(checked[-1][0]), 300)
+        self.assertEqual(run["orders"][0]["parameters"]["Power"]["points"], [[0.0, 0], [0.1, 1]])
+        self.program.write_text(text.replace('#include "cineyml.inc"', ""))
+        self.assertIn("cineyml.inc", self.cli("validate", success=False))

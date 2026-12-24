@@ -1,4 +1,21 @@
-# Die Abnahme von CineYML 2.4 wiederholen
+# Die Abnahme von CineYML 3.0 wiederholen
+
+## Portable Filme und Postproduktion in 3.0
+
+Die [Integrationstests](test_portable.py) für AK-58 bis AK-65 und AK-68 bis AK-74 starten den echten Speicherhelfer über einen isolierten Ersatz für den SSH-Transport. Temporäre Verzeichnisse ersetzen Bibliotheken und Testantworten ersetzen Kling. Die Prüfungen umfassen mehrere Medien-IDs pro Objekt, entfernte Laufwerke, unterbrochene Schreibvorgänge, ältere Freigaben, Rücknahme, alle sechs Erzählebenen, Zustände, Quellenpakete, Renderprofile, Effektketten und freiwillige Messungen. Der Archivrundlauf vergleicht die dekodierte Bildfolge und den PCM-Ton nach einem zweiten Rendern aus einem frischen Speicher.
+
+AK-77 bis AK-79 prüfen sieben Motivarten, Zustände, Kontowechsel, Änderungen, die getrennten Bibliotheken von App und Entwickler-API und den Platzbedarf eines Motivs aus zwei Bildansichten. Testdoppel beantworten alle Anfragen. Ein nicht bestätigter Auftrag darf keine zweite Bestellung verursachen.
+
+AK-80 bis AK-83 prüfen konstante Parameter, lineare, gehaltene und weiche Keyframes sowie stumme Csound-Kontrollwerte. Standbilder und Videos aus POV-Ray und Blender werden mit tatsächlichen Pixeln, Bildraten und Bildzahlen geprüft. Der Blender-Test lädt ein Modell nach dem Archivimport. Installiere `blender`, `povray` und `bubblewrap`. Setze `CINEYML_REQUIRE_RENDERERS=1` für einen Pflichtlauf.
+
+Für AK-76 enthält der Testfilm auch eine noch ungeschnittene Szene und alternative Entwürfe. Der HTML-Test prüft Sprungziele, JPEG-Standbilder, eine viertelsekündige und eine begrenzte Tonprobe, die stumme Ausgabe, fehlende Medien und geschützte Zielpfade.
+
+Die [Analysen](test_inspection.py) für AK-66, AK-67 und AK-75 verwenden kontrollierte Bildverschiebungen und bekannte Zeitstempel. Sie prüfen unter anderem ein Raster von 100 × 100 Zellen, Gegenbewegungen, Lichtwechsel und das einstellbare Zeitfenster für Tonereignisse. Die Bild-Ton-Prüfung verändert keinen Schnitt.
+
+```bash
+python -m unittest discover -s tests -p test_portable.py -v
+python -m unittest discover -s tests -p test_inspection.py -v
+```
 
 ## Englische Terminalhilfe und Befehlsreferenz in 2.4.1
 

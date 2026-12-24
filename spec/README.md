@@ -9,7 +9,7 @@ Die beiden Lesefassungen lassen sich offline öffnen. Ihre Verweise funktioniere
 
 Beide Dateien sind Momentaufnahmen. Beim nächsten Export werden direkte Änderungen überschrieben.
 
-Der geprüfte Werkzeugstand ist **SpecRoad 1.2.0**. Das Projekt verwendet Schema `0.3.0`. Die Produktversionen 1.0 bis 2.3 beschreiben den Funktionsumfang von CineYML. Die Projektformatkennung `cineyml_version: "1.1"` ist davon unabhängig.
+Der geprüfte Werkzeugstand ist **SpecRoad 1.2.1**. Das Projekt verwendet Schema `0.3.0`. Die Produktversionen 1.0 bis 3.0 beschreiben den Funktionsumfang von CineYML. Ab 3.0 gilt das Projektformat `2.0`. Die Migration liest `1.1`.
 
 ## Nach Produktversion lesen
 
@@ -19,7 +19,7 @@ Die Übersicht „Produktversionen“ im ersten Kapitel liefert die Texte der Au
 
 ## Mit dem Implementierungsplan arbeiten
 
-Der [native SpecRoad-Plan](spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md) führt die acht Versionen von 1.0 bis 2.3. Er ist die einzige editierbare Planquelle. Die HTML-Suche findet Einträge nach Thema, Schritt, Anforderungs- oder Prüfkennung.
+Der [native SpecRoad-Plan](spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md) führt die neun Ausbaustufen von 1.0 bis 3.0. Er ist die einzige editierbare Planquelle. Die HTML-Suche findet Einträge nach Thema, Schritt, Anforderungs- oder Prüfkennung.
 
 Der Einstieg ist [1.0-01](generated/CineYML-Implementierungsplan.html#p-1-0-01). Die ersten Filmziele sind [die lokale MP4](generated/CineYML-Implementierungsplan.html#p-1-0-12), [der Animatic am Bahnhof](generated/CineYML-Implementierungsplan.html#p-1-0-15) und [die Abnahme von 1.0](generated/CineYML-Implementierungsplan.html#p-1-0-17). Jeder Versionsabschluss umfasst die früheren Abnahmen. Die mit KANN verbundenen Schritte sind optional. Für SOLL gilt die Begründungspflicht der Spezifikation.
 

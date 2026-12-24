@@ -14,6 +14,7 @@ from .generation.adapters import protected
 from .generation.cli import production_commands
 from .generation.ledger import Ledger, locked
 from .generation.model import Production
+from .output import HTML_SUFFIXES
 from .output import board as board_data
 from .output.analysis import analyze
 from .output.render import render
@@ -107,8 +108,31 @@ def audio_report(args):
 
 
 def export_film(args):
+    details = {}
+    override = {
+        k: getattr(args, k)
+        for k in (
+            "crf",
+            "video_bitrate",
+            "audio_bitrate",
+            "maxrate",
+            "bufsize",
+            "preset",
+            "video_codec",
+            "audio_codec",
+        )
+        if getattr(args, k) is not None
+    }
+    if args.no_vbv:
+        override["no_vbv"] = True
     target, cut, notes = render(
-        args.project,
+        preview=args.preview,
+        controls=args,
+        encode_profile=args.encode_profile,
+        overrides=override,
+        dry_run=args.dry_run,
+        details=details,
+        directory=args.project,
         animatic=args.animatic,
         cut_id=args.cut,
         approval=args.approved,
@@ -128,12 +152,22 @@ def export_film(args):
     )
     for note in notes:
         print(f"Warning – {note}", file=sys.stderr)
+    if args.json:
+        print(json.dumps(details, default=str))
+        return 0
+    if args.dry_run:
+        print(json.dumps(details, indent=2, default=str))
+        return 0
+    if details.get("checks"):
+        print(json.dumps(details["checks"], indent=2))
     frames = _count(cut.frames, "frame", "frames")
     print(f"Film rendered · {target} · {frames} · {float(cut.duration):g} s")
     return 0
 
 
 def storyboard(args):
+    if args.layout is not None and not args.html:
+        raise ProjectError("Use storyboard --html with --layout.")
     project = open_project(args.project, args.cut)
     clips, notes, _ = resolve_clips(project, "storyboard")
     if all(c.duration is not None for c in clips):
@@ -141,12 +175,24 @@ def storyboard(args):
         for note in notes:
             print(note, file=sys.stderr)
     rows = board_data.rows(clips, args.shot)
+    if project.portable:
+        from .generation.references import owners, story
+
+        table = owners(project)
+        by_id = {c.shot.id: c.shot.source for c in clips}
+        for row in rows:
+            shot = by_id[row["id"]]
+            row["references"] = shot.value.get("references", [])
+            row["resolved_references"] = story(
+                project.resolver.catalog, "shot", shot, ancestors=True, table=table
+            )
     if all(c.duration is not None for c in clips):
         indexes = {p["id"]: p for p in editions.positions(cut)}
         for row in rows:
             row.update(indexes[row["id"]])
     if args.html:
-        print(f"Storyboard created · {board_data.write_board(project, clips, rows)}")
+        target = board_data.write_board(project, clips, rows, args.layout or "auto")
+        print(f"Storyboard created · {target}")
         return 0
     if args.json:
         print(json.dumps({"shots": rows}, ensure_ascii=False))
@@ -196,7 +242,7 @@ def _manage_assets(project, args):
             if args.action == "show":
                 for item in data["candidates"]:
                     print(
-                        f"    {item['id']} · {item['path']} · {item['mime_type']} · {item['size_bytes']} bytes"
+                        f"    {item['id']} · {item.get('media', item.get('path'))} · {item['mime_type']} · {item['size_bytes']} bytes"
                     )
             for key, caption, when in (
                 ("selection", "Selection", "selected_at"),
@@ -234,7 +280,7 @@ def asset_commands(commands):
         (
             "import",
             "ASSET-ID FILE",
-            "Register a local file as a candidate. Copy external files into the project.",
+            "Import a local file into SSH storage as a candidate. Keep approvals unchanged.",
         ),
         (
             "select",
@@ -307,8 +353,22 @@ def build_parser():
     commands = parser.add_subparsers(
         title="Commands", metavar="COMMAND", required=True, dest="command"
     )
-    from . import edit, inspection
+    from . import edit, inspection, subject_cli
+    from .storage import cli as storage_cli
 
+    subject_cli.register(commands)
+    storage_cli.register(commands)
+    from .storage import package
+
+    package.register(commands)
+    from . import encoding, mastering
+
+    mastering.register(commands)
+
+    from .output import concept
+
+    concept.register(commands)
+    encoding.register(commands)
     edit.register(commands)
     inspection.register(commands)
     from .generation import kling_cli
@@ -473,11 +533,14 @@ def build_parser():
         metavar="FACTOR",
         help="Scale a separate preview by a factor above 0 and up to 1. Both dimensions must be whole pixels. Use 0.5 to halve each dimension.",
     )
+    encoding.flags(movie)
+    mastering.flags(movie, profile=True)
+    mastering.flags(stems, profile=True)
     movie.set_defaults(handler=export_film)
     board = commands.add_parser(
         "storyboard",
         prog="cineyml storyboard",
-        syntax="[--cut CUT-ID] [--shot ID] [--json | --html]",
+        syntax="[--cut CUT-ID] [--shot ID] [--json | --html [--layout MODE]]",
         description="Show shots in edit order with image status and duration.",
         help="View the storyboard in edit order.",
     )
@@ -493,6 +556,13 @@ def build_parser():
         help="Write a self-contained HTML storyboard with thumbnails to the output directory.",
     )
     style.add_argument("--json", action="store_true", help="Print the shots as JSON.")
+    board.options.add_argument(
+        "--layout",
+        choices=tuple(HTML_SUFFIXES),
+        metavar="MODE",
+        help="With --html, choose auto (default, responsive), desktop (wide shot index) "
+        "or mobile (one column with touch navigation). Each layout has its own output file.",
+    )
     board.set_defaults(handler=storyboard)
     check = commands.add_parser(
         "doctor",
@@ -608,6 +678,12 @@ def delivery_commands(commands):
         help="Create a delivery.",
         description="Export an approved cut to a new directory. Verify picture, sound, files and checksums before releasing the delivery.",
     )
+    create.syntax += " [--review-encode-profile NAME]"
+    create.options.add_argument(
+        "--review-encode-profile",
+        metavar="NAME",
+        help="Set the MP4 review profile only. Master and WAV formats remain independent.",
+    )
     create.add_argument("id", help=argparse.SUPPRESS)
     create.options.add_argument(
         "--width",
@@ -635,7 +711,7 @@ def delivery_commands(commands):
     create.options.add_argument(
         "--codec",
         choices=("ffv1", "prores"),
-        default="ffv1",
+        default=None,
         metavar="FORMAT",
         help="Use ffv1 for lossless Matroska (default) or prores for ProRes 4444 in MOV.",
     )
@@ -672,7 +748,10 @@ def delivery_commands(commands):
         description="Recheck the inventory, approval, files, master profile and checksums without modifying the delivery.",
     )
     check.add_argument("folder", help=argparse.SUPPRESS)
+    from . import mastering
+
     for action in (create, check):
+        mastering.flags(action, profile=True)
         action.options.add_argument(
             "--json",
             action="store_true",

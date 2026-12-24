@@ -29,6 +29,7 @@ class Overlay:
     opacity: float
     mask: object = None
     correction: object = None
+    effects: list = field(default_factory=list)
 
 
 @dataclass
@@ -46,6 +47,7 @@ class Layout:
     groups: dict = field(default_factory=dict)
     events: dict = field(default_factory=dict)
     anchors: dict = field(default_factory=dict)
+    master: dict = field(default_factory=dict)
     issues: list = field(default_factory=list)
 
 
@@ -61,7 +63,7 @@ def integer(row, key, default=0):
 def param(row, key, default, low, high):
     v = number(row, key, default, negative=True)
     if not low <= v <= high:
-        row[key].fail(f"Value outside the range {low} bis {high}.")
+        row[key].fail(f"Value outside the range {low} to {high}.")
     return float(v)
 
 
@@ -82,7 +84,7 @@ def source(project, row, picture=False):
     resolver = project.resolver
     _source(project, resolver.catalog.assets, ref, picture=picture)
     result = resolver.resolve(ref, picture=picture)
-    if "file" in row.value and resolver.catalog.registered(result.path):
+    if "file" in row.value and not project.portable and resolver.catalog.registered(result.path):
         row.fail("Reference registered media through their asset.")
     return result
 
@@ -150,7 +152,7 @@ EFFECTS = {
 }
 
 
-def _mix(row, cut, group):
+def _mix(row, cut, group, project):
     result = {}
     for k in ("volume", "pan"):
         if k not in row.value:
@@ -170,7 +172,11 @@ def _mix(row, cut, group):
         if not curve:
             ref.fail("Empty curve.")
         result[k] = curve
-    if "effects" in row.value:
+    if "effects" in row.value and project.portable:
+        from .effects import stack
+
+        result["effects"] = stack(project, row["effects"], True)
+    elif "effects" in row.value:
         result["effects"] = []
         for fx in row["effects"].items():
             fx.fields(("type",), ("enabled", *(k for values in EFFECTS.values() for k in values)))
@@ -211,7 +217,12 @@ def layout(project, cut, notes):
     root = getattr(project, "layout", None)
     if not root:
         return result
-    root.fields(optional=("video", "audio", "groups"))
+    from .effects import stack
+
+    root.fields(optional=("video", "audio", "groups", "master"))
+    if "master" in root.value:
+        root["master"].fields(optional=("effects", "volume", "pan"))
+        result.master = _mix(root["master"], cut, "master", project)
     profile = project.manifest.value["render"]
     seen = set(GROUPS) | {"mix", "me"}
 
@@ -252,6 +263,7 @@ def layout(project, cut, notes):
                 "mask",
                 "color",
                 "profile",
+                "effects",
             ),
         )
         key = name(row)
@@ -282,6 +294,7 @@ def layout(project, cut, notes):
                     param(row, "opacity", 1, 0, 1),
                     matte,
                     grade,
+                    stack(project, row["effects"]) if "effects" in row.value else [],
                 )
             )
     result.video.sort(key=lambda v: v.rank)
@@ -291,7 +304,7 @@ def layout(project, cut, notes):
         groups.fields(optional=GROUPS)
         for k in groups.value:
             groups[k].fields(optional=settings)
-            result.groups[k] = _mix(groups[k], cut, k)
+            result.groups[k] = _mix(groups[k], cut, k, project)
     for row in root["audio"].items() if "audio" in root.value else []:
         row.fields(("id", "group", "clips"), settings)
         key = name(row)
@@ -301,7 +314,17 @@ def layout(project, cut, notes):
         clips = []
         for clip in row["clips"].items():
             clip.fields(
-                optional=("at", "event", "file", "asset", "start", "duration", "loop", "volume")
+                optional=(
+                    "at",
+                    "event",
+                    "file",
+                    "asset",
+                    "start",
+                    "duration",
+                    "loop",
+                    "volume",
+                    "effects",
+                )
             )
             media = media_source(clip, key)
             if media.status == "missing" and project.reporting:
@@ -318,7 +341,10 @@ def layout(project, cut, notes):
                         number(clip, "volume", 1),
                         0,
                         0,
+                        effects=stack(project, clip["effects"], True)
+                        if "effects" in clip.value
+                        else [],
                     )
                 )
-        result.audio.append(Lane(key, group, clips, _mix(row, cut, group)))
+        result.audio.append(Lane(key, group, clips, _mix(row, cut, group, project)))
     return result

@@ -33,6 +33,9 @@ READ = {
     "voice_list",
 }
 APP_TOOLS = READ | {
+    "element_create",
+    "element_update",
+    "element_delete",
     "text_to_image",
     "image_to_image",
     "image_to_video",
@@ -89,7 +92,10 @@ def _expand(project, value, app=False):
         return value
     if set(value) == {"$prompt"}:
         key = Field(value["$prompt"], "request").text()
-        text = _prompt(dict(prompt_snapshot=Production(project).entry("prompt", key).value))
+        prompt = Production(project).entry("prompt", key).value
+        if prompt.get("subjects"):
+            raise ProjectError("Use a managed job or app prompt for subjects.")
+        text = _prompt(dict(prompt_snapshot=prompt))
         if protected(text) != text:
             raise ProjectError("Credentials are not allowed in prompts.")
         return text
@@ -145,15 +151,22 @@ def _parse(raw):
 def _app_command(project, tool, data):
     if tool not in APP_TOOLS:
         raise ProjectError("Unknown Kling app tool.")
+    from .kling_subjects import app_bindings, app_edit
+
+    if tool in ("element_create", "element_update", "element_delete"):
+        return app_edit(project, tool, data)
     result = [tool, "--quiet"]
-    if tool == "query_tasks":
+    if tool in ("query_tasks", "element_get"):
         if not identifier(data.get("id")) or data["id"].startswith("-"):
-            raise ProjectError("Set id to a valid generation ID.")
+            raise ProjectError("Set id to a valid generation or element ID.")
         result.append(data["id"])
     elif "id" in data:
-        raise ProjectError("id requires query_tasks.")
+        raise ProjectError("id requires query_tasks or an element command.")
     for name, value in data.items():
         if name == "id":
+            continue
+        if name == "elements" and tool == "omni_ref_video":
+            result.extend(["--elements", app_bindings(value, data.get("prompt"))])
             continue
         if name == "inputs":
             if tool in READ or not isinstance(value, list):
@@ -188,10 +201,14 @@ def _app_command(project, tool, data):
     return result
 
 
+class AppUnavailable(ProjectError):
+    """The executable is missing. Nothing was submitted."""
+
+
 def _app(command):
     executable = shutil.which("kling")
     if not executable:
-        raise ProjectError("Install the official Kling CLI and log in separately.")
+        raise AppUnavailable("Install the official Kling CLI and log in separately.")
     with TemporaryDirectory() as work:
         try:
             proc = subprocess.run(
@@ -362,10 +379,26 @@ def execute(args):
             "A project budget is active. Use a managed generation job for paid work."
         )
     if app:
-        command = _app_command(project, args.tool, data)
+        from .kling_subjects import app_subjects, identity
+
+        if args.tool in ("element_delete", "element_update") and args.submit:
+            eid = identity(data.get("id"))
+            if args.confirm != f"{args.account}:{eid}":
+                raise ProjectError("Confirm changes with --confirm ACCOUNT:ELEMENT-ID.")
+        if (
+            args.max_elements is not None
+            and args.max_elements < 0
+            or args.max_references is not None
+            and args.max_references < 1
+        ):
+            raise ProjectError("Invalid reference or element limit.")
+        data, options, selection = app_subjects(project, args.tool, data, args)
+        command = _app_command(project, args.tool, data) + options
         report = (
             _app(command) if args.submit else dict(dry_run=True, tool=args.tool, fields=list(data))
         )
+        if selection and not args.submit:
+            report["subject_plan"] = selection
     else:
         report = _api(project, args, data)
     if not isinstance(report, (dict, list)):
@@ -435,6 +468,39 @@ def register(commands):
         description="Use the separately logged-in official Kling CLI. Generation spends app credits.",
     )
     app.add_argument("tool", choices=sorted(APP_TOOLS))
+    from .kling_subjects import register as register_elements
+
+    register_elements(actions)
+    app.syntax += " [--account ACCOUNT] [--confirm ACCOUNT:ID] [--subject-mode MODE] [--max-references N] [--max-elements N]"
+    app.options.add_argument(
+        "--account",
+        default="default",
+        help="Private subject namespace for the current app login. Default default. Does not change the login.",
+    )
+    app.options.add_argument(
+        "--confirm",
+        metavar="ACCOUNT:ID",
+        help="Confirm element_update or element_delete with the account alias and element ID.",
+    )
+    app.options.add_argument(
+        "--subject-mode",
+        dest="subject_mode",
+        choices=["auto", "elements", "images", "text"],
+        default="auto",
+        help="Auto prefers bound elements, then images on supported routes, then text. Require a single method with elements, images or text.",
+    )
+    app.options.add_argument(
+        "--max-references",
+        type=int,
+        metavar="N",
+        help="Lower the combined subject and input limit for the selected model.",
+    )
+    app.options.add_argument(
+        "--max-elements",
+        type=int,
+        metavar="N",
+        help="Declare the model element limit for Omni reference video. Zero disables elements.",
+    )
     for p in (api, app):
         p.options.add_argument(
             "--data",

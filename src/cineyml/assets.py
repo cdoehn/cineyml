@@ -61,17 +61,26 @@ class Candidate:
     kind: str
     record: Field
     path: Path
+    project: Project | None = None
 
     @property
     def id(self):
         return self.record["id"].text()
 
     def fail(self, reason):
-        self.record["path"].fail(
-            f"Asset {self.asset}, candidate {self.id}, “{self.record['path'].value}” — {reason}"
-        )
+        ref = self.record["media" if "media" in self.record.value else "path"]
+        ref.fail(f"Asset {self.asset}, candidate {self.id}, “{ref.value}” — {reason}")
 
     def verify(self, *, full=True) -> Media:
+        if self.project and self.project.portable:
+            if self.project.metadata_only:
+                from .storage.objects import details
+
+                info = details(self.project, self.record.value["media"])
+                if not info.fits(self.kind):
+                    self.fail("Wrong media type.")
+                return info
+            self.project.media_path(self.record["media"])
         if not self.path.is_file():
             self.fail("File missing.")
         try:
@@ -92,7 +101,15 @@ class Candidate:
 
 def _candidate(project, asset, record):
     record.fields(
-        ("id", "path", "sha256", "size_bytes", "mime_type", "origin", "created_at"),
+        (
+            "id",
+            "media" if project.portable else "path",
+            "sha256",
+            "size_bytes",
+            "mime_type",
+            "origin",
+            "created_at",
+        ),
         (
             "width",
             "height",
@@ -124,6 +141,19 @@ def _candidate(project, asset, record):
     for key in ("codec", "audio_codec"):
         if key in record.value:
             record[key].text()
+    if project.portable:
+        from .storage.objects import cached
+
+        path = cached(project, record["media"].text(), fetch=False)
+        entry = project.dictionary[record.value["media"]]
+        if (
+            entry["size_bytes"] != record.value["size_bytes"]
+            or entry["mime_type"] != record.value["mime_type"]
+        ):
+            record.fail("Candidate and dictionary metadata differ.")
+        if path.stem != record.value["sha256"]:
+            record.fail("Candidate and dictionary hashes differ.")
+        return Candidate(asset["id"].text(), asset["kind"].text(), record, path, project)
     path = project.media_path(record["path"])
     if path == project.media or not path.is_relative_to(project.media):
         record["path"].fail(f"“{record['path'].value}” is outside the media directory.")
@@ -134,7 +164,12 @@ class Catalog:
     def __init__(self, project: Project):
         self.project = project
         self.manifest = project.document(project.file("assets"))
-        self.manifest.fields(("assets",))
+        self.manifest.fields(("assets",), ("media",) if project.portable else ())
+        if project.portable:
+            from .storage.objects import validate
+
+            project.dictionary = self.manifest.value.setdefault("media", {})
+            validate(project.dictionary)
         self.assets: dict[str, Field] = {}
         self.candidates: dict[str, Candidate] = {}
         self.paths: dict[Path, Candidate] = {}
@@ -152,7 +187,7 @@ class Catalog:
                 candidate = _candidate(project, asset, item)
                 if candidate.id in self.candidates:
                     item["id"].fail(f"Duplicate candidate ID “{candidate.id}”.")
-                if self.registered(candidate.path):
+                if not project.portable and self.registered(candidate.path):
                     item["path"].fail("File already registered.")
                 self.candidates[candidate.id] = candidate
                 self.paths[candidate.path] = candidate
@@ -212,7 +247,46 @@ class Catalog:
         self._save()
         return candidate.id
 
-    def add(self, name: str, source: Path, *, run_id=None, candidate_id=None):
+    def add_stored(self, name, mid, data, media, identifier=None, run_id=None):
+        """Attach a verified SSH receipt without downloading another copy."""
+        project = self.project
+        asset = self.get_asset(name)
+        if not project.portable or not media.fits(asset["kind"].text()):
+            raise ProjectError("Incompatible asset or storage type.")
+        identifier = identifier or "cand-" + uuid4().hex
+        # A read-only catalog opened while planning a job can replace project.dictionary.
+        # Publish the candidate and its portable identity in the same manifest write.
+        project.dictionary = self.manifest.value["media"]
+        if mid in project.dictionary and project.dictionary[mid]["sha256"] != data["sha256"]:
+            raise ProjectError("Media ID already bound.")
+        project.dictionary.setdefault(mid, {**data, "name": mid})
+        record = dict(
+            id=identifier,
+            media=mid,
+            sha256=data["sha256"],
+            size_bytes=data["size_bytes"],
+            mime_type=media.mime,
+            origin="generated" if run_id else "imported",
+            created_at=_now(),
+            **media.properties,
+        )
+        if run_id:
+            record["run"] = run_id
+        asset.value["candidates"].append(record)
+        self._save()
+        self.candidates[identifier] = _candidate(project, asset, Field(record, self.manifest.file))
+        return identifier
+
+    def add(
+        self,
+        name: str,
+        source: Path,
+        *,
+        run_id=None,
+        candidate_id=None,
+        media_id=None,
+        placement=None,
+    ):
         asset = self.get_asset(name)
         kind = asset["kind"].text()
         source = source.resolve()
@@ -223,6 +297,16 @@ class Catalog:
         if identifier in self.candidates or not re.fullmatch(r"cand-[0-9a-f]{32}", identifier):
             raise ProjectError("Invalid or duplicate candidate ID.")
         project = self.project
+        if project.portable:
+            from .storage.connection import Registry, check_name
+            from .storage.objects import describe
+
+            mid = check_name(media_id or identifier)
+            data = describe(source)
+            if mid in project.dictionary and project.dictionary[mid]["sha256"] != data["sha256"]:
+                raise ProjectError("Media ID already bound.")
+            Registry(project).send(source, data, **(placement or {}))
+            return self.add_stored(name, mid, data, media, identifier, run_id)
         reuse = (
             run_id is None
             and source.is_relative_to(project.media)

@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import quote, unquote
 
 from ..cut import DIP, FADE
-from ..project.data import ProjectError
+from ..project.data import Field, ProjectError
 from ..sound import mix
 from .ffmpeg import Graph
 from .pictures import _effect, pictures
@@ -108,7 +108,8 @@ def verify_edit(document, project, cut, target):
     edits = document["metadata"]["cineyml"]
     replacements = {r["path"] for r in edits["replacements"]}
     originals = {
-        Path(os.path.relpath(project.root / k, target)).as_posix() for k in project.bindings
+        Path(os.path.relpath(project.media_path(Field(k, "Approval")), target)).as_posix()
+        for k in project.bindings
     }
 
     def frames(point):

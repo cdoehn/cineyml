@@ -40,7 +40,7 @@ def costs(runs):
     rows = []
     totals = {}
     for run in runs:
-        if run["adapter"] == "csound":
+        if run["adapter"] in ("csound", "local"):
             continue
         for order in run["orders"]:
             usage = order.get("usage", {})
@@ -88,7 +88,7 @@ def costs(runs):
 
 
 def decision(request, runs):
-    if request["adapter"] == "csound":
+    if request["adapter"] in ("csound", "local"):
         return {"allowed": True, "local": True}
     price = request["pricing"]
     unit = price.get("currency")

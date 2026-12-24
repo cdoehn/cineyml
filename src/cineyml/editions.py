@@ -37,7 +37,7 @@ def _digest(data):
     ).hexdigest()
 
 
-def approved(directory, key):
+def approved(directory, key, *, metadata_only=False):
     root = find_root(directory)
     source = _file(root, key)
     if not source.is_file():
@@ -57,10 +57,17 @@ def approved(directory, key):
         project = open_project(str(root), key, frozen=frozen)
         if project.manifest.value["project"]["id"] != frozen["project"]:
             raise ValueError
+        project.metadata_only = metadata_only and project.portable
         for name, checksum in frozen["media"].items():
             ref = Field(name, source.name, "media")
             path = project.media_path(ref)
-            if path != root / name or not path.is_file() or fingerprint(path)[1] != checksum:
+            if project.metadata_only and path.stem == checksum:
+                continue
+            if (
+                (not project.portable and path != root / name)
+                or not path.is_file()
+                or fingerprint(path)[1] != checksum
+            ):
                 ref.fail(f"Bound source “{name}” is missing or its SHA-256 does not match.")
     except (ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
         if isinstance(exc, ProjectError):
@@ -132,7 +139,7 @@ def review(project, cut):
         row.update(
             status=meta.value.get("shots", {}).get(row["id"], "open"),
             missing=[
-                s.asset or s.path.relative_to(project.root).as_posix()
+                s.asset or s.media_id or project.source_key(s.path)
                 for s in sources
                 if s.status == "missing"
             ],

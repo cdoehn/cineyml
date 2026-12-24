@@ -120,7 +120,7 @@ class Ledger:
                 or run["requested_candidate_count"] < 1
                 or not isinstance(run["job"], str)
                 or not identifier(run["adapter"])
-                or (run["adapter"] == "csound") != (run["account"] is None)
+                or (run["adapter"] in ("csound", "local")) != (run["account"] is None)
                 or (
                     run["account"] is not None
                     and not re.fullmatch("[a-z][a-z0-9-]{0,62}", run["account"])

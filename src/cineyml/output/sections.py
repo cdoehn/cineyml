@@ -35,6 +35,7 @@ def windows(graph, step):
 def lossless(graph, window, folder):
     # Die Zeitfunktionen benötigen ihren Vorlauf. Erst am Ausgang schneiden.
     piece = Graph(graph.cut, {"width": graph.width, "height": graph.height}, window)
+    piece.portable = getattr(graph, "portable", False)
     piece.language = graph.language
     piece.solo, piece.mute = graph.solo, graph.mute
     piece.compose()
@@ -150,7 +151,8 @@ def part(graph, window, root, kind, report):
         with TemporaryDirectory(dir=root) as temp:
             folder = Path(temp)
             video = lossless(graph, window, folder)
-            verify(video, window, graph.cut.audio_fps)
+            if not getattr(graph, "portable", False):
+                verify(video, window, graph.cut.audio_fps)
             complete = folder / "complete"
             complete.mkdir()
             path = complete / "part.nut"
@@ -242,7 +244,8 @@ def join(graph, folder, dest, check):
         )
         compare(folder, "pcm", 8, window.samples, window.first_sample, "Sample")
     _command(command + graph.mp4(dest), cwd=folder)
-    graph.verify(dest)
+    if not getattr(graph, "portable", False):
+        graph.verify(dest)
 
 
 def parallel(pool, windows_list, jobs, compute):
@@ -280,9 +283,16 @@ def sections(project, graph, target, kind, report, step, jobs, check):
     ):
         raise ProjectError("The section cache must not contain project sources.")
     root = project.output / ".cineyml-sections-v1"
+    if project.portable and os.environ.get("CINEYML_SCRATCH"):
+        base = Path(os.environ["CINEYML_SCRATCH"])
+        if not base.is_dir() or base.resolve() != base or base.is_relative_to(project.root):
+            raise ProjectError(
+                "Choose an existing absolute scratch directory outside the project without links."
+            )
+        root = base / ("cineyml-sections-" + digest(str(project.root))[:24])
     if root.is_symlink() or root.resolve() != root:
         raise ProjectError("Invalid link in section cache.")
-    root.mkdir(exist_ok=True)
+    root.mkdir(mode=0o700, exist_ok=True)
     windows_list = list(windows(graph, step))
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         results = parallel(pool, windows_list, jobs, lambda w: part(graph, w, root, kind, report))
@@ -290,7 +300,16 @@ def sections(project, graph, target, kind, report, step, jobs, check):
         lines = []
         for i, (path, row) in enumerate(results):
             name = f"part{i}.nut"
-            os.link(path, target.parent / name)
+            import errno
+            import shutil
+
+            try:
+                os.link(path, target.parent / name)
+            except OSError as exc:
+                if exc.errno != errno.EXDEV:
+                    raise
+                with path.open("rb") as src, (target.parent / name).open("xb") as dst:
+                    shutil.copyfileobj(src, dst)
             lines.append(f"file '{name}'\n")
             rows.append(row)
     (target.parent / "parts.txt").write_text("".join(lines))

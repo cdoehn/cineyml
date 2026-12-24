@@ -9,6 +9,7 @@ from ..project.data import ProjectError
 from ..screenplay import read_screenplay
 from .adapters import adapters, protected
 from .budget import limits, quote
+from .templates import RENDER
 
 TYPES = {"image", "video", "speech", "sound", "music"}
 ROLES = {
@@ -19,7 +20,8 @@ ROLES = {
     "source_audio": "audio",
 }
 OPERATIONS = {f"{kind}.generate": {kind} for kind in TYPES} | {
-    "sound.synthesize": {"music", "sound"}
+    **RENDER,
+    "sound.synthesize": {"music", "sound"},
 }
 
 
@@ -60,7 +62,7 @@ def bind_inputs(catalog, job):
                 role=role,
                 candidate=candidate.id,
                 sha256=row["sha256"],
-                path=row["path"],
+                path=row.get("media", row.get("path")),
                 size_bytes=row["size_bytes"],
                 mime_type=media.mime,
                 **media.properties,
@@ -92,7 +94,7 @@ class Production:
         if "budget" in doc.value:
             self.budget = limits(doc["budget"])
         self.prompts = index(
-            doc, "prompts", ("type", "text"), ("negative_text", "tags", "references")
+            doc, "prompts", ("type", "text"), ("negative_text", "tags", "references", "subjects")
         )
         self.jobs = index(
             doc,
@@ -107,12 +109,19 @@ class Production:
                 "voice",
                 "budget",
                 "elements",
+                "subject_mode",
             ),
         )
         from .references import validate_references
 
         validate_references(project, self.prompts)
+        subjects = None
         for item in self.prompts.values():
+            if "subjects" in item.value:
+                from ..subjects import Library
+
+                subjects = subjects or Library(project)
+                subjects.select(item)
             if item["type"].text() not in TYPES:
                 item["type"].fail("Unknown prompt type.")
             item["text"].text()
@@ -127,14 +136,23 @@ class Production:
                 job["operation"].fail("Unknown operation.")
             job["candidate_count"].positive(integer=True)
             job["target_asset"].text()
-            synth = operation == "sound.synthesize"
+            synth = operation == "sound.synthesize" or operation in RENDER
             if synth and "prompt" in job.value:
-                job.fail("sound.synthesize expects a program without a prompt.")
+                job.fail(f"{operation} expects a program without a prompt.")
             if not synth:
                 if "prompt" not in job.value or job["prompt"].text() not in self.prompts:
                     job.fail("Missing or unknown prompt.")
                 if self.prompts[job.value["prompt"]].value["type"] != operation.split(".")[0]:
                     job["prompt"].fail("Prompt type does not match operation.")
+            if "subject_mode" in job.value:
+                if (
+                    synth
+                    or not self.prompts[job.value["prompt"]].value.get("subjects")
+                    or job["subject_mode"].text() not in ("auto", "elements", "images", "text")
+                ):
+                    job.fail(
+                        "Use subject_mode auto, elements, images or text with a subject prompt."
+                    )
             if "budget" in job.value:
                 limits(job["budget"])
             if "parameters" in job.value and not synth:
@@ -147,7 +165,9 @@ class Production:
                     if len(job.value["content"]) != 1:
                         job["content"].fail("Specify either dialogue or text.")
                 elif synth:
-                    job["content"].fields(("program",))
+                    job["content"].fields(
+                        ("program",), ("frame",) if operation == "image.render" else ()
+                    )
                 else:
                     job.fail("This job does not support content.")
             if "requirements" in job.value:
@@ -177,7 +197,15 @@ class Production:
                 if op not in OPERATIONS:
                     profile["routes"].fail("Unknown operation.")
                 route = profile["routes"][op]
-                if op == "sound.synthesize":
+                if op in RENDER:
+                    from .templates import template
+
+                    route.fields(("adapter", "programs"), ("output_format",))
+                    if route["adapter"].text() != "local":
+                        route.fail("Local picture programs require adapter local.")
+                    for alias in mapping(route["programs"]):
+                        template(project, route["programs"][alias])
+                elif op == "sound.synthesize":
                     route.fields(("adapter", "programs"), ("output_format",))
                     from .csound import program_file
 
@@ -288,15 +316,38 @@ class Production:
             request.update(
                 voice=alias, external_voice_id=voice["external_voice_id"], spoken_text=text
             )
+        if op in RENDER:
+            from .templates import picture_snapshot
+
+            if "content" not in data:
+                job.fail("Local rendering requires content.program.")
+            request.update(picture_snapshot(self.project, route, job))
+            for filename, resource in request["program"]["resources"].items():
+                request["resolved_inputs"].append(
+                    dict(role="program_resource", name=filename, **resource)
+                )
         if op == "sound.synthesize":
             from .csound import program_snapshot
 
             request.update(program_snapshot(self.project, route, job))
+            request["control_fps"] = str(self.project.fps)
         if "elements" in data:
             from .elements import resolve_elements
 
             request["elements"] = resolve_elements(self, job["elements"], request)
         request["provider_parameters"] = config.get("parameters", {})
+        if request.get("prompt_snapshot", {}).get("subjects"):
+            if request.get("elements"):
+                job.fail("Choose subjects or legacy elements.")
+            if ready:
+                from ..subjects import provider
+
+                provider(request["adapter"]).prepare_job(
+                    self.project,
+                    self.prompts[data["prompt"]],
+                    request,
+                    data.get("subject_mode", "auto"),
+                )
         for ref in request["resolved_inputs"]:
             if ref["role"] != "reference_video":
                 continue

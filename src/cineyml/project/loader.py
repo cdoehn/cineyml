@@ -31,12 +31,29 @@ class Project:
     finish: Field | None = None
     proposed: dict[Path, str] = field(default_factory=dict)
 
+    metadata_only: bool = False
+    verified: dict = field(default_factory=dict)
+    dictionary: dict | None = None
+    verify_references: bool = False
+
+    @property
+    def portable(self):
+        return self.manifest.value["cineyml_version"] == "2.0"
+
+    def source_key(self, path):
+        if self.portable:
+            for name, rec in (self.dictionary or {}).items():
+                if rec["sha256"] == path.stem:
+                    return name
+            raise ProjectError("Source has no portable identity.")
+        return path.relative_to(self.root).as_posix()
+
     @property
     def fps(self):
         return Fraction(self.manifest.value["render"]["fps"])
 
-    def bind(self, path, digest):
-        key = path.relative_to(self.root).as_posix()
+    def bind(self, path, digest, mid=None):
+        key = mid if self.portable and mid else self.source_key(path)
         if self.frozen and self.frozen["media"].get(key) != digest:
             raise ProjectError(f"Bound source “{key}” does not match approval.")
         self.bindings[key] = digest
@@ -61,8 +78,14 @@ class Project:
         return load_yaml(path, ref.value, exact=exact, text=text)
 
     def media_path(self, ref: Field) -> Path:
-        path = resolve(self.root, ref)
-        self.sources.add(path.relative_to(self.root))
+        if self.portable:
+            from ..storage.objects import cached
+
+            path = cached(self, ref.text())
+        else:
+            path = resolve(self.root, ref)
+        if not self.portable or path.is_relative_to(self.root):
+            self.sources.add(path.relative_to(self.root))
         return path
 
     def check_git(self):
@@ -96,10 +119,21 @@ def open_project(directory: str | None, cut_id=None, *, frozen=None, proposed=No
         raise ProjectError("cineyml.yml — Invalid YAML. Expected UTF-8.") from None
     doc = load_yaml(source, "cineyml.yml", exact=True, text=original)
     doc.fields(
-        ("cineyml_version", "project", "files", "storage", "render"), ("generation_profile", "cuts")
+        ("cineyml_version", "project", "files", "storage", "render"),
+        ("generation_profile", "cuts", "encoding", "mastering"),
     )
-    if doc["cineyml_version"].text() != "1.1":
-        doc["cineyml_version"].fail("Expected project format 1.1.")
+    if doc["cineyml_version"].text() not in ("1.1", "2.0"):
+        doc["cineyml_version"].fail("Expected project format 2.0 or a 1.1 migration source.")
+    if "mastering" in doc.value:
+        # Keep user decimals in creative tools as JSON-compatible numbers.
+        doc.value["mastering"] = load_yaml(source, "cineyml.yml", text=original).value["mastering"]
+        from ..mastering import config
+
+        config(doc["mastering"])
+    if "encoding" in doc.value:
+        from ..encoding import configuration
+
+        configuration(doc.value["encoding"])
     info = doc["project"]
     info.fields(("id", "title"))
     info["id"].text()
@@ -155,15 +189,21 @@ def open_project(directory: str | None, cut_id=None, *, frozen=None, proposed=No
     for name in files.value:
         resolve(root, files[name])
     storage = doc["storage"]
-    storage.fields(("media_dir", "output_dir"))
-    media = resolve(root, storage["media_dir"])
+    if doc.value["cineyml_version"] == "2.0":
+        storage.fields(("output_dir",))
+        media = root / ".cineyml/cache"
+        if resolve(root, Field(".cineyml/cache", "Private cache")) != media:
+            storage.fail("Cache links are not allowed.")
+    else:
+        storage.fields(("media_dir", "output_dir"))
+        media = resolve(root, storage["media_dir"])
     output = resolve(root, storage["output_dir"])
     for path in outputs:
         if not path.is_relative_to(output) or path == output or path.is_dir():
             raise ProjectError("All cuts need targets inside the output directory.")
     for key, path in (("media_dir", media), ("output_dir", output)):
         if path == root or (path.exists() and not path.is_dir()):
-            storage[key].fail("Expected a project subdirectory.")
+            storage.fail("Expected a project subdirectory.")
     render = doc["render"]
     render.fields(("output", "width", "height", "fps", "audio_fps", "strict"))
     render["strict"].boolean()

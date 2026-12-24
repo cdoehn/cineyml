@@ -14,6 +14,8 @@ def digest(data):
     def canonical(v):
         if isinstance(v, bytes):
             return sha256(v).hexdigest()
+        if isinstance(v, Path) and v.parent.name == "cache" and v.parent.parent.name == ".cineyml":
+            return v.name
         if isinstance(v, (Fraction, Path)):
             return str(v)
         if isinstance(v, set):
@@ -35,7 +37,7 @@ def tail(rate, *levels):
         for fx in level.get("effects", []):
             if not fx["enabled"]:
                 continue
-            if fx["type"] in ("compressor", "equalizer"):
+            if fx["type"] not in ("echo", "reverb"):
                 return None
             duration += fx["delay_ms"] * (9.3 if fx["type"] == "reverb" else 1)
     return int(rate * duration / 1000) + 1 if duration else 0
@@ -69,6 +71,7 @@ def dependencies(graph, report, kind, window):
                     item.camera,
                     transition,
                     style.shots[name],
+                    style.effects.get(name),
                     style.sequences.get(clip.direction.sequence),
                 ]
             )
@@ -116,11 +119,13 @@ def dependencies(graph, report, kind, window):
             graph.language,
             style.output,
             style.active,
+            graph.width,
+            graph.height,
         ],
         pictures=images,
         layers=layers,
-        look=[style.look, style.grain],
+        look=[style.look, style.grain, style.global_effects],
         texts=captions,
-        sound=sounds,
+        sound=[sounds, cut.layout.master],
     )
     return {k: digest(value) for k, value in elements.items()}

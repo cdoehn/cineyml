@@ -11,17 +11,20 @@ from ..media import fingerprint
 from ..project.data import Field, ProjectError
 from ..project.loader import Project
 from ..project.paths import resolve
+from . import HTML_SUFFIXES
 
 
-def _check_targets(project: Project):
+def _check_targets(project: Project, board_layout="auto"):
     outputs = {
         "film": project.film,
         "animatic": project.preview,
-        "storyboard": project.film.with_suffix(".storyboard.html"),
+        "storyboard": project.film.with_suffix(".storyboard" + HTML_SUFFIXES[board_layout]),
     }
     for kind, path in (("film", project.film), ("animatic", project.preview)):
         for suffix in (".section", ".small", ".section.small"):
             outputs[kind + suffix] = path.with_suffix(suffix + ".mp4")
+    if getattr(project, "encode_target", None):
+        outputs["alternate"] = project.encode_target
     targets = list(outputs.values())
     targets.extend([path.with_name(f".{path.name}.cineyml.json") for path in targets])
     inputs = [
@@ -99,9 +102,9 @@ def inspect_output(project: Project, kind: str):
 
 
 @contextmanager
-def destination(project: Project, *, kind: str, report: dict):
+def destination(project: Project, *, kind: str, report: dict, board_layout="auto"):
     """Erst nach erfolgreicher Prüfung des temporären Films das Ziel austauschen."""
-    targets = _check_targets(project)
+    targets = _check_targets(project, board_layout)
     target = targets[kind]
     receipt = target.with_name(f".{target.name}.cineyml.json")
     log = target.with_name(f"{target.name}.render-{uuid4().hex}.json")
@@ -113,10 +116,26 @@ def destination(project: Project, *, kind: str, report: dict):
         temporary = folder / ("board.html" if kind == "storyboard" else "film.mp4")
         yield temporary, target
         size, digest = fingerprint(temporary)
+        report.update(size_bytes=size)
         if not size:
             raise ProjectError("Empty film output.")
-        if _check_targets(project) != targets or _proof(target, receipt, owner) != previous:
+        if (
+            _check_targets(project, board_layout) != targets
+            or _proof(target, receipt, owner) != previous
+        ):
             raise ProjectError("Output target changed during rendering.")
+        if project.portable and kind != "storyboard":
+            from ..storage.objects import publish
+
+            try:
+                report["stored"] = publish(project, temporary)
+            except ProjectError as exc:
+                pending = project.output / ("pending-" + digest + ".mp4")
+                if not pending.exists():
+                    os.link(temporary, pending)
+                raise ProjectError(
+                    f"Publication pending. Retry cineyml media publish {pending.relative_to(project.root)}."
+                ) from exc
         new = folder / "proof.json"
         old = folder / "previous.json"
         new.write_text(

@@ -6,7 +6,7 @@ from tempfile import NamedTemporaryFile
 from uuid import uuid4
 
 from ..assets import Catalog, _now
-from ..project.data import ProjectError
+from ..project.data import Field, ProjectError
 from .adapters import adapters, identifier
 from .budget import amount, costs, currency, decision
 from .ledger import FINAL, Ledger, locked
@@ -26,6 +26,22 @@ def _usage(data):
 def _inputs(catalog, run):
     values = []
     for ref in run["resolved_inputs"]:
+        if ref["role"] == "program_resource":
+            from ..media import fingerprint
+
+            path = catalog.project.media_path(Field(ref["media"], "Program resource"))
+            if fingerprint(path)[1] != ref["sha256"]:
+                raise ProjectError("Program input changed.")
+            values.append(path)
+            continue
+        if "subject_media" in ref:
+            content = catalog.project.media_path(
+                Field(ref["subject_media"], "Subject")
+            ).read_bytes()
+            if hashlib.sha256(content).hexdigest() != ref["sha256"]:
+                raise ProjectError("Subject reference changed.")
+            values.append(content)
+            continue
         asset = catalog.get_asset(ref["asset"])
         candidate = catalog.candidates.get(ref["candidate"])
         if (
@@ -120,8 +136,8 @@ class Engine:
             run = self.ledger.load(run_id)
             if run["status"] in FINAL:
                 return run
-            if run["adapter"] == "csound":
-                return self._finish(run, "Local synthesis interrupted. Restart if needed.")
+            if run["adapter"] in ("csound", "local"):
+                return self._finish(run, "Local generation interrupted. Restart if needed.")
             current = Production(self.project, self.registry)
             route = current.route(
                 "image.generate" if run.get("element") else run["operation"]
@@ -165,6 +181,11 @@ class Engine:
             if not budget["allowed"]:
                 return self._finish(run, budget["reason"])
             try:
+                outgoing = run
+                if run.get("subject_plan"):
+                    from ..subjects import provider
+
+                    outgoing = provider(run["adapter"]).for_submission(self.project, run)
                 inputs = _inputs(catalog, run)
                 if hasattr(adapter, "prepare"):
                     adapter.prepare(run, inputs)
@@ -186,13 +207,13 @@ class Engine:
             run["status"] = "submission_unknown"
             self.ledger.save(run)
             try:
-                reply = adapter.submit(run, order, inputs)
+                reply = adapter.submit(outgoing, order, inputs)
             except (OSError, ProjectError) as exc:
-                if run["adapter"] == "csound":
+                if run["adapter"] in ("csound", "local"):
                     order["state"] = "failed"
                     return self._finish(
                         run,
-                        str(exc) if isinstance(exc, ProjectError) else "Local synthesis failed.",
+                        str(exc) if isinstance(exc, ProjectError) else "Local generation failed.",
                     )
                 return self._uncertain(run, order, exc)
             if not self._apply(run, order, reply, catalog, adapter):

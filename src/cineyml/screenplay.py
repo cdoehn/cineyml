@@ -48,10 +48,10 @@ def read_screenplay(project: Project) -> Screenplay:
     doc = project.document(project.file("screenplay"))
     doc.fields(("screenplay", "characters", "scenes"), ("acts", "sequences"))
     film = doc["screenplay"]
-    film.fields(optional=("title", "logline", "synopsis", "treatment", "tone"))
-    _texts(film, *film.value)
-    acts = _identified(doc, "acts", ("title",), ("summary",))
-    seqs = _identified(doc, "sequences", ("title",), ("act", "summary"))
+    film.fields(optional=("title", "logline", "synopsis", "treatment", "tone", "references"))
+    _texts(film, *(k for k in film.value if k != "references"))
+    acts = _identified(doc, "acts", ("title",), ("summary", "references"))
+    seqs = _identified(doc, "sequences", ("title",), ("act", "summary", "references"))
     for entry in [*acts.values(), *seqs.values()]:
         _texts(entry, "title", "summary")
         _reference(entry, "act", acts, "Act")
@@ -80,6 +80,7 @@ def read_screenplay(project: Project) -> Screenplay:
         "scenes",
         optional=(
             "title",
+            "references",
             "heading",
             "number",
             "act",
@@ -124,7 +125,7 @@ def read_screenplay(project: Project) -> Screenplay:
             scene.fail("Reference either an act or a sequence.")
         _reference(scene, "act", acts, "Act")
         _reference(scene, "sequence", seqs, "Sequence")
-        units = _identified(scene, "beats", ("summary",))
+        units = _identified(scene, "beats", ("summary",), ("references",))
         for beat, unit in units.items():
             unit["summary"].text()
             if beat in all_beats:

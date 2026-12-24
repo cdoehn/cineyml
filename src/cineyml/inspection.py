@@ -3,20 +3,19 @@
 import json
 import subprocess
 import sys
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from contextlib import ExitStack
 from pathlib import Path
 
 from .media import probe
 from .project.data import Field, ProjectError
 from .project.loader import open_project
-from .project.paths import resolve
 
 DIRECTIONS = ("left", "right", "up", "down", "diagonal", "stationary")
 
 
 def settings(ref, width=None, height=None):
-    data = ref.fields(optional=("first", "end", "region", "expect", "freeze"))
+    data = ref.fields(optional=("first", "end", "region", "expect", "freeze", "grid", "crop"))
     first = data.get("first", 0)
     end = data.get("end")
     if (
@@ -42,7 +41,34 @@ def settings(ref, width=None, height=None):
         x, y, w, h = region
         if w < 8 or h < 8 or (width is not None and (x + w > width or y + h > height)):
             ref.fail("Region must be at least 8 by 8 and fit inside the video.")
+    grid = data.get("grid")
+    extra = {}
+    if grid is not None or "crop" in data:
+        if "region" in data or "expect" in data:
+            ref.fail("Grid uses fixed screen space. Omit --region and --expect.")
+        if (
+            not isinstance(grid, list)
+            or len(grid) != 2
+            or not all(type(n) is int and n > 0 for n in grid)
+        ):
+            ref.fail("Use --grid COLUMNS ROWS with positive integers.")
+        crop = data.get("crop")
+        if "crop" in data:
+            if (
+                not isinstance(crop, list)
+                or len(crop) != 4
+                or not all(type(n) is int and n >= 0 for n in crop)
+            ):
+                ref.fail("Invalid crop.")
+            if width and (crop[0] + crop[2] > width or crop[1] + crop[3] > height):
+                ref.fail("Crop outside the source.")
+        elif width:
+            crop = [0, 0, width, height]
+        if crop and (grid[0] > crop[2] or grid[1] > crop[3]):
+            ref.fail("Grid exceeds source pixels in the requested area.")
+        extra = dict(grid=grid, crop=crop)
     return dict(
+        **extra,
         first=first,
         end=end,
         region=data.get("region"),
@@ -59,7 +85,7 @@ def _worker(files, options, module_name="vision"):
                 [interpreter, "-I", str(module)],
                 pass_fds=tuple(f["fd"] for f in files),
                 input=json.dumps(dict(files=files, options=options)).encode(),
-                stdout=subprocess.PIPE,
+                stdout=None if options.get("grid") else subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 check=False,
                 timeout=600,
@@ -72,6 +98,8 @@ def _worker(files, options, module_name="vision"):
             continue
         if proc.returncode:
             raise ProjectError("Analysis failed. Check the source streams and requested range.")
+        if options.get("grid"):
+            return None
         return json.loads(proc.stdout)
     raise ProjectError(
         "Optional analysis libraries are unavailable. Install python3-opencv and python3-numpy for Ubuntu's Python."
@@ -80,7 +108,7 @@ def _worker(files, options, module_name="vision"):
 
 def _paths(project, args):
     if args.action == "join":
-        return [resolve(project.root, Field(s, "inspect")) for s in (args.left, args.right)], {}
+        return [project.media_path(Field(s, "inspect")) for s in (args.left, args.right)], {}
     config = {}
     if args.shot:
         from .sources import resolve_clips
@@ -96,14 +124,14 @@ def _paths(project, args):
     else:
         path = None
     if args.video:
-        path = resolve(project.root, Field(args.video, "inspect"))
+        path = project.media_path(Field(args.video, "inspect"))
     if not path:
         raise ProjectError("Provide a video path or a shot with available media.")
     return [path], dict(
         config,
         **{
             k: getattr(args, k)
-            for k in ("first", "end", "region", "expect", "freeze")
+            for k in ("first", "end", "region", "expect", "freeze", "grid", "crop")
             if getattr(args, k) is not None
         },
     )
@@ -114,7 +142,7 @@ def _audio(project, args):
         raise ProjectError(
             "Use 10 to 1000 ms per window and a silence threshold between -119 and 0 dBFS."
         )
-    audio = resolve(project.root, Field(args.audio, "inspect", "audio"))
+    audio = project.media_path(Field(args.audio, "inspect", "audio"))
     if not probe(audio).properties.get("channels"):
         raise ProjectError("An audio stream is required.")
     with audio.open("rb") as stream:
@@ -124,7 +152,7 @@ def _audio(project, args):
             "acoustics",
         )
     if args.action == "sync":
-        video = resolve(project.root, Field(args.video, "inspect", "video"))
+        video = project.media_path(Field(args.video, "inspect", "video"))
         media = probe(video)
         if media.kind != "video" or not media.frame_rate:
             raise ProjectError("Need a video with a known frame rate.")
@@ -138,21 +166,39 @@ def _audio(project, args):
             )
             events = _worker([info], {"flashes_only": True})["luma_changes"]
         peaks = report["attacks_ms"]
+        tolerance = args.window_ms / 2 if args.tolerance_ms is None else args.tolerance_ms
+        if tolerance < 0:
+            raise ProjectError("--tolerance-ms cannot be negative.")
         cues = []
         for event in events:
-            at = round(float(1000 * event["frame"] / media.frame_rate), 3)
-            i = bisect_left(peaks, at)
-            hit = min(peaks[max(0, i - 1) : i + 1], key=lambda t: abs(t - at), default=None)
+            at = event.get("pts_ms", round(float(1000 * event["frame"] / media.frame_rate), 3))
+            target = at + args.delay_ms
+            matches = peaks[
+                bisect_left(peaks, target - tolerance) : bisect_right(peaks, target + tolerance)
+            ]
+            i = bisect_left(peaks, target)
+            hit = min(peaks[max(0, i - 1) : i + 1], key=lambda t: abs(t - target), default=None)
             cues.append(
                 dict(
                     **event,
                     video_ms=at,
+                    time_basis="pts" if "pts_ms" in event else "nominal_fps",
+                    target_ms=target,
+                    coincident=bool(matches),
+                    coincident_attacks_ms=matches,
+                    residual_ms=round(hit - target, 3) if hit is not None else None,
                     nearest_attack_ms=hit,
                     offset_ms=round(hit - at, 3) if hit is not None else None,
                 )
             )
         report = dict(
-            source_fps=info["rate"], window_ms=args.window_ms, cues=cues, attacks_ms=peaks
+            source_fps=info["rate"],
+            window_ms=args.window_ms,
+            delay_ms=args.delay_ms,
+            tolerance_ms=tolerance,
+            matched_events=sum(c["coincident"] for c in cues),
+            cues=cues,
+            attacks_ms=peaks,
         )
     if args.json:
         print(json.dumps(report))
@@ -209,8 +255,21 @@ def execute(args):
         options = settings(
             Field(config, "inspect", "motion"), files[0]["width"], files[0]["height"]
         )
+        if options.get("grid"):
+            if args.json and args.jsonl:
+                raise ProjectError("Choose --json or --jsonl.")
+            options.update(
+                mode="jsonl" if args.jsonl else "json" if args.json else "text",
+                source=args.video
+                if project.portable and args.video
+                else project.source_key(paths[0]),
+            )
+            _worker(files, options)
+            return 0
+        if getattr(args, "jsonl", False):
+            raise ProjectError("--jsonl requires a grid.")
         report = _worker(files, options)
-    report["sources"] = [str(p.relative_to(project.root)) for p in paths]
+    report["sources"] = [project.source_key(p) for p in paths]
     if args.json:
         print(json.dumps(report))
     else:
@@ -256,6 +315,26 @@ def register(commands):
     )
     parser.add_argument("video", nargs="?")
     opts = parser.options
+    parser.syntax += " [--grid COLUMNS ROWS] [--crop X Y W H] [--jsonl]"
+    opts.add_argument(
+        "--grid",
+        nargs=2,
+        type=int,
+        metavar=("COLUMNS", "ROWS"),
+        help="Dense screen vectors. One cell per source pixel at most. Overrides inspection.grid.",
+    )
+    opts.add_argument(
+        "--crop",
+        nargs=4,
+        type=int,
+        metavar=("X", "Y", "W", "H"),
+        help="Fixed grid area in source pixels. Cannot follow a region.",
+    )
+    opts.add_argument(
+        "--jsonl",
+        action="store_true",
+        help="Stream header, pair, row and end records. A missing end means incomplete output.",
+    )
     opts.add_argument(
         "--shot",
         metavar="ID",
@@ -307,10 +386,23 @@ def register(commands):
     sync = actions.add_parser(
         "sync",
         prog="cineyml inspect sync",
-        syntax="VIDEO AUDIO [--window-ms N] [--silence-db DB] [--json]",
-        description="Compare source luma jumps with the nearest sharp audio attacks. Positive offsets mean audio is later.",
+        syntax="VIDEO AUDIO [--window-ms N] [--silence-db DB] [--delay-ms N] [--tolerance-ms N] [--json]",
+        description="Check whether an audio attack falls within tolerance of each brightness change plus the desired delay. Positive offsets mean later sound. The edit stays unchanged.",
     )
     sync.add_argument("video")
+    sync.options.add_argument(
+        "--delay-ms",
+        metavar="N",
+        type=int,
+        default=0,
+        help="Signed expected sound delay in milliseconds. Default 0. Negative means earlier sound.",
+    )
+    sync.options.add_argument(
+        "--tolerance-ms",
+        metavar="N",
+        type=int,
+        help="Inclusive margin on each side in milliseconds, at least zero. Default half an audio window.",
+    )
     for p in (sound, sync):
         p.add_argument("audio")
         p.options.add_argument(

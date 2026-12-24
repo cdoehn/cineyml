@@ -62,7 +62,10 @@ def draw(graph, signal, caption, key):
 
 def finish(graph, signal):
     style = graph.cut.finish
+    from .effects import picture
+
     signal = grade(graph, signal, style.look, "film")
+    signal = picture(graph, signal, style.global_effects, "film")
     if style.grain:
         strength, seed = style.grain
         signal = graph.chain(signal, [f"noise=alls={strength}:all_seed={seed}:allf=t+u"], "grain")

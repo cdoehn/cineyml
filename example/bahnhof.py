@@ -76,7 +76,10 @@ def build(root):
     edit = yaml.load(timeline)
     for entry in edit["timeline"]:
         entry.pop("preview_candidate")
-    subprocess.run(["cineyml", "init", root], check=True)
+    # Keep the original chapter-one project available as a migration fixture.
+    from cineyml.project.create import create
+
+    create(str(root), portable=False)
     (root / "screenplay.yml").write_text(screenplay, encoding="utf-8")
     (root / "assets/manifest.yml").write_text(assets, encoding="utf-8")
     cut = root / "timeline.yml"

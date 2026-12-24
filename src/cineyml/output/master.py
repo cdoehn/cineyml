@@ -23,12 +23,15 @@ class Profile:
     frames: int
     samples: int
     sample_delta: int
+    bit_depth: int = 8
 
     @property
     def filename(self):
         return "master.mkv" if self.codec == "ffv1" else "master.mov"
 
     def check(self, cut):
+        if self.bit_depth not in (8, 10) or (self.codec == "prores" and self.bit_depth != 10):
+            raise ProjectError("FFV1 needs 8 or 10 bits. ProRes requires 10 bits.")
         if self.codec not in ("ffv1", "prores") or self.color_space not in PROFILES:
             raise ProjectError("Invalid master format or color profile.")
         if (
@@ -71,6 +74,7 @@ def profile(args, cut, settings):
         frames,
         samples,
         samples - boundary(cut.duration, rate),
+        getattr(args, "bit_depth", 10 if args.codec == "prores" else 8),
     ).check(cut)
 
 
@@ -108,7 +112,14 @@ def write_master(project, cut, profile, work, folder):
     video.append(f"setparams=color_primaries={color}:color_trc={color}:colorspace={color}:range=tv")
     graph.chain("[video]", video, "master")
     codec = (
-        ["-c:v", "ffv1", "-level", "3", "-pix_fmt", "yuv444p"]
+        [
+            "-c:v",
+            "ffv1",
+            "-level",
+            "3",
+            "-pix_fmt",
+            "yuv444p10le" if profile.bit_depth == 10 else "yuv444p",
+        ]
         if profile.codec == "ffv1"
         else ["-c:v", "prores_ks", "-profile:v", "4", "-pix_fmt", "yuv444p10le"]
     )

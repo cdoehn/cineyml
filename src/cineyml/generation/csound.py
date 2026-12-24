@@ -10,11 +10,16 @@ from tempfile import TemporaryDirectory
 from ..project.data import ProjectError
 from ..project.paths import resolve
 from .adapters import Reply, Result
+from .parameters import controls, schema
 
 BUNDLE = "libcsound64.so.7.0"
 
 
 def program_file(project, field):
+    if isinstance(field.value, dict):
+        field.fields(("file",), ("controls",))
+        schema(field)
+        field = field["file"]
     path = resolve(project.root, field)
     if path.suffix.lower() != ".csd" or not path.is_file() or path.stat().st_nlink != 1:
         field.fail("Expected a separate .csd file inside the project.")
@@ -40,16 +45,10 @@ def program_snapshot(project, route, job):
         or re.search(r"<CsOptions>\s*(?!\s*</CsOptions>)\S", source, re.I)
     ):
         job.fail("Empty program or forbidden CsOptions. Use an empty options block.")
-    params = job.value.get("parameters", {})
-    if not isinstance(params, dict):
-        job.fail("Specify parameters as a mapping.")
-    for name, value in params.items():
-        if (
-            not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,62}", name)
-            or type(value) not in (int, float)
-            or name in ("duration_seconds", "take")
-        ):
-            job.fail("Sound parameters need a macro name and a number.")
+    params = controls(project, job, route["programs"][key])
+    animated = any(isinstance(v, dict) for v in params.values())
+    if animated and not re.search(r'^\s*#include\s+"cineyml\.inc"', source, re.M):
+        job.fail('For animated controls put #include "cineyml.inc" before your instruments.')
     return {
         "program": {
             "id": key,
@@ -59,6 +58,31 @@ def program_snapshot(project, route, job):
         },
         "synthesis_parameters": params,
     }
+
+
+def include(params):
+    """Emit only checked identifiers and numbers. One evaluation per control block."""
+    lines = []
+    for name, value in params.items():
+        lines.append(f"opcode CineYML_{name}, k, 0")
+        if isinstance(value, dict):
+            lines.extend(["kTick timek", "kT = (kTick - 1) / kr"])
+            points = value["points"]
+            lines.extend([f"if kT < {points[0][0]} then", f"kV = {points[0][1]}"])
+            for (a, x), (b, y) in zip(points, points[1:]):
+                lines.append(f"elseif kT < {b} then")
+                if value["interpolation"] == "hold":
+                    lines.append(f"kV = {x}")
+                else:
+                    lines.append(f"kU = (kT - {a}) / ({b} - {a})")
+                    if value["interpolation"] == "smooth":
+                        lines.append("kU = kU*kU*(3-2*kU)")
+                    lines.append(f"kV = {x} + (({y}) - ({x})) * kU")
+            lines.extend(["else", f"kV = {points[-1][1]}", "endif"])
+        else:
+            lines.append(f"kV = {value}")
+        lines.extend(["xout kV", "endop"])
+    return "\n".join(lines) + "\n"
 
 
 def _runtime():
@@ -90,7 +114,7 @@ def _check_access(trace, files):
         if not match:
             continue
         name = match[2]
-        if name in files or name in {"/work/" + p for p in files}:
+        if name in files or name in {"/work/" + p for p in files} or name == "./cineyml.inc":
             continue
         if (
             match[1] in ("openat", "newfstatat", "stat")
@@ -233,12 +257,20 @@ class Csound:
             | request["parameters"]
             | {"take": len(request["orders"])}
         )
-        arguments = [f"--{scope}macro:{k}={v}" for k, v in params.items() for scope in ("o", "s")]
+        arguments = [
+            f"--{scope}macro:{k}={v}"
+            for k, v in params.items()
+            if not isinstance(v, dict)
+            for scope in ("o", "s")
+        ]
         with TemporaryDirectory(prefix="cineyml-csound-") as directory:
             folder = Path(directory)
             (folder / "program.csd").write_text(request["program"]["source"], encoding="utf-8")
             (folder / "take.wav").touch()
-            files = ["program.csd", "take.wav"]
+            files = ["program.csd", "take.wav", "cineyml.inc"]
+            (folder / "cineyml.inc").write_text(
+                include(request["synthesis_parameters"]), encoding="ascii"
+            )
             for i, data in enumerate(inputs, 1):
                 name = f"sample_{i}"
                 (folder / name).write_bytes(data)

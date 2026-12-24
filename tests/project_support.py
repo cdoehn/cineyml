@@ -15,7 +15,7 @@ class FilmCase(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name)
-        self.root = create(str(self.base / "Mein Film"))
+        self.root = create(str(self.base / "Mein Film"), portable=False)
 
     def cli(self, *args, cwd=None, success=True, env=None):
         result = subprocess.run(

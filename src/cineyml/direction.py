@@ -23,7 +23,7 @@ DETAILS = {
     "voice": "Voice",
 }
 STYLES = {"visual_style": "Visual style", "sound_style": "Sound style"}
-KINDS = {"character", "location", "costume", "prop", "vehicle"}
+KINDS = {"character", "location", "costume", "prop", "vehicle", "creature", "effect"}
 
 
 @dataclass(frozen=True)
@@ -65,6 +65,16 @@ class Bible:
             self.scenes[key] = self._context(scene, base)
 
     def _references(self, row: Field, style=None):
+        if self.catalog.project.portable:
+            from .generation.references import links
+
+            return links(
+                self.catalog,
+                row,
+                bible=True,
+                style=style,
+                verify=self.catalog.project.verify_references,
+            )
         refs = []
         if "references" not in row.value:
             return refs

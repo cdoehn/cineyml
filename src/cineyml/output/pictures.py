@@ -103,6 +103,17 @@ def _effect(graph, item, i):
     video = grade(
         graph, video, graph.cut.finish.sequences.get(item.clip.direction.sequence), f"seq{i}"
     )
+    from .effects import picture
+
+    video = picture(
+        graph,
+        video,
+        graph.cut.finish.effects.get(item.clip.shot.id, []),
+        f"shot{i}",
+        item.first_frame,
+        item.clip.source_start,
+        item.clip.tempo,
+    )
     effect = item.transition
     if effect and effect.kind in FADE:
         fade_in = "_from_" in effect.kind
@@ -144,6 +155,13 @@ def composite(graph, under, layer, index):
         ]
     )
     foreground = graph.chain(f"[{graph.input(layer.source.path)}:v:0]", operations, f"layer{index}")
+    if layer.effects:
+        from .effects import picture
+
+        rgb, alpha = pair(graph, foreground, f"layfx{index}")
+        alpha = graph.chain(alpha, ["alphaextract"], f"layfxalpha{index}")
+        rgb = picture(graph, rgb, layer.effects, f"overlay{index}", layer.first, layer.offset)
+        foreground = graph.chain(rgb + alpha, ["alphamerge"], f"laymerged{index}")
     if layer.mask:
         src, start, inv, softness = layer.mask
         rgb, alpha = pair(graph, foreground, f"hasAlpha{index}")
@@ -214,4 +232,9 @@ def pictures(graph):
     operations = [f"trim=start_frame={window.first_frame}:end_frame={window.end_frame}", "setpts=N"]
     if (window.width, window.height) != (graph.width, graph.height):
         operations.extend([f"scale={window.width}:{window.height}", "setsar=1"])
+    if getattr(graph, "portable", False):
+        profile = graph.cut.finish.output
+        operations.append(
+            f"setparams=color_primaries={profile}:color_trc={profile}:colorspace={profile}:range=tv"
+        )
     graph.chain(result, operations, "video")

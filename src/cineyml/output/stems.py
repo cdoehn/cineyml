@@ -73,6 +73,8 @@ def write_stems(project, cut, folder, delivery=None):
             raise ProjectError(f"Unexpected WAV output “{path.name}”.")
         files[path.name] = fingerprint(path)[1]
     report = render_report(project, cut, env)
+    from ..effects import public
+
     report.update(
         first_sample=0,
         samples=samples,
@@ -80,8 +82,9 @@ def write_stems(project, cut, folder, delivery=None):
         channels=["L", "R"],
         bits=24,
         files=files,
-        tracks=mixer.settings,
-        groups=cut.layout.groups,
+        tracks=public(mixer.settings),
+        master=public(cut.layout.master),
+        groups=public(cut.layout.groups),
         routing=mixer.groups,
     )
     (folder / "mix.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
@@ -96,7 +99,13 @@ def export(args):
     )
     clips, notes, _ = resolve_clips(project, "film")
     cut = arrange(project, clips, notes)
-    project.check_git()
+    from ..mastering import normalize, plan
+    from . import quality
+
+    checks = plan(project, "stems", args)
+    normalize(project, cut, checks[2])
+    if not project.portable:
+        project.check_git()
     _check_targets(project)
     project.output.mkdir(parents=True, exist_ok=True)
     target = project.output / f"{project.film.stem}.stems-{uuid4().hex}"
@@ -104,7 +113,21 @@ def export(args):
         folder = Path(tmp) / "stems"
         folder.mkdir()
         write_stems(project, cut, folder)
+        rows = quality.gate(folder / "mix.wav", checks)
         folder.rename(target)
+    if project.portable:
+        from ..storage.objects import publish
+
+        try:
+            inventory = {p.name: publish(project, p) for p in target.glob("*.wav")}
+        except (ProjectError, OSError) as exc:
+            raise ProjectError(
+                f"Local WAVs preserved. Retry cineyml media publish {target.relative_to(project.root)}."
+            ) from exc
+        (target / "objects.json").write_text(json.dumps(inventory))
+    if rows:
+        print(json.dumps(rows, indent=2))
+    quality.enforce(rows, checks, target)
     for note in notes:
         print("Note ·", note)
     print("Audio tracks created ·", target)

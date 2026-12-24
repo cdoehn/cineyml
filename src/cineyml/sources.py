@@ -1,6 +1,6 @@
 """Für Prüfung, Storyboard und beide Ausgaben dieselben Quellen und Zeitbereiche ableiten."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -26,6 +26,7 @@ class Source:
     path: Path | None = None
     sha256: str | None = None
     media: Media | None = None
+    media_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -124,17 +125,26 @@ class Resolver:
                 )
             if path not in self.cache:
                 try:
-                    media = probe(path)
+                    if self.project.metadata_only:
+                        from .storage.objects import details
+
+                        media = details(self.project, ref.text())
+                    else:
+                        media = probe(path)
                     self.cache[path] = Source(
-                        media.kind, "direct", path=path, sha256=fingerprint(path)[1], media=media
+                        media.kind,
+                        "direct",
+                        path=path,
+                        sha256=path.stem if self.project.portable else fingerprint(path)[1],
+                        media=media,
                     )
                 except (ProjectError, OSError) as exc:
                     ref.fail(f"“{ref.value}” is not readable media. {exc}")
             source = self.cache[path]
-            self.project.bind(path, source.sha256)
+            self.project.bind(path, source.sha256, ref.text())
             if (source.kind in ("image", "video")) != picture:
                 ref.fail(f"“{ref.value}” has the wrong media type.")
-            return source
+            return replace(source, media_id=ref.text()) if self.project.portable else source
         name = ref["asset"].text()
         asset = self.catalog.get_asset(name)
         kind = asset["kind"].text()
@@ -158,7 +168,7 @@ class Resolver:
                 )
             return Source(kind, status, asset=name)
         status = "preview" if preview else "approved"
-        if self.project.reporting and not candidate.path.is_file():
+        if self.project.reporting and not self.project.portable and not candidate.path.is_file():
             return Source(kind, "missing", name, candidate.id, candidate.path)
         key = (candidate.id, status)
         if key not in self.cache:
@@ -171,8 +181,11 @@ class Resolver:
                 candidate.path,
                 candidate.record.value["sha256"],
                 media,
+                candidate.record.value.get("media"),
             )
-        self.project.bind(candidate.path, self.cache[key].sha256)
+        self.project.bind(
+            candidate.path, self.cache[key].sha256, candidate.record.value.get("media")
+        )
         return self.cache[key]
 
     def clip(self, shot: Shot, direction: Direction) -> Clip:
@@ -239,6 +252,7 @@ class Resolver:
 
 
 def resolve_clips(project: Project, purpose: Purpose, *, full=False, inspect_only=False):
+    project.verify_references = full
     script = read_screenplay(project)
     catalog = Catalog(project)
     resolver = Resolver(catalog, purpose)
@@ -248,6 +262,12 @@ def resolve_clips(project: Project, purpose: Purpose, *, full=False, inspect_onl
         resolver.warnings.extend(catalog.validate(full=full))
     if not shots and purpose in {"film", "animatic"}:
         raise ProjectError("The timeline is empty. Add at least one shot before rendering.")
+    if project.portable:
+        from .generation.references import expanded, owners
+
+        for owner in [*owners(project).values(), *(s.source for s in shots)]:
+            if "references" in owner.value:
+                expanded(catalog, owner, verify=full)
     bible = Bible(script, catalog)
     clips = [resolver.clip(shot, bible.for_shot(shot)) for shot in shots]
     return clips, resolver.warnings, len(script.scenes)

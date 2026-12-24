@@ -20,6 +20,7 @@ class Track:
     fade_out: int
     group: str = "effects"
     tempo: tuple = ()
+    effects: list = field(default_factory=list)
 
 
 @dataclass

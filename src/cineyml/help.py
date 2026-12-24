@@ -7,19 +7,19 @@ from itertools import groupby
 from textwrap import wrap
 
 ARGS = {
-    "AUDIO": "Project-relative recording or video with an audio stream.",
+    "AUDIO": "Media ID of a recording or a video with an audio stream.",
     "METHOD": "HTTP method from kling endpoints, GET or POST.",
     "ROUTE": "Exact path from kling endpoints. Retain the literal {id} if present.",
     "TOOL": "Official app command. Use who_am_i for live models and account for credits.",
-    "VIDEO": "Project video path. For motion this overrides the source of --shot.",
-    "LEFT": "Project-relative video or image ending the first shot.",
-    "RIGHT": "Project-relative video or image opening the next shot.",
-    "LEVEL": "Choose film, act, sequence, scene, beat, shot, character or prompt.",
-    "ENTRY": "Stable ID, required except for film.",
+    "VIDEO": "Video media ID. For motion this overrides the source of --shot.",
+    "LEFT": "Media ID of the video or image ending the first shot.",
+    "RIGHT": "Media ID of the video or image opening the next shot.",
+    "LEVEL": "Choose film, act, sequence, scene, beat, shot, character, prompt, job, bible, encoding or mastering.",
+    "ENTRY": "Stable ID, required except for film, encoding or mastering.",
     "DELIVERY": "Project-relative path to the delivery directory containing delivery.json.",
     "LANGUAGE": "Language code from finish.subtitles, such as en or de.",
     "DIRECTORY": "Project directory containing cineyml.yml.",
-    "FILE": "Local source file. Import copies external files into the media directory.",
+    "FILE": "A local source to import into your SSH media library.",
     "ASSET-ID": "Asset ID from the media manifest.",
     "CANDIDATE-ID": "ID of a candidate registered for this asset.",
     "CUT-ID": "Use main or a cut ID from cuts in cineyml.yml.",
@@ -31,14 +31,14 @@ ARGS = {
     "ALIAS": "Local alias of a Kling element.",
 }
 EXAMPLES = {
-    "inspect sound": "assets/media/sounds/cue.wav --json",
+    "inspect sound": "cue --json",
     "inspect output": "--animatic --json",
-    "inspect sync": "assets/media/videos/take.mp4 assets/media/sounds/cue.wav --json",
+    "inspect sync": "take cue --json",
     "kling endpoints": "--match 4.5 --json",
     "kling api": "GET /tasks --account studio --query task_ids=123 --dry-run --json",
     "kling app": "account --submit --json",
-    "inspect motion": "assets/media/videos/take.mp4 --region 300 120 160 90 --expect left --json",
-    "inspect join": "assets/media/videos/a.mp4 assets/media/videos/b.mp4 --json",
+    "inspect motion": "take --region 300 120 160 90 --expect left --json",
+    "inspect join": "opening closing --json",
     "edit get": "scene station --json",
     "edit set": "film --field synopsis --file - --dry-run --json",
     "deliver create": "cinema --fps 24 --subtitles en --subtitles de --bake",
@@ -65,16 +65,28 @@ EXAMPLES = {
     "run status": "run-example --json",
     "screenplay show": "scene-001",
     "screenplay character": "mara",
-    "storyboard": "--html",
+    "storyboard": "--html --layout mobile",
     "validate": "--full",
     "doctor": "--json",
 }
 NOTES = {
+    "concept": "All working cuts and all screenplay scenes are included by default. Only still images and short, manually played audio excerpts are embedded. Alternative candidates can be expanded. This file contains private material.",
+    "init": "Register at least one writable target first with server setup HOST. This creates a format 2.0 project with its own Git repository.",
+    "server": "Set up passwordless OpenSSH and verify the host key first. Connection details stay in the private user configuration. Use localhost for a library on this machine.",
+    "volume": "Use --mount for removable disks. The registered directory identity is checked before access. Allow room for staging and a reserve.",
+    "media": "Media IDs name immutable originals. Imports verify SHA-256. Export writes an independent copy. Use --dry-run before bulk transfers.",
+    "package": "Source archives contain the project's private footage and documents in clear text. Keep them outside the project. Verify an archive before transferring it.",
+    "migrate": "Back up the film first. Inspect --dry-run before --apply. Keep the private migration journal and the original files until recovery is complete.",
+    "check": "Checks are optional. Choose --only ID, --checks SET or --all. Strict mode returns a failure for unsuccessful checks. Existing media are preserved.",
+    "mastering": "Editing a profile does not approve a new cut. Measure loudness first. Dynamic processing requires an explicit audio mode.",
+    "effects": "Effects run in list order. Use bypass to retain parameters and enable to restore the step. Preview edits with --dry-run.",
+    "encoding": "MP4 uses H.264 and AAC. A video bitrate replaces CRF or vice versa. Select maxrate and bufsize together.",
+    "inspect sync": "Coincidence is evaluated independently per brightness change. The same sound can match more than once. Use --delay-ms for the expected lag. The command never moves a clip.",
     "kling": "Use managed generate jobs for budgets, a local ledger and recovery. Direct submissions are separate. The app login and developer token use separate balances. No live requests without --submit.",
     "inspect": "Measurements require NumPy and, for video analysis, OpenCV. They describe source frames before effects or retiming. Unclear means insufficient evidence. No files are created.",
     "inspect output": "No optional libraries required. A missing file, wrong cut or digest mismatch fails the check. Keep both files together when copying to another project checkout. This does not establish that the current edit is up to date.",
     "edit": "Fields omitted from a patch stay intact. Lists are replaced in full. Use null to remove an optional field. Imports, selections and approvals are separate decisions.",
-    "": "Use --help after any command or subcommand. Start with doctor, then run init and validate. Project paths are relative to the film directory.",
+    "": "Use --help after any command or subcommand. Start with doctor, then run server setup HOST, init and validate. Project paths are relative to the film directory.",
     "deliver": "Freeze the cut with cut approve first. Delivery uses the approved originals. To check a delivery again, use the project-relative path printed by deliver create.",
     "subtitles": "Find language codes in finish.subtitles. Use render --subtitles to burn captions into the picture. A separate SRT file only needs the caption text and timing.",
     "audio": "Export uses the cut's mix, including levels and effects. Solo and mute apply only to monitoring with render --animatic.",
@@ -189,6 +201,9 @@ def page(parser, *, stream=None):
                     label = indent + ("└─ " if end else "├─ ")
                     lines.append(paint("rule", label) + paint("command", f"{name} {verb}"))
                     paragraph(sub.description, indent + ("     " if end else "│    "))
+                    for subname, child in sorted(children(sub).items()):
+                        lines.append("     " + paint("command", f"{name} {verb} {subname}"))
+                        paragraph(child.description, "       ")
 
     positional = [
         a for a in parser._actions if not a.option_strings and not isinstance(a, _SubParsersAction)
@@ -197,7 +212,7 @@ def page(parser, *, stream=None):
         section("Arguments")
         for i, a in enumerate(positional):
             label = parser.syntax.split()[i].strip("[]")
-            hint = ARGS[label]
+            hint = a.help if a.help and a.help != "==SUPPRESS==" else ARGS[label]
             if key == "init":
                 hint = "New or empty directory for the film project."
             if key == "audio analyze":

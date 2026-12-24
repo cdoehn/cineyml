@@ -79,11 +79,30 @@ def caption(row):
 
 def _references(item):
     return "".join(
-        f" · {ref['asset']} ({ref['kind']}, {ref['candidate']})" for ref in item["references"]
+        f" · {ref.get('asset') or ref.get('media')} ({ref['kind']}, {ref.get('candidate') or ref.get('purpose', '')})"
+        for ref in item["references"]
     )
 
 
 def details(row):
+    for ref in row.get("resolved_references", []):
+        target = ref.get("media", "")
+        if "entry" in ref:
+            state = ref.get("selected_state", "")
+            target = " · ".join(
+                filter(
+                    None,
+                    [
+                        ref["entry_kind"],
+                        ref["entry"],
+                        state,
+                        ref["entry_description"],
+                        ref.get("state_description"),
+                        target,
+                    ],
+                )
+            )
+        yield f"{ref['owner_level']} {ref.get('owner_id') or ''} · {ref['kind']} · {target} · {ref.get('purpose') or ref.get('group_purpose') or ''}"
     for line in row["dialogue"]:
         label = "Dialogue" if line["assigned"] else "Scene dialogue"
         acting = f" ({line['direction']})" if "direction" in line else ""
@@ -150,8 +169,7 @@ def _thumbnail(clip):
     return base64.b64encode(image).decode("ascii")
 
 
-HEAD = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+HEAD = """<head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -160,29 +178,57 @@ header{margin:2rem 0}small,b{color:#ffd17a;letter-spacing:.08em}h1,h2,p{margin:.
 article{border-top:1px solid #546471;display:grid;grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);gap:2rem;padding:1.6rem 0;break-inside:avoid}
 figure{margin:0}img,strong{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#080e13}
 strong{display:grid;place-items:center;color:#ffcb86;border:2px dashed #997256}figcaption{font-size:.875rem;margin-top:.7rem}
+article{scroll-margin:1rem}article:target{border-top-color:#ffd17a}
+nav{display:flex;flex-wrap:wrap;gap:.45rem;margin-block:1rem}
+nav a{display:flex;align-items:center;min-height:44px;max-width:100%;padding:.4rem .8rem;
+color:#d8edef;background:#1f3746;text-decoration:none;border-radius:6px}
+nav a:hover,nav a:focus-visible{color:#101922;background:#ffd17a}
+header nav{max-height:34vh;overflow:auto}
+html[data-layout=desktop] header nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
+html[data-layout=mobile] body{max-width:40rem;padding:1rem}
+html[data-layout=mobile] article{display:block}
+html[data-layout=mobile] header nav{display:grid;grid-template-columns:minmax(0,1fr)}
 @media(max-width:740px){article{display:block}}
-@media print{body{color:black;background:white;font-size:10pt}small,b,strong{color:#643c0d}}
+@media print{body{color:black;background:white;font-size:10pt}small,b,strong{color:#643c0d}nav{display:none}}
 </style>"""
 
 
-def write_board(project, clips, data):
+def navigation(index, total):
+    links = []
+    if index > 1:
+        links.append(f'<a href="#shot-{index - 1}">← Previous</a>')
+    links.append('<a href="#top">Index</a>')
+    if index < total:
+        links.append(f'<a href="#shot-{index + 1}">Next →</a>')
+    return f'<nav aria-label="Navigate from shot {index}">{"".join(links)}</nav>'
+
+
+def write_board(project, clips, data, layout="auto"):
     project.check_git()
     title = escape(project.manifest.value["project"]["title"])
     by_id = {c.shot.id: c for c in clips}
-    with destination(project, kind="storyboard", report={"order": [row["id"] for row in data]}) as (
+    report = {"order": [row["id"] for row in data], "layout": layout}
+    with destination(project, kind="storyboard", report=report, board_layout=layout) as (
         temporary,
         target,
     ):
         with temporary.open("w", encoding="utf-8") as file:
             file.write(
-                HEAD
-                + f"<title>Storyboard · {title}</title></head><body><header><small>CINEYML / STORYBOARD</small><h1>{title}</h1></header>"
+                f'<!doctype html>\n<html lang="en" data-layout="{layout}">'
+                + HEAD
+                + f'<title>Storyboard · {title}</title></head><body id="top"><header><small>CINEYML / STORYBOARD</small><h1>{title}</h1>'
             )
+            if data:
+                file.write('<nav aria-label="Shot index">')
+                for i, row in enumerate(data, 1):
+                    file.write(f'<a href="#shot-{i}">{i:02} · {escape(row["id"])}</a>')
+                file.write("</nav>")
+            file.write("</header>")
             if not data:
                 file.write("<p>The timeline is empty.</p>")
             for i, row in enumerate(data, 1):
                 clip = by_id[row["id"]]
-                file.write("<article><figure>")
+                file.write(f'<article id="shot-{i}"><figure>')
                 if clip.picture.path:
                     file.write(
                         f'<img alt="{escape(row["description"])}" src="data:image/jpeg;base64,{_thumbnail(clip)}">'
@@ -194,6 +240,7 @@ def write_board(project, clips, data):
                 )
                 for line in details(row):
                     file.write(f"<p>{escape(line)}</p>")
+                file.write(navigation(i, len(data)))
                 file.write("</div></article>\n")
             file.write("</body></html>\n")
     return target

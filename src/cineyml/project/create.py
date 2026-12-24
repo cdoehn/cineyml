@@ -10,26 +10,34 @@ from . import git
 from .data import ProjectError, write_yaml
 
 
-def _populate(root: Path, title: str):
+def _populate(root: Path, title: str, portable):
     git.initialize(root)
-    for name in ("images", "videos", "speech", "sounds", "music"):
+    if portable:
+        (root / "assets").mkdir()
+        (root / ".cineyml/cache").mkdir(parents=True, mode=0o700)
+    for name in () if portable else ("images", "videos", "speech", "sounds", "music"):
         (root / "assets" / "media" / name).mkdir(parents=True)
     (root / "timeline").mkdir()
     (root / "output").mkdir()
     write_yaml(root / "screenplay.yml", {"screenplay": {}, "characters": [], "scenes": []})
     write_yaml(root / "timeline.yml", {"timeline": []})
-    write_yaml(root / "assets" / "manifest.yml", {"assets": []})
+    write_yaml(
+        root / "assets" / "manifest.yml",
+        {"assets": [], "media": {}} if portable else {"assets": []},
+    )
     write_yaml(
         root / "cineyml.yml",
         {
-            "cineyml_version": "1.1",
+            "cineyml_version": "2.0" if portable else "1.1",
             "project": {"id": str(uuid4()), "title": title},
             "files": {
                 "screenplay": "screenplay.yml",
                 "timeline": "timeline.yml",
                 "assets": "assets/manifest.yml",
             },
-            "storage": {"media_dir": "assets/media", "output_dir": "output"},
+            "storage": {"output_dir": "output"}
+            if portable
+            else {"media_dir": "assets/media", "output_dir": "output"},
             "render": {
                 "output": "output/film.mp4",
                 "width": 1920,
@@ -42,7 +50,7 @@ def _populate(root: Path, title: str):
     )
 
 
-def create(directory: str) -> Path:
+def create(directory: str, *, portable=True) -> Path:
     if not directory.strip():
         raise ProjectError("Destination directory must not be blank.")
     if not shutil.which("git"):
@@ -58,10 +66,14 @@ def create(directory: str) -> Path:
         and (not target.is_dir() or any(target.iterdir()))
     ):
         raise ProjectError("Destination in use. Choose a new or empty directory.")
+    if portable:
+        from ..storage.connection import Registry
+
+        Registry().require()
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=target.parent, prefix=".cineyml-") as directory_name:
         staging = Path(directory_name)
-        _populate(staging, target.name)
+        _populate(staging, target.name, portable)
         if not target.exists():
             staging.rename(target)
         else:

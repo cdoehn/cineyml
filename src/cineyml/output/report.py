@@ -27,7 +27,7 @@ def render_report(project, cut, environment):
             "kind": row.kind,
             "asset": row.asset,
             "candidate": row.candidate,
-            "path": row.path.relative_to(root).as_posix() if row.path else None,
+            "path": (row.media_id or project.source_key(row.path)) if row.path else None,
             "sha256": row.sha256,
         }
 

@@ -12,6 +12,26 @@ from cineyml.project.loader import open_project
 
 
 class ProjectTests(FilmCase):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.dict(os.environ, XDG_CONFIG_HOME=str(self.base / "private")))
+        self.put_config()
+
+    def put_config(self):
+        folder = self.base / "private/cineyml"
+        folder.mkdir(parents=True)
+        write_yaml(
+            folder / "config.yml",
+            {
+                "media_servers": {
+                    "studio": {
+                        "host": "studio",
+                        "volumes": {"home": {"id": "fixture", "root": "/library"}},
+                    }
+                }
+            },
+        )
+
     def test_create_in_existing_empty_working_directory(self):
         target = self.base / "Noch ein Film"
         target.mkdir()

@@ -1,6 +1,7 @@
 """Git-Ausschlüsse des Films unabhängig von persönlichen Einstellungen prüfen."""
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -34,6 +35,8 @@ __pycache__/
 *.mov
 *.mkv
 *.webm
+*.blend
+*.blend[0-9]*
 """
 
 
@@ -105,6 +108,8 @@ def _has_media(stream) -> bool:
     prefix = stream.read(64)
     if not prefix:
         return False
+    if re.match(rb"BLENDER(?:[-_][vV][0-9]{3}|[0-9]{2}-[0-9]{2})", prefix):
+        return True
     if prefix.startswith(
         (
             b"\x89PNG\r\n\x1a\n",
@@ -164,7 +169,11 @@ def _index_media(root: Path, folders: set[Path], references: set[Path]):
         header, name = record.split(b"\t", 1)
         mode, digest, _ = header.split()
         path = Path(os.fsdecode(name))
-        if path in references or any(path.is_relative_to(folder) for folder in folders):
+        if (
+            re.fullmatch(r"\.blend[0-9]*", path.suffix.lower())
+            or path in references
+            or any(path.is_relative_to(folder) for folder in folders)
+        ):
             yield path
         elif mode.startswith(b"100"):
             with TemporaryFile(buffering=0) as blob:

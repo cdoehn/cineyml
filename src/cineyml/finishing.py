@@ -36,13 +36,19 @@ class Finish:
     grain: tuple | None = None
     titles: list = field(default_factory=list)
     subtitles: dict = field(default_factory=dict)
+    effects: dict = field(default_factory=dict)
+    global_effects: list = field(default_factory=list)
     active: bool = False
 
     def report(self):
         def summary(look):
             return {k: v for k, v in look.items() if k != "cube"}
 
+        from .effects import public
+
         return dict(
+            effects=public(self.effects),
+            global_effects=public(self.global_effects),
             order=ORDER,
             working="bt709",
             output=self.output,
@@ -67,9 +73,12 @@ def profile(project, ref):
 
 def binary(project, ref, description):
     path = project.media_path(ref)
+    if project.metadata_only:
+        project.bind(path, path.stem, ref.text())
+        return b""
     if not path.is_file():
         ref.fail(f"{description} “{ref.value}” is missing.")
-    project.bind(path, fingerprint(path)[1])
+    project.bind(path, fingerprint(path)[1], ref.text())
     return path.read_bytes()
 
 
@@ -92,6 +101,8 @@ def correction(project, row):
 
 def cube(project, ref):
     data = binary(project, ref, "LUT")
+    if project.metadata_only:
+        return b""
     try:
         rows = []
         size = None
@@ -130,7 +141,9 @@ def look(project, ref):
         result.update(
             cube=cube(project, lut["file"]),
             sha256=project.bindings[
-                project.media_path(lut["file"]).relative_to(project.root).as_posix()
+                lut["file"].text()
+                if project.portable
+                else project.source_key(project.media_path(lut["file"]))
             ],
             file=lut["file"].text(),
             intensity=param(lut, "intensity", 1, 0, 1),
@@ -204,16 +217,51 @@ def caption(project, row, cut, subtitle=False):
 
 
 def finishing(project, cut):
+    from .effects import stack
+
     result = Finish()
+    root = project.finish
+    if root and "effects" in root.value:
+        result.global_effects = stack(project, root["effects"])
+    if root:
+        for name, ids in (
+            ("scene_effects", {i.clip.shot.scene for i in cut.placements}),
+            ("sequence_effects", {i.clip.direction.sequence for i in cut.placements}),
+        ):
+            if name in root.value:
+                root[name].fields(optional=tuple(ids))
     for item in cut.placements:
         row = item.clip.shot.source
+        stages = stack(project, row["effects"]) if "effects" in row.value else []
+        if root:
+            for scope, k in (
+                ("scene_effects", item.clip.shot.scene),
+                ("sequence_effects", item.clip.direction.sequence),
+            ):
+                if k in root.value.get(scope, {}):
+                    stages.extend(stack(project, root[scope][k]))
+        if stages:
+            result.active = True
+            result.effects[item.clip.shot.id] = stages
         result.shots[item.clip.shot.id] = correction(project, row)
         result.active |= "color" in row.value or "profile" in row.value
     root = project.finish
     if not root:
         return result
     result.active = True
-    root.fields(optional=("output", "sequences", "look", "grain", "titles", "subtitles"))
+    root.fields(
+        optional=(
+            "output",
+            "sequences",
+            "look",
+            "grain",
+            "titles",
+            "subtitles",
+            "effects",
+            "scene_effects",
+            "sequence_effects",
+        )
+    )
     if "output" in root.value:
         result.output = profile(project, root["output"])
     if "sequences" in root.value:

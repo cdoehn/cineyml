@@ -23,7 +23,7 @@ class TransportError(ProjectError):
         )
 
 
-def _send(host, path, data, headers, limit):
+def _send(host, path, data, headers, limit, dest=None):
     connection = HTTPSConnection(host, timeout=90)
     try:
         connection.request("POST" if data is not None else "GET", path, body=data, headers=headers)
@@ -37,6 +37,16 @@ def _send(host, path, data, headers, limit):
         length = response.getheader("Content-Length")
         if length is not None and not 0 < int(length) <= limit:
             raise TransportError("transfer")
+        if dest is not None:
+            total = 0
+            while chunk := response.read(1024 * 1024):
+                total += len(chunk)
+                if total > limit:
+                    raise TransportError("transfer")
+                dest.write(chunk)
+            if total == 0 or length is not None and total != int(length):
+                raise TransportError("transfer")
+            return None, response.headers
         content = response.read(limit + 1)
         if (
             not content
@@ -70,7 +80,7 @@ def api(adapter, account, path, payload=None):
     )
 
 
-def download(url):
+def download(url, *, dest=None):
     if not isinstance(url, str) or not url.isascii():
         raise TransportError("transfer")
     try:
@@ -88,7 +98,7 @@ def download(url):
     except ValueError:
         raise TransportError("transfer") from None
     target = parts.path + ("?" + parts.query if parts.query else "")
-    content, headers = _send(parts.hostname, target, None, {}, MAX_MEDIA)
+    content, headers = _send(parts.hostname, target, None, {}, MAX_MEDIA, *([dest] if dest else []))
     if (
         not headers.get("Content-Type", "")
         .lower()

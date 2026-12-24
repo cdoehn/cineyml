@@ -20,6 +20,13 @@ def execute(args):
         model = Production(project)
         if args.action == "show":
             entry = model.entry(args.command, args.id)
+            if getattr(args, "resolve_references", False):
+                from ..assets import Catalog as ReferenceCatalog
+                from .references import expand_prompt
+
+                entry.value["resolved_references"] = expand_prompt(
+                    ReferenceCatalog(project), entry, True
+                )
             if args.json:
                 _print(entry.value)
             else:
@@ -193,6 +200,10 @@ def production_commands(commands):
         actions = group.add_subparsers(
             title="Commands", metavar="COMMAND", dest="action", required=True
         )
+        if name == "job":
+            from .parameters import register
+
+            register(actions)
         for action, args, help_text in entries:
             child = actions.add_parser(
                 action,
@@ -202,6 +213,13 @@ def production_commands(commands):
                 help=help_text,
             )
             _options(child, bool(args))
+            if name == "prompt" and action == "show":
+                child.syntax += " [--resolve-references]"
+                child.options.add_argument(
+                    "--resolve-references",
+                    action="store_true",
+                    help="Verify media and expand entry and state links in authored order.",
+                )
             if action in ("create", "delete"):
                 child.options.add_argument(
                     "--dry-run",

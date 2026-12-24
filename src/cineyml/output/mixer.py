@@ -88,11 +88,26 @@ class Mixer:
         for fx in settings.get("effects", []):
             if not fx["enabled"]:
                 continue
-            if fx["type"] == "compressor":
+            if fx["type"] != "compressor" and "id" in fx:
+                from .effects import sound
+
+                streams = [sound(self, s, fx) for s in streams]
+            elif fx["type"] == "compressor":
                 # Derselbe Detektor steuert alle Einzeldateien der Gruppe.
+                from .effects import wet
+
+                amount = fx.get("mix", 1)
+                if amount != 1:
+                    splits = [self.split(s, 2) for s in streams]
+                    streams = [a for a, _ in splits]
                 pairs = [self.split(s, 2) for s in streams]
                 key = self.combine([b for a, b in pairs])
                 streams = self.keyed([a for a, b in pairs], key, fx)
+                if amount != 1:
+                    streams = [
+                        wet(self, dry, s, amount)
+                        for (_, dry), s in zip(splits, streams, strict=True)
+                    ]
             else:
                 streams = [
                     self.pad(self.op(s, "aformat=sample_fmts=dblp", effect(fx))) for s in streams
@@ -119,7 +134,12 @@ class Mixer:
         for lane in self.cut.layout.audio:
             self.groups[lane.name] = lane.group
             self.settings[lane.name] = lane.mix
-            pieces = [self.pad(_track(self.graph, t, self.name())) for t in lane.tracks]
+            pieces = [
+                self.apply([self.pad(_track(self.graph, t, self.name()))], {"effects": t.effects})[
+                    0
+                ]
+                for t in lane.tracks
+            ]
             signal[lane.name] = self.apply([self.combine(pieces)], lane.mix)[0]
         groups = self.cut.layout.groups
         dialogue = [k for k in signal if self.groups[k] == "dialogue"]
@@ -176,8 +196,14 @@ class Mixer:
                 buses[key].append(signal)
         labels = {}
         for key, signals in buses.items():
+            bus = self.combine(signals)
+            if key == "mix" and self.cut.layout.master:
+                if export:
+                    bus, raw = self.split(bus, 2)
+                    labels["premaster"] = raw
+                bus = self.apply([bus], self.cut.layout.master)[0]
             labels[key] = self.graph.chain(
-                self.combine(signals),
+                bus,
                 [
                     f"atrim=start_sample={self.window.first_sample}:end_sample={self.window.end_sample}",
                     "asetpts=N/SR/TB",

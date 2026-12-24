@@ -79,6 +79,9 @@ class Graph:
         self.files = {}
         self.language = None
         self.solo = set()
+        from ..encoding import resolve
+
+        self.encoding = resolve({}, "film")
         self.mute = set()
 
     def resource(self, content, suffix):
@@ -188,6 +191,8 @@ class Graph:
             _command(command, fds=fds, cwd=folder)
 
     def mp4(self, target):
+        from ..encoding import video_args
+
         pix_fmt = "yuv444p" if self.window.width % 2 or self.window.height % 2 else "yuv420p"
         return [
             "-map",
@@ -198,11 +203,8 @@ class Graph:
             "-1",
             "-c:v",
             "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "18",
-            *color_flags(self.cut),
+            *video_args(self.encoding),
+            *color_flags(self.cut, getattr(self, "portable", False)),
             "-pix_fmt",
             pix_fmt,
             "-r",
@@ -212,7 +214,7 @@ class Graph:
             "-c:a",
             "aac",
             "-b:a",
-            "192k",
+            str(self.encoding["audio_bitrate"]),
             "-ar",
             str(self.cut.audio_fps),
             "-movflags",
@@ -224,7 +226,8 @@ class Graph:
 
     def encode(self, target: Path):
         self.run_graph(target.parent, self.mp4(target))
-        self.verify(target)
+        if not getattr(self, "portable", False):
+            self.verify(target)
 
     def verify(self, target: Path):
         data = _command(
@@ -261,10 +264,10 @@ class Graph:
         raise ProjectError("Video or audio track does not match the calculated edit.")
 
 
-def color_flags(cut):
+def color_flags(cut, portable=False):
     profile = cut.finish.output
     return (
         ["-colorspace", profile, "-color_primaries", profile, "-color_trc", profile]
-        if cut.finish.active
+        if cut.finish.active or portable
         else []
     )

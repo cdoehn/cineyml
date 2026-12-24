@@ -24,7 +24,20 @@ from .sound import mix
 from .sources import resolve_clips
 from .timeline import _expand
 
-LEVELS = ("film", "act", "sequence", "scene", "beat", "shot", "prompt", "character")
+LEVELS = (
+    "film",
+    "act",
+    "sequence",
+    "scene",
+    "beat",
+    "shot",
+    "prompt",
+    "job",
+    "character",
+    "bible",
+    "encoding",
+    "mastering",
+)
 
 
 def _yaml():
@@ -76,13 +89,15 @@ def _validate(root, proposed):
             for name in first.manifest.value.get("cuts", {})
         ),
     ]:
-        clips, notes, _ = resolve_clips(project, "validate")
+        project.metadata_only = project.portable
+        clips, notes, _ = resolve_clips(project, "validate", inspect_only=project.portable)
         cut = arrange(project, clips, notes)
         mix(cut)
         if project.review:
             editions.review(project, cut)
         Production(project).validate()
-        project.check_git()
+        if not project.portable:
+            project.check_git()
 
 
 def _commit(project, changes, originals):
@@ -151,7 +166,32 @@ def _choose(project, args, originals, extra):
         except UnicodeError as exc:
             raise ProjectError("Expected a UTF-8 document.") from exc
 
-    kind = {"shot": "timeline", "prompt": "generation"}.get(args.level, "screenplay")
+    if args.level in ("encoding", "mastering"):
+        path = resolve(project.root, Field("cineyml.yml", "edit"))
+        return path, read(path)
+    if args.level == "bible":
+        if "bible" not in project.manifest.value["files"]:
+            if args.action == "get":
+                raise ProjectError("No film bible.")
+            path = project.root / "bible.yml"
+            if os.path.lexists(path):
+                raise ProjectError("Unbound bible.yml exists.")
+            manifest = project.root / "cineyml.yml"
+            extra[manifest] = read(manifest)
+            extra[manifest]["files"]["bible"] = "bible.yml"
+            return path, {"entries": []}
+        path = resolve(project.root, project.file("bible"))
+        data = read(path)
+        for item in data.get("entries", []):
+            if isinstance(item, str):
+                sub = resolve(project.root, Field(item, "Bible"))
+                entry = read(sub)
+                if entry.get("id") == args.id:
+                    return sub, entry
+        return path, data
+    kind = {"shot": "timeline", "prompt": "generation", "job": "generation"}.get(
+        args.level, "screenplay"
+    )
     if kind == "generation" and kind not in project.manifest.value["files"]:
         if args.action == "get":
             raise ProjectError("No generation document.")
@@ -207,6 +247,8 @@ def _rows(doc, args):
         if index is None:
             raise ProjectError("Unknown scene for beat.")
         return doc["scenes"][index].setdefault("beats", [])
+    if args.level == "bible":
+        return doc.setdefault("entries", [])
     key = "timeline" if args.level == "shot" else args.level + "s"
     return doc.setdefault(key, [])
 
@@ -219,17 +261,30 @@ def _index(rows, name):
 
 
 def _edit(project, args):
-    if (args.level == "film") != (args.id is None) or (args.id is not None and not args.id.strip()):
-        raise ProjectError("Supply an ID for every level except film.")
+    if (args.level in ("film", "encoding", "mastering")) != (args.id is None) or (
+        args.id is not None and not args.id.strip()
+    ):
+        raise ProjectError("Supply an ID except for film, encoding or mastering.")
     if (args.level == "beat") != (args.scene is not None):
         raise ProjectError("Use --scene SCENE-ID for beats only.")
-    if (args.timeline or args.cut) and args.level != "shot":
+    if (
+        args.timeline
+        and args.level != "shot"
+        or args.cut
+        and args.level not in ("shot", "mastering")
+    ):
         raise ProjectError("Use --timeline and --cut only for shots.")
     originals = {}
     docs = {}
     path, doc = _choose(project, args, originals, docs)
     docs[path] = doc
-    if args.level == "film":
+    if args.level in ("encoding", "mastering"):
+        rows = None
+        row = doc.setdefault(args.level, {})
+    elif args.level == "bible" and doc.get("id") == args.id:
+        rows = None
+        row = doc
+    elif args.level == "film":
         rows = None
         row = doc["screenplay"]
     else:
@@ -243,6 +298,19 @@ def _edit(project, args):
         else:
             row = rows[index]
     result = dict(level=args.level, file=str(path.relative_to(project.root)), entry=row)
+    if args.action == "get" and (args.resolve_references or args.include_ancestors):
+        from .assets import Catalog
+        from .generation.references import expand_prompt, links, story
+
+        catalog = Catalog(project)
+        ref = load_yaml(None, result["file"], text=_dump(row))
+        if args.level == "prompt":
+            refs = expand_prompt(catalog, ref, True)
+        elif args.level == "bible":
+            refs = links(catalog, ref, bible=True, verify=True)
+        else:
+            refs = story(catalog, args.level, ref, ancestors=args.include_ancestors, verify=True)
+        result["resolved_references"] = refs
     if args.action == "set":
         _guard_aliases(doc, rows, row)
         patch = _patch(project, args)
@@ -272,6 +340,15 @@ def _edit(project, args):
             result["order"] = [r.get("id", r.get("include", r.get("use"))) for r in rows]
         changes = {p: _dump(d) for p, d in docs.items()}
         _validate(project.root, changes)
+        if args.level == "bible":
+            result["affected_prompts"] = [
+                name
+                for name, pr in Production(project).prompts.items()
+                if any(
+                    r.get("entry") == args.id
+                    for r in [*pr.value.get("references", []), *pr.value.get("subjects", [])]
+                )
+            ]
         result.update(
             dry_run=args.dry_run,
             previous=before,
@@ -315,7 +392,7 @@ def register(commands):
         "edit",
         prog="cineyml edit",
         syntax="COMMAND",
-        description="Read or safely update a story level or prompt without rendering.",
+        description="Read or safely update a story level, prompt or production job without rendering.",
     )
     actions = group.add_subparsers(dest="action", required=True)
     for action, desc in (
@@ -331,6 +408,18 @@ def register(commands):
         parser.add_argument("level", choices=LEVELS)
         parser.add_argument("id", nargs="?")
         opts = parser.options
+        if action == "get":
+            parser.syntax += " [--resolve-references] [--include-ancestors]"
+            opts.add_argument(
+                "--resolve-references",
+                action="store_true",
+                help="Verify and expand authored research links.",
+            )
+            opts.add_argument(
+                "--include-ancestors",
+                action="store_true",
+                help="Include the film, act, sequence, scene and assigned beats in context order.",
+            )
         opts.add_argument("--scene", metavar="ID", help="Parent scene, required for beats.")
         opts.add_argument(
             "--timeline",

@@ -45,6 +45,10 @@ def _expand(project: Project):
                 reference.fail(f"Cycle in include “{reference.value}”.")
             active.add(path)
             doc = project.document(reference, exact=True)
+            if project.portable:
+                from .storage.objects import media_fields
+
+                media_fields(doc.value)
             doc.fields(("timeline",), () if chain else ("review", "tracks", "finish"))
             if not chain and "finish" in doc.value:
                 project.finish = doc["finish"]
@@ -59,6 +63,8 @@ def _expand(project: Project):
             if "use" in entry.value:
                 entry.fields(("use",), ("occurrence", "duration", "start", "end", "speed"))
                 definition = project.document(entry["use"], exact=True)
+                if project.portable:
+                    media_fields(definition.value)
                 definition.fields(("timeline",))
                 items = definition["timeline"].items()
                 if (
@@ -92,8 +98,13 @@ def _expand(project: Project):
 def _source(project: Project, assets: dict[str, Field], ref: Field, *, picture: bool):
     if isinstance(ref.value, str):
         path = project.media_path(ref)
-        project.direct[path] = ref
-        if not path.is_file() and not project.reporting:
+        if project.portable:
+            for name, asset in assets.items():
+                if any(c["media"] == ref.value for c in asset.value["candidates"]):
+                    ref.fail(f"Registered candidate. Use asset “{name}”.")
+        else:
+            project.direct[path] = ref
+        if not path.is_file() and not project.reporting and not project.metadata_only:
             ref.fail(f"Media source “{ref.value}” is missing.")
         return
     if picture:
@@ -119,6 +130,8 @@ def _links(project: Project, script: Screenplay, assets: dict[str, Field], shot:
             "speed",
             "frame_map",
             "inspection",
+            "references",
+            "effects",
             "color",
             "profile",
             "start",

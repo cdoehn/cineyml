@@ -59,6 +59,7 @@ def identifier(value):
 
 def adapters():
     from .csound import Csound
+    from .local import Local
     from .providers import ElevenLabs, Kling
 
-    return {"csound": Csound(), "kling": Kling(), "elevenlabs": ElevenLabs()}
+    return {"local": Local(), "csound": Csound(), "kling": Kling(), "elevenlabs": ElevenLabs()}
