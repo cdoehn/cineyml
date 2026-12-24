@@ -1,0 +1,91 @@
+name: Ubuntu archive
+
+on:
+  release:
+    types: [published]
+  push:
+    tags: ['v*-apt.1']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cineyml-ubuntu-pages
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    name: Verify the release and publish the APT archive
+    if: >-
+      github.repository == 'cdoehn/cineyml' && github.ref_type == 'tag' &&
+      (github.event_name != 'release' || !github.event.release.prerelease)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      attestations: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Match the published wheel to the checked-out Python sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files="$RUNNER_TEMP/release"
+          mkdir "$files"
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$files/release.json"
+          tag=$(jq -er .tag_name "$files/release.json")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GITHUB_REF_NAME" == "$tag" || "$GITHUB_REF_NAME" == "$tag-apt.1" ]]
+          gh release download "$tag" --dir "$files" --pattern SHA256SUMS \
+            --pattern "cineyml-${tag#v}-py3-none-any.whl"
+          /usr/bin/python3.14 -IB tools/ubuntu_archive.py build "$files" "$RUNNER_TEMP/site"
+      - name: Sign and verify both indexes with the archive signing subkey
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          APT_SIGNING_FINGERPRINT: ${{ vars.APT_SIGNING_FINGERPRINT }}
+          APT_SIGNING_SUBKEY: ${{ vars.APT_SIGNING_SUBKEY }}
+        run: /usr/bin/python3.14 -IB tools/ubuntu_archive.py sign "$RUNNER_TEMP/site"
+      - name: Verify APT installation on Ubuntu 26.04
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          test "$VERSION_CODENAME" = resolute
+          test "$(dpkg --print-architecture)" = amd64
+          site=$(mktemp -d)
+          cp -r "$RUNNER_TEMP/site/." "$site/"
+          chmod -R a+rX "$site"
+          sudo install -d -m 0755 /etc/apt/keyrings
+          sudo install -m 0644 "$site/cineyml-archive-keyring.gpg" /etc/apt/keyrings/cineyml.gpg
+          sed "s|https://cdoehn.github.io/cineyml/|file:$site/|" "$site/cineyml.sources" \
+            | sudo tee /etc/apt/sources.list.d/cineyml.sources > /dev/null
+          tag=$(jq -er .tag_name "$RUNNER_TEMP/release/release.json")
+          version="${tag#v}-1ubuntu26.04.1"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends "cineyml=$version"
+          test "$(/usr/bin/cineyml --version)" = "cineyml ${tag#v}"
+          /usr/bin/cineyml doctor
+          /usr/bin/cineyml concept export --help | grep -- '--layout'
+          sudo apt-get remove -y cineyml
+          test ! -e /usr/bin/cineyml
+      - name: Attest the public archive key
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/site/cineyml-archive-keyring.gpg
+          create-storage-record: false
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ runner.temp }}/site
+      - name: Publish the verified archive
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

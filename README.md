@@ -18,6 +18,38 @@ Tell your agent, “Move the close-up before the wide shot and keep the original
 
 ## Installation
 
+### Ubuntu archive
+
+On Ubuntu 26.04 LTS (amd64), install the CLI from the [signed CineYML archive](https://cdoehn.github.io/cineyml/). The package installs the command at `/usr/bin/cineyml`. Run this once in Bash with curl and sudo. The keyring belongs to this APT source only. The command checks its SHA-256 digest and pins CineYML’s dedicated signing subkey.
+
+```bash
+(set -eu
+repo=https://cdoehn.github.io/cineyml
+key=$(mktemp)
+trap 'rm -f "$key"' EXIT
+curl -fsSL "$repo/cineyml-archive-keyring.gpg" -o "$key"
+echo '88a2f3c0960dfbd0b5bf42eb1bf70b8e479b9f92d215e9d939142a723615bcff  '"$key" | sha256sum --check
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo install -m 0644 "$key" /etc/apt/keyrings/cineyml.gpg
+sudo tee /etc/apt/sources.list.d/cineyml.sources >/dev/null <<'EOF'
+Types: deb
+URIs: https://cdoehn.github.io/cineyml/
+Suites: resolute
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/cineyml.gpg 9AC74230987208432DABDA1CD9500D5311DAAAA4!
+EOF
+sudo apt update
+sudo apt install cineyml
+/usr/bin/cineyml --version)
+```
+
+Use `sudo apt update && sudo apt install --only-upgrade cineyml` to update. Check `type -a cineyml` if an existing virtual environment takes precedence. Remove the package with `sudo apt remove cineyml`. To stop receiving updates, remove only `/etc/apt/sources.list.d/cineyml.sources` and `/etc/apt/keyrings/cineyml.gpg`. Film projects and media stay in place.
+
+The [archive workflow](.github/workflows/ubuntu-archive.yml) packages the latest stable release after comparing its wheel to the published checksums and tagged Python code. The first archive is built from the packaging tag `v3.0.0-apt.1` for the published `v3.0.0` wheel. Future stable releases trigger the same verification, signed installation test and Pages deployment. APT configuration and optional renderers are independent of film migration.
+
+### Virtual environment
+
 The supported environment is Ubuntu 26.04 LTS with its Python 3.14.x and FFmpeg packages. The latter provide both `ffmpeg` and `ffprobe`. Use an isolated environment.
 
 ```bash
