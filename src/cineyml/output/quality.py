@@ -88,29 +88,59 @@ def selection(cfg, operation, checks=None, only=None, all_checks=False):
 
 
 def _read(path, args, metadata=False, *, bounds=None):
+    if metadata:
+        from ..analysis_cache import measure
+        from ..media import count_frames
+
+        if "-count_frames" in args and bounds is None:
+            return dict(streams=[dict(nb_read_frames=str(count_frames(path)))])
+        with path.open("rb") as stream:
+
+            def facts():
+                cmd = [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-protocol_whitelist",
+                    "fd",
+                    *args,
+                    "-of",
+                    "json",
+                    "fd:",
+                ]
+                result = subprocess.run(
+                    cmd, stdin=stream, capture_output=True, check=False, timeout=3600
+                )
+                if result.returncode:
+                    raise ProjectError("Measurement unavailable. Check streams.")
+                data = json.loads(result.stdout)
+                for row in data["streams"]:
+                    tags = row.pop("tags", {})
+                    if re.fullmatch(r"[0-9:.]+", tags.get("DURATION", "")):
+                        row["tags"] = {"DURATION": tags["DURATION"]}
+                    row.pop("side_data_list", None)
+                return data
+
+            return measure(stream, "streams", [args, bounds], facts)
     seek, args = meters.selection(bounds, args)
     with path.open("rb") as stream:
-        cmd = (
-            ["ffprobe", "-v", "error", "-protocol_whitelist", "fd", *args, "-of", "json", "fd:"]
-            if metadata
-            else [
-                "ffmpeg",
-                "-v",
-                "info",
-                "-nostats",
-                "-hide_banner",
-                "-nostdin",
-                "-protocol_whitelist",
-                "fd",
-                *seek,
-                "-i",
-                "fd:",
-                *args,
-                "-f",
-                "null",
-                "-",
-            ]
-        )
+        cmd = [
+            "ffmpeg",
+            "-v",
+            "info",
+            "-nostats",
+            "-hide_banner",
+            "-nostdin",
+            "-protocol_whitelist",
+            "fd",
+            *seek,
+            "-i",
+            "fd:",
+            *args,
+            "-f",
+            "null",
+            "-",
+        ]
         p = subprocess.run(
             cmd,
             stdin=stream,
@@ -121,7 +151,7 @@ def _read(path, args, metadata=False, *, bounds=None):
         )
     if p.returncode:
         raise ProjectError("Measurement unavailable. Check streams and FFmpeg filters.")
-    return json.loads(p.stdout) if metadata else p.stderr.decode(errors="replace")
+    return p.stderr.decode(errors="replace")
 
 
 def _number(data, pattern):

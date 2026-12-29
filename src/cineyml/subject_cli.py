@@ -12,6 +12,8 @@ from .subjects import Bindings, Library, provider, provider_adapters, scope_for
 
 
 def register(commands):
+    from .sheet_cli import SELECTORS
+
     root = group(
         commands, "subject", "Manage reusable film subjects separately from provider accounts."
     )
@@ -48,7 +50,7 @@ def register(commands):
         "ship --state flying",
         execute,
         [entry],
-        [state],
+        [state, *SELECTORS],
     )
     leaf(
         root,
@@ -105,7 +107,7 @@ def register(commands):
 
 
 def execute(args):
-    project = open_project(args.project)
+    project = open_project(args.project, getattr(args, "cut", None))
     op = args.operation.split()[-1]
     library = Library(project)
     if op == "list":
@@ -117,7 +119,19 @@ def execute(args):
             ],
         )
     if op == "show":
-        return emit(args, asdict(library.get(args.entry, args.state)))
+        from .sheet_cli import show, state_for
+        from .sheets import collect
+
+        if args.sheet:
+            return show(library, args, "show")
+        if args.view or args.draft or args.revision is not None:
+            raise ProjectError("Choose --sheet first.")
+        state = state_for(project, args.entry, args)
+        data = asdict(library.get(args.entry, state))
+        data["character_sheets"] = collect(
+            library.catalog, library.entries[args.entry], state, entries=library.entries
+        )
+        return emit(args, data)
     model = Production(project)
     selected = library.choose(args.entry, args.state, getattr(args, "prompt", None), model)
     scope = scope_for(args.provider, args.via, args.account)

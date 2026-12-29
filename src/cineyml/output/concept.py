@@ -166,7 +166,7 @@ def section(key, title, body):
     return f'<section id="{key}"><h2>{text(title)}</h2>{body}</section>' if body else ""
 
 
-def extract(path, *, seconds=0, frame=0, start=0):
+def extract(path, *, seconds=0, frame=0, start=0, rect=None, study=False):
     """Only decode the selected stream through a previously resolved descriptor."""
     with path.open("rb", buffering=0) as source:
         fd = source.fileno()
@@ -205,13 +205,16 @@ def extract(path, *, seconds=0, frame=0, start=0):
                 if frame
                 else f"setpts=PTS-STARTPTS,trim=start={float(start):.9f}"
             )
+            if rect:
+                x, y, w, h = rect
+                trim += f",crop=iw*{w}:ih*{h}:iw*{x}:ih*{y}:exact=1"
             args += [
                 "-map",
                 "0:v:0",
                 "-an",
                 "-vf",
                 trim
-                + ",scale=w='min(iw,880)':h='min(ih,560)':force_original_aspect_ratio=decrease:reset_sar=1",
+                + f",scale=w='min(iw,{2048 if study else 880})':h='min(ih,{2048 if study else 560})':force_original_aspect_ratio=decrease:reset_sar=1",
                 "-frames:v",
                 "1",
                 "-c:v",
@@ -469,7 +472,29 @@ class Reader:
             body += facts(doc.value, ("entries", "states")) + self.states(doc.value)
         for name, entry in self.entries.items():
             row = entry.value
-            info = facts(row, ("id", "kind", "states", "references")) + self.refs(entry)
+            from ..sheets import collect
+            from .studies import STYLE, render
+
+            info = facts(
+                row, ("id", "kind", "states", "references", "character_sheets")
+            ) + self.refs(entry)
+            for origin in [None, *row.get("states", {})]:
+                for study in collect(
+                    self.catalog, entry, origin, history=True, entries=self.entries
+                ):
+                    if study["state"] != origin:
+                        continue
+                    draft = collect(
+                        self.catalog,
+                        entry,
+                        origin,
+                        draft=True,
+                        only=study["id"],
+                        entries=self.entries,
+                    )[0]
+                    if draft["views"] != study["views"] and draft["revision"] == study["revision"]:
+                        study["asset_draft"] = draft
+                    info += STYLE + render(self.project, study)
             if "states" in row:
                 info += '<div class="grid">'
                 for key in row["states"]:
@@ -478,7 +503,7 @@ class Reader:
                         '<div class="beat"><small>State</small><h4>'
                         + text(key)
                         + "</h4>"
-                        + facts(state.value, ("references",))
+                        + facts(state.value, ("references", "character_sheets"))
                         + self.refs(state)
                         + "</div>"
                     )

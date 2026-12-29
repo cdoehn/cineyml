@@ -71,6 +71,10 @@ EXAMPLES = {
     "doctor": "--json",
 }
 NOTES = {
+    "sheet": "Use media IDs from the project library. A draft stays separate from the approved sheet. A view is an anatomical view of the character. Review likeness manually.",
+    "variant": "The cut owns timing and shared audio. A new source is selected for animatics. Use variant approve for the film. Changes accept --dry-run. Comparison HTML stays in the output directory.",
+    "review": "Read full renders only. Supply --html or --frames-dir to extract images. Otherwise report the sample plan. Older receipts cannot verify an edit. A stale or inconsistent pair fails. JSON uses cineyml-review-1.",
+    "cache": "Private FFprobe facts can be rebuilt. Use --dry-run before cleanup. Neither source media nor cached render sections are deleted.",
     "inspect homography": "Coordinates are normalized to the canvas. The matrix maps source to destination before screen overlays. Use a static corners or pose mapping, or animate one form using local keyframes. The project stays unchanged.",
     "edit get": "Use edit get shot ID --json to read motion, shake and homography. Use inspect homography --shot ID --frame N to evaluate the projected corners.",
     "edit set": "Omitted fields stay intact. Lists are replaced in full. Use null to remove a field. For perspective, pipe a YAML homography mapping with corners, pose or keyframes into edit set shot ID --file - --dry-run. Omit --dry-run to save.",

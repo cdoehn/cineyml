@@ -224,6 +224,8 @@ class Editorial:
                 for k in ("color", "motion", "shake", "homography", "speed", "frame_map", "profile")
                 if k in row
             ]
+            if p.clip.framing:
+                fx.append("variant framing")
             if p.transition and p.transition.kind in DIP | FADE:
                 fx.append(p.transition.kind)
             if p.clip.direction.sequence in style.sequences:
@@ -484,6 +486,7 @@ class Editorial:
         self.video()
         self.audio(profile)
         report = dict(
+            **({"variant": self.project.variant} if self.project.variant else {}),
             bake_requested=self.bake,
             transitions=self.transitions,
             limitations=self.notes,

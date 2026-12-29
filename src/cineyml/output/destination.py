@@ -56,6 +56,7 @@ def _proof(target: Path, receipt: Path, owner: dict):
             not isinstance(record, dict)
             or any(record.get(k) != v for k, v in owner.items())
             or record.get("cut", "main") != owner.get("cut", "main")
+            or record.get("variant") != owner.get("variant")
             or record.get("approval") != owner.get("approval")
         ):
             raise ValueError
@@ -74,6 +75,8 @@ def _owner(project, kind, target):
     }
     if project.cut_id != "main":
         owner["cut"] = project.cut_id
+    if project.variant:
+        owner["variant"] = project.variant
     if project.frozen:
         owner["approval"] = project.frozen["digest"]
     return owner
@@ -81,6 +84,12 @@ def _owner(project, kind, target):
 
 def inspect_output(project: Project, kind: str):
     """Verify a full render against its local receipt before or after transfer."""
+    proof, _ = verified_output(project, kind)
+    return proof
+
+
+def verified_output(project: Project, kind: str):
+    """Return the index from the same verified receipt as the output hash."""
     target = _check_targets(project)[kind]
     if not target.is_file() or not target.stat().st_size:
         raise ProjectError(f"Missing or empty output “{target.name}”.")
@@ -89,9 +98,13 @@ def inspect_output(project: Project, kind: str):
     record = _proof(target, receipt, owner)
     if record is None:
         raise ProjectError("No matching render receipt.")
+    from .review_data import binding
+
+    editorial = binding(record)
     size, digest = fingerprint(receipt)
-    return {
+    proof = {
         "verified": True,
+        "edit_fingerprint": editorial["fingerprint"] if editorial else None,
         **owner,
         "cut": project.cut_id,
         "files": [
@@ -99,6 +112,7 @@ def inspect_output(project: Project, kind: str):
             dict(path=receipt.relative_to(project.root).as_posix(), size_bytes=size, sha256=digest),
         ],
     }
+    return proof, editorial
 
 
 @contextmanager
@@ -138,8 +152,15 @@ def destination(project: Project, *, kind: str, report: dict, board_layout="auto
                 ) from exc
         new = folder / "proof.json"
         old = folder / "previous.json"
+        from .review_data import receipt as binding
+
         new.write_text(
-            json.dumps({**owner, "sha256": digest}, ensure_ascii=False) + "\n", encoding="utf-8"
+            json.dumps(
+                {**owner, "sha256": digest, **binding(report.get("editorial"), digest)},
+                ensure_ascii=False,
+            )
+            + "\n",
+            encoding="utf-8",
         )
         if previous is not None:
             os.link(receipt, old)

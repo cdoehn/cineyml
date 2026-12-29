@@ -27,8 +27,11 @@ from .subtitles import srt
 from .window import select
 
 
-def frozen(directory, name):
+def frozen(directory, name, variant=None):
     project = approved(directory, name)
+    from ..variants import activate
+
+    activate(project, variant)
     cfg = project.manifest.value["render"]
     cfg["strict"] = True
     clips, notes, _ = resolve_clips(project, "film")
@@ -78,7 +81,12 @@ def audio_languages(options, routing):
 
 
 def verify(folder, report, project, cut, graph, target=None):
-    if report["approval"] != project.frozen["digest"] or report["cut"] != project.cut_id:
+    if (
+        report.get("variant") != project.variant
+        or report.get("editorial", {}).get("variant") != project.variant
+        or report["approval"] != project.frozen["digest"]
+        or report["cut"] != project.cut_id
+    ):
         raise ProjectError("Delivery does not match the specified approval.")
     cfg = Profile(**report["profile"]).check(cut)
     actual = inventory(folder)
@@ -159,7 +167,7 @@ def verify(folder, report, project, cut, graph, target=None):
 
 
 def create(args):
-    project, cut, graph, notes = frozen(args.project, args.id)
+    project, cut, graph, notes = frozen(args.project, args.id, getattr(args, "variant", None))
     from ..mastering import normalize, plan
     from . import quality
 
@@ -211,7 +219,10 @@ def create(args):
     dry.signals()
     langs = audio_languages(args.language, dry.groups)
     project.output.mkdir(exist_ok=True, parents=True)
-    target = project.output / f"delivery-{project.cut_id}-{uuid4().hex}"
+    target = (
+        project.output
+        / f"delivery-{project.cut_id}-{(project.variant + '-') if project.variant else ''}{uuid4().hex}"
+    )
     with TemporaryDirectory(dir=project.output, prefix=".cineyml-") as temp:
         work = Path(temp)
         folder = work / "package"
@@ -233,6 +244,7 @@ def create(args):
         report = dict(
             format=1,
             cut=project.cut_id,
+            variant=project.variant,
             approval=project.frozen["digest"],
             profile=asdict(cfg),
             mastering_profile=profile_name,
@@ -308,7 +320,7 @@ def check(args):
         name = report["cut"]
         if not isinstance(name, str) or not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}", name):
             raise ValueError
-        project, cut, graph, _ = frozen(str(root), name)
+        project, cut, graph, _ = frozen(str(root), name, report.get("variant"))
         if folder == project.output or not folder.is_relative_to(project.output):
             ref.fail("Delivery is outside the output directory.")
         if report["format"] != 1:

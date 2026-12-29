@@ -96,6 +96,9 @@ def _validate(root, proposed):
         if project.review:
             editions.review(project, cut)
         Production(project).validate()
+        from .variants import check_all
+
+        check_all(project)
         if not project.portable:
             project.check_git()
 
@@ -298,6 +301,39 @@ def _edit(project, args):
         else:
             row = rows[index]
     result = dict(level=args.level, file=str(path.relative_to(project.root)), entry=row)
+    if (
+        args.action == "get"
+        and project.portable
+        and args.level in ("bible", "scene", "shot", "character")
+    ):
+        from .sheets import collect
+        from .subjects import Library
+
+        project.metadata_only = True
+        library = Library(project)
+        states = {}
+        if args.level in ("scene", "shot"):
+            from .direction import Bible
+            from .screenplay import read_screenplay
+
+            bible = Bible(read_screenplay(project), library.catalog)
+            states = (
+                bible._context(ref := Field(row, "story"), bible.scenes[row["scene"]])[1]
+                if args.level == "shot"
+                else bible.scenes[args.id][1]
+            )
+        studies = [
+            s
+            for k, entry in library.entries.items()
+            if (args.level != "bible" or k == args.id)
+            and (args.level != "character" or args.id == entry.value.get("character"))
+            for s in collect(
+                library.catalog, entry, states.get(k, {}).get("state"), entries=library.entries
+            )
+        ]
+        if studies:
+            result["character_sheets"] = studies
+        project.metadata_only = False
     if args.action == "get" and (args.resolve_references or args.include_ancestors):
         from .assets import Catalog
         from .generation.references import expand_prompt, links, story

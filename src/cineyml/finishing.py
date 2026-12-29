@@ -176,7 +176,7 @@ def mask(project, row, cut, off, a, b):
 def caption(project, row, cut, subtitle=False):
     row.fields(
         ("text", "at", "duration"),
-        ("font", "size", "color", "x", "y", "fade_in", "fade_out", "roll"),
+        ("id", "font", "size", "color", "x", "y", "fade_in", "fade_out", "roll"),
     )
     a = instant(row, "at", cut)
     length = instant(row, "duration", cut)
@@ -193,7 +193,7 @@ def caption(project, row, cut, subtitle=False):
     font = None
     if "font" in row.value:
         font = binary(project, row["font"], "Font")
-        if font[:4] not in (b"OTTO", b"\x00\x01\x00\x00"):
+        if not project.metadata_only and font[:4] not in (b"OTTO", b"\x00\x01\x00\x00"):
             row["font"].fail("Expected a TTF or OTF font.")
     elif not subtitle:
         row.fail("Set font to a project font.")

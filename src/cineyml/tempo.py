@@ -112,7 +112,7 @@ def events(points, key, item, cut):
     else:
         if anchor not in ("source", "shot"):
             point.fail("Binding must be shot, source or film.")
-        local = playback(item.clip, time) if anchor == "source" else time
+        local = playback(item.clip.original or item.clip, time) if anchor == "source" else time
         if (
             local is None
             or local < 0

@@ -46,6 +46,9 @@ class Clip:
     sounds: tuple[Sound, ...]
     direction: Direction | None = None
     tempo: tuple = ()
+    original: "Clip | None" = None
+    alternate_audio: bool = False
+    framing: dict | None = None
 
     @property
     def source_length(self):
@@ -270,4 +273,8 @@ def resolve_clips(project: Project, purpose: Purpose, *, full=False, inspect_onl
                 expanded(catalog, owner, verify=full)
     bible = Bible(script, catalog)
     clips = [resolver.clip(shot, bible.for_shot(shot)) for shot in shots]
+    if project.variant:
+        from .variants import apply
+
+        clips = apply(project, clips)
     return clips, resolver.warnings, len(script.scenes)

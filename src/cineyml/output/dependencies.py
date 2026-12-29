@@ -68,6 +68,7 @@ def dependencies(graph, report, kind, window):
                     clip.source_length,
                     clip.tempo,
                     clip.picture,
+                    clip.framing,
                     item.camera,
                     item.homography,
                     transition,
@@ -113,6 +114,7 @@ def dependencies(graph, report, kind, window):
         profile=[
             kind,
             report["cut"],
+            report.get("variant"),
             report["settings"],
             window,
             graph.solo,

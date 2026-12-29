@@ -46,7 +46,9 @@ def _sources(cut, item):
     clip = item.clip
     row = clip.shot.source
     rate = cut.audio_fps
-    if row.value.get("video_audio") and clip.picture.path:
+    if not clip.alternate_audio and clip.original:
+        clip = clip.original
+    if (clip.alternate_audio or row.value.get("video_audio")) and clip.picture.path:
         yield Track(
             clip.picture,
             item.first_sample,

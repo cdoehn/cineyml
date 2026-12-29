@@ -1,4 +1,17 @@
-# Die Abnahme von CineYML 3.1 wiederholen
+# Die Abnahme von CineYML 3.2 wiederholen
+
+## Studien, Formate und Sichtung in 3.2
+
+In einer getrennten Arbeitskopie das Paket installieren und im Projektstamm ausführen.
+
+```bash
+PYTHONPATH=tests python -m unittest -v test_analysis_cache test_studies test_variants test_review test_help_pages
+```
+
+- AK-90/91 messen 258 Metadatenabfragen mit 46 Quellen in getrennten Prozessen. Entscheidend sind die Prozesszahlen. Laufzeiten hängen vom Rechner ab. Beschädigung, paralleler Zugriff und fehlender Platz haben eigene Proben.
+- AK-92/93 verwenden synthetische Farbflächen und Videoframes als Figurenstudien. Getrennte Revisionen, die Hand mit zwei eigenen Ansichten, die Kostümänderung und der isolierte Profilausschnitt bleiben ohne Anbieter prüfbar.
+- AK-94/95 prüfen die roten und blauen Ränder eines breiten Originals, Hochformatmotive, Freigabe und Rückkehr, Wechsel zwischen Bild und Video, Tonidentität, Titel, Überlagerung, Paket und Masterübergabe.
+- AK-96/97 vergleichen ein fertiges Endbild mit einer unabhängigen Entnahme. Sie prüfen die Zuordnung bei gebrochenen Raten, Einzelbilder, überlappende Aufnahmen, gleichzeitige Ereignisse, HTML und JSON sowie veränderte Dateien.
 
 ## Projektion und zeitlicher Verlauf in 3.1
 

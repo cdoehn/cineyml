@@ -39,6 +39,7 @@ def render_report(project, cut, environment):
     return {
         "git_commit": commit,
         "cut": project.cut_id,
+        **({"variant": project.variant} if project.variant else {}),
         "approval": project.frozen["digest"] if project.frozen else None,
         "timeline": project.file("timeline").text(),
         "metadata": files,
@@ -82,6 +83,7 @@ def render_report(project, cut, environment):
                 "first_sample": item.first_sample,
                 "end_sample": item.end_sample,
                 "picture": source(item.clip.picture),
+                **({"framing": item.clip.framing} if item.clip.framing else {}),
                 "sounds": [source(track.source) for track in item.clip.sounds],
             }
             for item in cut.placements

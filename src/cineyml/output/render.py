@@ -15,6 +15,7 @@ def render(
     directory: str | None,
     *,
     animatic=False,
+    variant=None,
     cut_id=None,
     approval=None,
     solo=(),
@@ -46,6 +47,9 @@ def render(
         if approval is not None
         else open_project(directory, cut_id)
     )
+    from ..variants import activate, preset
+
+    activate(project, variant)
     project.metadata_only = project.portable and dry_run
     clips, notes, _ = resolve_clips(project, "animatic" if animatic else "film")
     cut = arrange(project, clips, notes)
@@ -71,7 +75,15 @@ def render(
     changes = dict(overrides or {})
     if selection.get("scale") is not None:
         changes["scale"] = selection["scale"]
-    enc = resolve(project.manifest.value.get("encoding", {}), purpose, encode_profile, changes)
+    enc = resolve(
+        project.manifest.value.get("encoding", {}),
+        purpose,
+        encode_profile or preset(project).get("profile"),
+        changes,
+    )
+    scaled_preset = (
+        project.variant and preset(project).get("profile") and selection.get("scale") is None
+    )
     if enc["scale"] not in ("1", "1.0"):
         selection["scale"] = enc["scale"]
     window = select(cut, profile, **selection)
@@ -97,7 +109,7 @@ def render(
     kind = "animatic" if animatic else "film"
     if any(selection.get(k) is not None for k in ("shot", "scene", "sequence", "interval")):
         kind += ".section"
-    if selection.get("scale") is not None:
+    if selection.get("scale") is not None and not scaled_preset:
         kind += ".small"
     if not project.portable and ("." in kind or project.frozen):
         project.check_git()
@@ -122,6 +134,7 @@ def render(
         or overrides
         or project.portable
         and selection.get("scale")
+        and not scaled_preset
     ):
         key = digest(
             [enc, name, bypass, kind, report["window"], subtitles, sorted(solo), sorted(mute)]
@@ -130,6 +143,8 @@ def render(
         kind = "alternate"
     target = _check_targets(project)[kind]
     if details is not None:
+        if project.variant:
+            details.update(variant=project.variant, cut=project.cut_id)
         details.update(
             dry_run=dry_run,
             duration_seconds=report["duration_seconds"],
@@ -154,6 +169,10 @@ def render(
 
         if not shutil.disk_usage(project.output if project.output.exists() else project.root).free:
             raise ProjectError("No free space in output directory.")
+    if kind in ("film", "animatic"):
+        from .review_data import editorial
+
+        report["editorial"] = editorial(project, cut)
     with destination(project, kind=kind, report=report) as (temporary, target):
         if cache or jobs or chunk_frames or verify_cache:
             from .sections import sections

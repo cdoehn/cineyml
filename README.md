@@ -1,6 +1,6 @@
 # ![CineYML](docs/branding/cineyml-lichtband.jpg)
 
-[![Version 3.1.0](https://img.shields.io/badge/Release-3.1.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v3.1.0)
+[![Version 3.2.0](https://img.shields.io/badge/Release-3.2.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v3.2.0)
 [![Checks on main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Checks on dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
@@ -12,7 +12,7 @@
 
 Tell your agent, “Move the close-up before the wide shot and keep the original audio.” The agent edits the YAML project and runs the CLI. CineYML checks the cut and renders it locally with FFmpeg. Use another agent or edit and run everything yourself. CineYML never starts an agent or calls ChatGPT image generation.
 
-**New in 3.1.0** · [Tilt a storyboard panel or pin a video to four corners](#perspective-for-stills-and-video). Animate the perspective with local keyframes and inspect the matrix at any frame without rendering. Existing projects keep format 2.0.
+**New in 3.2.0** · [Frame a single edit for landscape and portrait](#one-edit-in-several-formats), [compare actual rendered frames](#review-the-rendered-film), [manage character sheets](#character-sheets) and [reuse verified media measurements](#repeat-media-analysis). Format 2.0 stays compatible. Existing [perspective transforms](#perspective-for-stills-and-video) run on the chosen canvas.
 
 Store media by content on SSH servers, restore complete source archives, use account-independent film subjects with Kling Elements, animate Blender, POV-Ray and Csound with shared keyframes, compare picture and sound events, and control effects, checks and preview encoding. See [every command and subcommand](#all-commands-at-a-glance).
 
@@ -57,7 +57,7 @@ The supported environment is Ubuntu 26.04 LTS with its Python 3.14.x and FFmpeg 
 ```bash
 sudo apt update
 sudo apt install openssh-client git python3.14-venv ffmpeg
-git clone --branch v3.1.0 --depth 1 https://github.com/cdoehn/cineyml.git
+git clone --branch v3.2.0 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -66,15 +66,15 @@ cineyml --version
 cineyml doctor
 ```
 
-In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v3.1.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
+In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v3.2.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
-python -m pip install ./cineyml-3.1.0-py3-none-any.whl
+python -m pip install ./cineyml-3.2.0-py3-none-any.whl
 cineyml doctor --json
 ```
 
-The source distribution `cineyml-3.1.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
+The source distribution `cineyml-3.2.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
 
 ## Your first media library
 
@@ -187,6 +187,158 @@ Copy just the chosen HTML file to your phone and open it in a browser. Layout ch
 Open `output/concept.html` in a browser. The single file works offline. Videos appear as stills, including explicit source frames where selected. Audio controls play embedded excerpts on demand. A short source ends at its natural length. Longer recordings stop after five seconds by default. Choose a cap from 1 through 10 seconds with `--audio-seconds`, or omit all audio with `--no-audio`. Use `--cut` to focus the edit on one working cut. The screenplay and library remain project-wide. The default includes every working cut. Existing destinations are protected. Choose a fresh name inside the output folder for a new revision.
 
 The approved candidate appears first. If there is no approval, an explicit selection appears as a draft. Follow **View versions** from a shot or an asset reference in the bible, then expand **Other versions** to inspect alternative candidates. Their previews are embedded even while collapsed. Treat the HTML as **private material**. The report lists any unavailable previews. Arbitrary attachments are described by name and type. The export never creates a new generation task, embeds video, publishes a master or changes approvals. The [source archive](#archive-and-restore-a-film) is the separate backup for reproducing a film.
+
+
+## Character sheets
+
+A traveller changes coats. The face stays the same, and a close-up needs just the right hand. Give the character independent studies in its bible entry. Use existing library IDs and the [reference syntax](#reference-material-across-story-levels). The following example assumes a prop with ID `satchel` and the media listed below.
+
+```yaml
+entries:
+  - id: traveller
+    kind: character
+    description: A courier returning from the coast
+    character_sheets:
+      - id: body
+        media: coat-turnaround
+        height: 178
+        unit: cm
+        measured: true
+        landmarks: {head: 0.06, sole: 0.94, ground: 0.95}
+        props: [{entry: satchel, side: left, ratio: 0.24, measured: false}]
+      - id: identity
+        focus: face
+        media: head-plate
+        views:
+          front: {rect: [0, 0, 0.25, 1]}
+          right_profile:
+            facing: left
+            rect: [0.25, 0, 0.25, 1]
+            references: [{kind: frame, media: actor-turn, frame: 48}]
+          back: {rect: [0.5, 0, 0.25, 1]}
+          left_profile: {rect: [0.75, 0, 0.25, 1]}
+      - id: hand
+        focus: hand
+        side: right
+        panels: [palm, back]
+        views:
+          palm: {media: palm-close}
+          back: {media: knuckles}
+    states:
+      wet:
+        character_sheets:
+          - {id: body, media: coat-wet}
+  - {id: satchel, kind: prop, description: Canvas bag on the left hip}
+```
+
+`full_body` is the default focus. It and `face` default to front, right profile, back and left profile. Name extra panels or declare a custom focus such as `forearm` with its own panels. Anatomical side belongs to the character. Record gaze or camera direction separately in `facing`. CineYML never mirrors the opposite side. A panel image takes precedence over the composite. Its `rect` on a composite is normalized left, top, width and height from the top left. Supply that rectangle for a single-panel prompt or private single-panel export. For an asset, use `asset` and optionally `candidate` in place of `media`. Use `costume: {entry: coat, state: wet}` for an existing costume entry.
+
+An inline sheet starts as revision 1. `sheet set` appends a numbered draft. Mapping fields in the patch replace their earlier values. Use null to remove an optional field. Each sheet owns its `revisions`, `selected` and `approved` pointers. Approval requires complete declared panels. Use `sheet select` to recall a revision before approving it again. A state overrides matching sheet IDs only. Use `--shot` to resolve scene and shot state, or `--state` to inspect it directly.
+
+```bash
+cineyml sheet list traveller --json
+cineyml subject show traveller --sheet identity --view right_profile --json
+cineyml sheet show traveller body --state wet
+printf 'media: palm-new\n' | cineyml sheet set traveller hand --view palm --file - --dry-run
+printf 'media: palm-new\n' | cineyml sheet set traveller hand --view palm --file -
+cineyml sheet compare traveller hand --json
+cineyml sheet select traveller hand --revision 2
+cineyml sheet check traveller hand --draft
+cineyml sheet approve traveller hand
+cineyml sheet check traveller identity --four --tolerance 0.05 --json
+cineyml sheet export traveller identity --view right_profile --layout mobile
+```
+
+The optional check compares the largest declared vertical span to the smallest, using `head` and `sole` for bodies or `crown` and `chin` for heads. With fewer than two comparable spans, scale is unknown. A missing view or excess variation returns 1. A human judges likeness. Whole-sheet HTML presents the approval first and folds older revisions. Share only the intended export. Full concepts and source packages can contain private references.
+
+A prompt reference such as `{kind: bible, entry: traveller, sheet: identity, revision: 1, view: right_profile}` resolves to the chosen media ID and crop metadata. `edit get prompt ID --resolve-references --json` lets an agent inspect the choice before a handoff. A composite still names the complete file. For isolated pixels use a separate panel image or the cropped HTML export. Individual actor references stay separate. These operations create no provider jobs.
+
+## One edit in several formats
+
+Keep the story and soundtrack in one cut. Give a genuinely shorter edit its own cut. A variant changes the canvas, framing and graphic layout for any cut using those shot IDs. Encoding profiles control compression. The following commands assume existing shots `tower`, `arrival` and `title`, at least 49 frames of arrival, and a library image `title-tall`.
+
+```bash
+cineyml variant add wide --width 3840 --height 2160
+cineyml variant add phone --width 1440 --height 2560
+cineyml variant add square --width 1080 --height 1080 --fit contain --background 1a1820
+cineyml variant frame phone --shot tower --rect 400,0,1215,2160 --units pixels
+cineyml variant frame phone --shot arrival --focus 0.27,0.5
+cineyml variant frame phone --shot arrival --focus 0.69,0.5 --zoom 1.2 --at 48f --easing ease_in_out
+cineyml variant source phone --shot title --media title-tall
+cineyml variant show phone --resolved --draft --json
+cineyml variant compare --shot arrival --variants wide,phone --frame 24 --guides
+cineyml render --variant phone --animatic --scene opening
+cineyml variant approve phone --shot title
+cineyml render --all-variants --dry-run --json
+cineyml render --all-variants --animatic
+cineyml inspect output --variant phone --animatic --json
+```
+
+On an existing project, run `variant list` first. Add `--dry-run` to a change for its before and after values. Target a definition with `--shot` or a single use with `--occurrence`. Resolution proceeds from cut to variant to definition to occurrence. IDs shared across cuts receive the same setting. The default unqualified render retains its existing target unless you declare `default_variant`. A typical output is `output/film.phone.animatic.mp4`. Rendering all formats returns an `outputs` array with one result per format and exits 1 on partial failure. Output names, receipts, approvals and section cache keys distinguish formats. A delivery such as `cineyml deliver create main --variant phone --bake` uses a previously frozen cut and its recorded format.
+
+The same settings can be written in `cineyml.yml`. This example uses a previously approved asset, an overlay named `badge` and a title with `id: card` in `finish.titles`.
+
+```yaml
+variants:
+  wide:
+    canvas: {width: 3840, height: 2160}
+  phone:
+    canvas: {width: 1440, height: 2560}
+    safe_area: {left: 0.06, right: 0.13, top: 0.10, bottom: 0.18}
+    shots:
+      arrival:
+        focus:
+          - {frame: 0, x: 0.27, y: 0.5}
+          - {frame: 48, x: 0.69, y: 0.5, zoom: 1.2, easing: ease_in_out}
+      title:
+        source: {asset: title-tall}
+    occurrences:
+      reprise:
+        focus: [{frame: 0, x: 0.42, y: 0.5}]
+    titles:
+      card: {text: "AFTER\nTHE STORM", size: 96}
+    subtitles:
+      en: {size: 62, y: 1890}
+    overlays:
+      badge: {anchor: top_right, width: 120, height: 72}
+```
+
+- **Framing** uses the entire oriented source with square-pixel dimensions. `cover` centres the largest target-shaped window. Rectangles use normalized coordinates or oriented pixels. The target aspect fits inside the requested rectangle. Focus clamps the window at source edges. Zoom ranges from 1 to 32. Keyframes belong to the occurrence, starting at frame zero. Window edges interpolate linearly, hold or ease into a key. The first and last values extend to the shot boundaries. `contain` needs a six-digit RGB background in quotes if numeric. Motion, shake, perspective, compositing and transitions follow framing.
+- **Replacement** accepts an image or video, even across media types. Try `cineyml variant source phone --shot arrival --asset arrival-tall --candidate take-02 --start 0.25 --policy hold`. Trim is the default. A short video needs explicit hold, which freezes its last picture. Only `--audio` replaces the embedded production sound. Separate tracks stay on the original timeline. A replacement has its own `framing` mapping. Use `variant frame ... --alternate` to save a new crop for the selected take.
+- **History** keeps the original crop and a one-based list of `choices`. A CLI source change selects a draft. Animatics and `--draft` inspection show the selection. Film rendering uses the approved choice or inherited picture. An inline YAML `source` is a direct decision. `variant select phone --shot title --revision 1` recalls a choice. `variant reset phone --shot title --inherit-source` restores inheritance, `--original` forces the base picture and `--remove` discards that local override including history. Project asset approvals are independent.
+- **Layout** permits a named encoding `profile`, language styles, title text and layer overrides. Use `visible: false` to hide an element. Overlay anchors are `top_left`, `top_right`, `bottom_left` and `bottom_right` with pixel insets `x` and `y`. A mask accepts e.g. `mask: {media: badge-mask}`. Guides appear only in review. Alternate sources must be in the project library. Source archives preserve the dictionary and choices and exclude generated outputs.
+
+## Review the rendered film
+
+Use a storyboard to plan. For a final check, read an existing complete film or animatic. JSON alone returns a plan without decoding sample images. Add `--html` for a standalone offline viewer, `--frames-dir` for selected JPEGs or both. Choose new paths inside the output folder. Include only private material that the recipients may see.
+
+```bash
+cineyml review --animatic --html --layout mobile
+cineyml review --variants wide,phone --animatic --events all --offsets=-1,0,1 --html --guides --output output/pair.html
+cineyml review --variants wide,phone --animatic --event door-opens --frames-dir output/door --json
+cineyml review --scene opening --passage 1 --samples first,last --limit 40 --json
+```
+
+`cineyml-review-1` includes output hashes, edit fingerprints, sample IDs, exact times in seconds as fractions, local frame indices, active occurrences, reasons and diagnostics. Exported images have artifact IDs and SHA-256 digests. The first format supplies the clock. Default samples are first, middle (later centre for even lengths) and last visible frames. A named event alone selects its neighbourhood. `--events` accepts event, cue, cut, transition or all. Duplicate frame requests share an artifact. Offsets outside coverage are counted and dropped. Time ranges exclude their end. For equivalent cuts with different frame rates, use `--cuts main,other`. The closest frame wins with ties rounded forward. Each `delta` reports actual time minus requested time. Missing coverage remains visible.
+
+The report separates file integrity from agreement with the edit. The latter is `current`, `stale` or `unverifiable`. A single legacy receipt can only offer provisional positions based on available edit data. Missing or changed files, a stale edit and incompatible pairs return 1. Review never changes the render or records an artistic approval. The optional `--originals` view uses available verified local sources and shows crop outlines. An unavailable original leaves the rendered frame viewable.
+
+Use left/right arrows or swipe to move between samples. Up/down moves between shots at the same sample position when available. Tap the image to zoom. Stack toggles the layout. The default limit is 600 distinct instants, maximum 2,000, in up to four outputs. The plan reports omitted instants. Thumbnails default to 480 pixels on the long edge with a 64–1,280 pixel setting. Embedded pictures share a 96 MiB budget. Narrow the selection if needed.
+
+## Repeat media analysis
+
+Identical metadata requests share one FFprobe result. Automatic mode also reuses successful measurements across processes. Content, operation, parameters, schema and the tool build distinguish entries. Exact frame counting is separate from quick metadata. Each invocation still checks access and current project rules. Ordinary rendering starts no review extraction or background analysis.
+
+```bash
+cineyml validate --full --analysis-cache auto --cache-stats --json
+cineyml validate --full --analysis-cache refresh
+cineyml validate --full --analysis-cache off
+cineyml cache analysis stats --json
+cineyml cache analysis prune --max-size 16MiB --dry-run
+cineyml cache analysis clear --media take-01 --dry-run
+```
+
+`auto` is the default. `refresh` renews measurements and `off` skips persistent reads and writes. In-process reuse applies in all three modes. `--cache-stats` prints timing, requests, unique keys, memory and disk hits, misses, invalidations, launches and storage usage to stderr. With `--json`, stdout contains `result` and `analysis_cache`. The default 64 MiB per-project cache uses a private directory under `CINEYML_SCRATCH`, otherwise `XDG_CACHE_HOME` or `~/.cache`. Failure to use the directory produces a warning and in-memory fallback. Remove `--dry-run` to prune oldest entries or clear a digest and its aliases. Without `--media`, clear removes all analysis entries for this project. Working media, render sections, quality reports and approvals stay separate.
 
 ## Effects, mastering and quick previews
 
@@ -432,6 +584,31 @@ Each row is a separate example. Replace paths and IDs with values from your proj
 | `cineyml screenplay list` | List scene numbers, identifiers and headings. |
 | `cineyml screenplay show bahnhof` | Read the action and dialogue of the station scene. |
 | `cineyml screenplay character mara` | Inspect Mara’s role, appearance, voice and notes. |
+| `cineyml sheet --help` | Manage independent body, face and detail studies in the film bible. |
+| `cineyml sheet list traveller --json` | List studies, their origins and gaps. |
+| `cineyml sheet show traveller identity --view front` | Show approved panels or a requested draft. |
+| `cineyml sheet check traveller identity --four` | Check declared views and landmark ratios on demand. |
+| `cineyml sheet compare traveller identity --json` | Compare the approved sheet with its selected draft and history. |
+| `cineyml sheet export traveller identity --layout mobile` | Create a private printable study in a new HTML file. |
+| `cineyml sheet set traveller identity --file - --dry-run` | Append a new draft or merge a panel patch into the current selection. |
+| `cineyml sheet select traveller identity --revision 2` | Select a revision without replacing the approval. |
+| `cineyml sheet approve traveller identity --dry-run` | Approve the selected sheet revision only. |
+| `cineyml variant --help` | Compose multiple outputs from one cut and its shared audio. |
+| `cineyml variant list --json` | List named output formats. |
+| `cineyml variant add phone --width 1080 --height 1920` | Create a shared canvas and optional default. |
+| `cineyml variant show phone --resolved --json` | Show overrides and optionally resolve every occurrence. |
+| `cineyml variant frame phone --shot tower --focus 0.25,0.5` | Set the crop for the original or the chosen take. |
+| `cineyml variant source phone --shot tower --media tower-tall` | Select a new alternate. Preview before local approval. |
+| `cineyml variant select phone --shot tower --revision 1` | Recall a saved alternate for preview. |
+| `cineyml variant approve phone --shot tower` | Approve only this format's selected take. |
+| `cineyml variant reset phone --shot tower --inherit-source` | Restore inheritance or remove an override. |
+| `cineyml variant compare --variants wide,phone --shot tower --guides` | Compare the full input and composed frame in offline HTML. |
+| `cineyml review --animatic --html --layout mobile` | Sample verified renders by edit time. Never render or approve media. |
+| `cineyml cache --help` | Maintain disposable project caches. |
+| `cineyml cache analysis --help` | Inspect or remove measured facts for this project. |
+| `cineyml cache analysis stats --json` | Show private entry count and bytes. |
+| `cineyml cache analysis clear --media take --dry-run` | Delete analysis entries only. |
+| `cineyml cache analysis prune --max-size 16MiB --dry-run` | Remove oldest entries down to a byte limit. |
 
 ### Options by command
 
@@ -439,7 +616,7 @@ Use global options before the command. Put each command’s own options after it
 
 **`cineyml subject list`** · `--json` Print stable JSON instead of the terminal summary.
 
-**`cineyml subject show`** · `--state` Choose a state of the entry. Default is the base entry. `--json` Print stable JSON instead of the terminal summary.
+**`cineyml subject show`** · `--state` Choose a state of the entry. Default is the base entry. `--sheet` Limit the result to one local sheet ID. `--view` Choose one declared panel. Requires --sheet on subject show. `--draft` Use the selected draft explicitly. `--revision` Pin a numbered sheet revision. `--shot` Use effective scene and shot states. `--cut` Choose the working cut for --shot. Default main. `--json` Print stable JSON instead of the terminal summary.
 
 **`cineyml subject status`** · `--state` Choose a state of the entry. Default is the base entry. `--prompt` Select only subjects used in this prompt. `--provider` Provider adapter. Default kling. `--via` App library or separate developer API. Default app. `--account` Private account alias, default default. Use a distinct alias for each login. `--history` Include previous versions for this account. `--json` Print stable JSON instead of the terminal summary.
 
@@ -537,13 +714,13 @@ Use global options before the command. Put each command’s own options after it
 
 **`cineyml mastering run`** · `--cut` Choose a working cut. Default main. `--delivery` Use a delivery folder relative to the project. `--dry-run` Preview without publishing changes. `--json` Print stable JSON instead of the terminal summary.
 
-**`cineyml check list`** · `--json` Print stable JSON instead of the terminal summary.
+**`cineyml check list`** · `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
-**`cineyml check describe`** · `--json` Print stable JSON instead of the terminal summary.
+**`cineyml check describe`** · `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
-**`cineyml check run`** · `--cut` Choose a working cut. Default main. `--shot` Select a shot in the working cut. `--profile` Choose a mastering profile from cineyml.yml. `--delivery` Use a delivery folder relative to the project. `--file` Existing output file relative to the project. `--media` Measure one managed original. `--range` Measure only this half-open interval in seconds. Whole-file checks do not apply. `--scene` Measure a scene in an existing delivery, using its saved edit. `--passage` Select a repeated scene in playback order, starting at 1. `--track` Check a delivered sound track instead of the master. `--group` Check a delivered sound group instead of the master. `--refresh` Recompute selected decode measurements without using cached results. `--dry-run` Preview without publishing changes. `--json` Print stable JSON instead of the terminal summary. `--checks` Choose a named check set. Use none to suppress configured checks. `--only` Run just this quality check. Repeat for more. `--all` Run all quality checks. `--strict` Return an error on failed or unavailable checks. `--advisory` Report findings without failing the operation.
+**`cineyml check run`** · `--cut` Choose a working cut. Default main. `--shot` Select a shot in the working cut. `--profile` Choose a mastering profile from cineyml.yml. `--delivery` Use a delivery folder relative to the project. `--file` Existing output file relative to the project. `--media` Measure one managed original. `--range` Measure only this half-open interval in seconds. Whole-file checks do not apply. `--scene` Measure a scene in an existing delivery, using its saved edit. `--passage` Select a repeated scene in playback order, starting at 1. `--track` Check a delivered sound track instead of the master. `--group` Check a delivered sound group instead of the master. `--refresh` Recompute selected decode measurements without using cached results. `--dry-run` Preview without publishing changes. `--json` Print stable JSON instead of the terminal summary. `--checks` Choose a named check set. Use none to suppress configured checks. `--only` Run just this quality check. Repeat for more. `--all` Run all quality checks. `--strict` Return an error on failed or unavailable checks. `--advisory` Report findings without failing the operation. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
-**`cineyml concept export`** · `--html` Export a standalone HTML document. This is the default format. `--layout` Choose auto (default, responsive), desktop (side navigation on wide screens) or mobile (one column with touch controls at any width). `--cut` Limit the editing section to one working cut. Default all working cuts. `--output` New HTML file in the output folder. Defaults by layout are concept.html, concept-desktop.html and concept-mobile.html. `--audio-seconds` Maximum seconds per snippet, from 1 to 10. Default 5. `--no-audio` Omit every sound excerpt and retain the written sound notes. `--dry-run` List the scope without loading media or writing a file. `--json` Print stable JSON instead of the terminal summary.
+**`cineyml concept export`** · `--html` Export a standalone HTML document. This is the default format. `--layout` Choose auto (default, responsive), desktop (side navigation on wide screens) or mobile (one column with touch controls at any width). `--cut` Limit the editing section to one working cut. Default all working cuts. `--output` New HTML file in the output folder. Defaults by layout are concept.html, concept-desktop.html and concept-mobile.html. `--audio-seconds` Maximum seconds per snippet, from 1 to 10. Default 5. `--no-audio` Omit every sound excerpt and retain the written sound notes. `--dry-run` List the scope without loading media or writing a file. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
 **`cineyml encoding list`** · `--json` Print stable JSON instead of the terminal summary.
 
@@ -559,17 +736,17 @@ Use global options before the command. Put each command’s own options after it
 
 **`cineyml edit set`** · `--scene` Parent scene, required for beats. `--timeline` Linked shot file. Set can create a new file under timeline/. `--cut` Working cut for shot lookup. Defaults to main. `--json` Emit compact JSON instead of indented JSON. `--file` UTF-8 YAML mapping, relative to the project. Use - for stdin. `--field` Read the input as literal text for one field. `--before` Place the entry before this sibling. Renumber numbered scenes. `--after` Place the entry after this sibling. Renumber numbered scenes. `--dry-run` Report the proposed change without writing anything.
 
-**`cineyml inspect homography`** · `--shot` Shot occurrence or `--layer` visible video layer. `--frame` Local frame, default 0. `--all-frames` Check the whole movement. `--cut` Working cut, default main. `--approved` Frozen cut instead. `--json` Print the matrix and corners as JSON. [Examples and geometry errors](#inspect-a-projection-without-rendering).
+**`cineyml inspect homography`** · `--shot` Shot occurrence with a homography. `--layer` Visible video layer with a homography. `--cut` Working cut with preview candidates. Defaults to main. `--approved` Use a frozen cut and its bound media. `--frame` Local output frame, starting at zero. Defaults to 0. `--all-frames` Check every visible frame and report the requested matrix once. `--json` Print a JSON report. Geometry errors use JSON on stderr. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
-**`cineyml inspect output`** · `--cut` Working cut to check. Defaults to main. `--approved` Check the render for this recorded approval and its bound sources. `--animatic` Check the full animatic instead of the film. `--json` Print a machine-readable measurement report.
+**`cineyml inspect output`** · `--variant` Verify one named output format. Defaults to the project choice. `--cut` Working cut to check. Defaults to main. `--approved` Check the render for this recorded approval and its bound sources. `--animatic` Check the full animatic instead of the film. `--json` Print a machine-readable measurement report. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
-**`cineyml inspect motion`** · `--grid` Dense screen vectors. One cell per source pixel at most. Overrides inspection.grid. `--crop` Fixed grid area in source pixels. Cannot follow a region. `--jsonl` Stream header, pair, row and end records. A missing end means incomplete output. `--shot` Use the preview source and inspection defaults of this occurrence. `--cut` Cut for shot lookup. Defaults to main. `--region` Track an initial rectangle in source pixels relative to the background. Omit for screen motion. `--expect` Compare with left, right, up, down, diagonal or stationary. Does not fail or approve a take. `--first` First source frame. Defaults to zero. `--end` Exclusive source frame. Default is the end of the video. `--freeze` Minimum frames to report a hold, at least two. Default is six. `--json` Print a machine-readable measurement report.
+**`cineyml inspect motion`** · `--grid` Dense screen vectors. One cell per source pixel at most. Overrides inspection.grid. `--crop` Fixed grid area in source pixels. Cannot follow a region. `--jsonl` Stream header, pair, row and end records. A missing end means incomplete output. `--shot` Use the preview source and inspection defaults of this occurrence. `--cut` Cut for shot lookup. Defaults to main. `--region` Track an initial rectangle in source pixels relative to the background. Omit for screen motion. `--expect` Compare with left, right, up, down, diagonal or stationary. Does not fail or approve a take. `--first` First source frame. Defaults to zero. `--end` Exclusive source frame. Default is the end of the video. `--freeze` Minimum frames to report a hold, at least two. Default is six. `--json` Print a machine-readable measurement report. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
-**`cineyml inspect join`** · `--json` Print a machine-readable measurement report.
+**`cineyml inspect join`** · `--json` Print a machine-readable measurement report. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
-**`cineyml inspect sound`** · `--window-ms` Window length in milliseconds, 10 to 1000. Default 50. `--silence-db` Quiet threshold in dBFS, -119 to 0. Default -60. `--json` Print a machine-readable measurement report.
+**`cineyml inspect sound`** · `--window-ms` Window length in milliseconds, 10 to 1000. Default 50. `--silence-db` Quiet threshold in dBFS, -119 to 0. Default -60. `--json` Print a machine-readable measurement report. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
-**`cineyml inspect sync`** · `--delay-ms` Signed expected sound delay in milliseconds. Default 0. Negative means earlier sound. `--tolerance-ms` Inclusive margin on each side in milliseconds, at least zero. Default half an audio window. `--window-ms` Window length in milliseconds, 10 to 1000. Default 50. `--silence-db` Quiet threshold in dBFS, -119 to 0. Default -60. `--json` Print a machine-readable measurement report.
+**`cineyml inspect sync`** · `--delay-ms` Signed expected sound delay in milliseconds. Default 0. Negative means earlier sound. `--tolerance-ms` Inclusive margin on each side in milliseconds, at least zero. Default half an audio window. `--window-ms` Window length in milliseconds, 10 to 1000. Default 50. `--silence-db` Quiet threshold in dBFS, -119 to 0. Default -60. `--json` Print a machine-readable measurement report. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
 **`cineyml kling endpoints`** · `--match` Filter by a case-sensitive path fragment. `--json` Write compact JSON, with credentials and links redacted in provider reports.
 
@@ -585,9 +762,9 @@ Use global options before the command. Put each command’s own options after it
 
 **`cineyml asset show`** · `--json` Print asset details as JSON.
 
-**`cineyml deliver create`** · `--review-encode-profile` Set the MP4 review profile only. Master and WAV formats remain independent. `--width` Master width in pixels. Defaults to the approved width. `--height` Master height in pixels. Defaults to the approved height. `--fps` Target frame rate, such as 24 or 30000/1001. Defaults to the cut's frame rate. `--color-space` Choose bt709 or smpte170m. Defaults to the approved output profile. `--codec` Use ffv1 for lossless Matroska (default) or prores for ProRes 4444 in MOV. `--sample-rate` Choose 44100, 48000, 88200, 96000 or 192000 Hz. Defaults to the cut's sample rate. `--language` Export a dialogue track as a separate language WAV, for example en=voice. Repeat for more languages. `--subtitles` Include an SRT file for this language. Repeat for more languages. `--bake` Replace effects that OTIO cannot represent with rendered media. By default, only report the limitations. `--profile` Choose a mastering profile. Normalization is off by default. `--checks` Choose a named check set. Use none to suppress configured checks. `--only` Run just this quality check. Repeat for more. `--all` Run all quality checks. `--strict` Return an error on failed or unavailable checks. `--advisory` Report findings without failing the operation. `--json` Print the project-relative path and full verification report as JSON.
+**`cineyml deliver create`** · `--variant` Deliver the named canvas in this approval. Default recorded project choice. `--review-encode-profile` Set the MP4 review profile only. Master and WAV formats remain independent. `--width` Master width in pixels. Defaults to the approved width. `--height` Master height in pixels. Defaults to the approved height. `--fps` Target frame rate, such as 24 or 30000/1001. Defaults to the cut's frame rate. `--color-space` Choose bt709 or smpte170m. Defaults to the approved output profile. `--codec` Use ffv1 for lossless Matroska (default) or prores for ProRes 4444 in MOV. `--sample-rate` Choose 44100, 48000, 88200, 96000 or 192000 Hz. Defaults to the cut's sample rate. `--language` Export a dialogue track as a separate language WAV, for example en=voice. Repeat for more languages. `--subtitles` Include an SRT file for this language. Repeat for more languages. `--bake` Replace effects that OTIO cannot represent with rendered media. By default, only report the limitations. `--profile` Choose a mastering profile. Normalization is off by default. `--checks` Choose a named check set. Use none to suppress configured checks. `--only` Run just this quality check. Repeat for more. `--all` Run all quality checks. `--strict` Return an error on failed or unavailable checks. `--advisory` Report findings without failing the operation. `--json` Print the project-relative path and full verification report as JSON. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
-**`cineyml deliver check`** · `--profile` Choose a mastering profile. Normalization is off by default. `--checks` Choose a named check set. Use none to suppress configured checks. `--only` Run just this quality check. Repeat for more. `--all` Run all quality checks. `--strict` Return an error on failed or unavailable checks. `--advisory` Report findings without failing the operation. `--json` Print the project-relative path and full verification report as JSON.
+**`cineyml deliver check`** · `--profile` Choose a mastering profile. Normalization is off by default. `--checks` Choose a named check set. Use none to suppress configured checks. `--only` Run just this quality check. Repeat for more. `--all` Run all quality checks. `--strict` Return an error on failed or unavailable checks. `--advisory` Report findings without failing the operation. `--json` Print the project-relative path and full verification report as JSON. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
 **`cineyml element list`** · `--json` Print the result as JSON.
 
@@ -615,23 +792,67 @@ Use global options before the command. Put each command’s own options after it
 
 **`cineyml generate`** · `--dry-run` Resolve inputs and check the budget without contacting the provider or starting synthesis. `--json` Print the result as JSON.
 
-**`cineyml cut list`** · `--json` Print the result as JSON.
+**`cineyml cut list`** · `--json` Print the result as JSON. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
-**`cineyml cut status`** · `--json` Print the result as JSON.
+**`cineyml cut status`** · `--json` Print the result as JSON. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
 **`cineyml audio export`** · `--approved` Use an approved cut. `--profile` Choose a mastering profile. Normalization is off by default. `--checks` Choose a named check set. Use none to suppress configured checks. `--only` Run just this quality check. Repeat for more. `--all` Run all quality checks. `--strict` Return an error on failed or unavailable checks. `--advisory` Report findings without failing the operation. `--cut` Choose a working cut by ID. Defaults to main.
 
-**`cineyml render`** · `--animatic` Create a separate preview using draft images and temporary audio. `--cache` Cache sections in the output directory and reuse valid sections when rendering again or resuming. `--chunk-frames` Set the number of frames per cached section. Enables caching. Default 250. `--jobs` Render 1 to 32 sections in parallel. Enables caching. Default 1. `--verify-cache` Compare cached pixels and audio samples with a fresh sequential render before encoding. Requires extra disk space. `--subtitles` Burn captions into the picture using the project font. Omit this option for a clean picture. `--shot` Render one shot including overlapping images and audio. `--scene` Render a continuous passage of a scene. `--sequence` Render a continuous passage of a sequence. `--range` Specify times in the full cut as seconds, frame numbers such as 50f or timecode HH:MM:SS:FF. The end is exclusive. `--passage` Select a scene or sequence passage, counting from 1. Required for repeated passages. `--scale` Scale a separate preview by a factor above 0 and up to 1. Both dimensions must be whole pixels. Use 0.5 to halve each dimension. `--preview` Write a separate fast review at half scale, CRF 30, ultrafast and AAC 96k by default. `--encode-profile` Choose a named MP4 profile for this invocation. `--crf` Constant quality 0 to 51. Lower is better, zero is lossless H.264. `--video-bitrate` Average video rate in bits/s or k or M. Replaces inherited CRF. `--maxrate` Cap the video rate with a matching buffer size. `--bufsize` VBV buffer in bits or k or M. Requires --maxrate. `--no-vbv` Clear inherited video buffer constraints. `--preset` libx264 speed from ultrafast to veryslow. `--audio-bitrate` AAC bitrate in bits/s or k or M. `--video-codec` MP4 video codec. Currently libx264. `--audio-codec` MP4 audio codec. Currently aac. `--dry-run` Resolve dimensions and settings without encoding or publishing. `--json` Print the effective settings, target, time window and frame count as JSON. `--profile` Choose a mastering profile. Normalization is off by default. `--checks` Choose a named check set. Use none to suppress configured checks. `--only` Run just this quality check. Repeat for more. `--all` Run all quality checks. `--strict` Return an error on failed or unavailable checks. `--advisory` Report findings without failing the operation. `--solo` With --animatic, listen only to this track or group. Repeat to combine selections. `--mute` With --animatic, mute this track or group. Repeat as needed. Muting takes precedence over --solo. `--approved` Render a frozen cut and verify its original media. Incompatible with --animatic. `--cut` Choose a working cut by ID. Defaults to main.
+**`cineyml render`** · `--animatic` Create a separate preview using draft images and temporary audio. `--variant` Choose a named canvas and framing. Default project choice. `--all-variants` Render all declared formats separately. Report partial failures and exit nonzero. `--cache` Cache sections in the output directory and reuse valid sections when rendering again or resuming. `--chunk-frames` Set the number of frames per cached section. Enables caching. Default 250. `--jobs` Render 1 to 32 sections in parallel. Enables caching. Default 1. `--verify-cache` Compare cached pixels and audio samples with a fresh sequential render before encoding. Requires extra disk space. `--subtitles` Burn captions into the picture using the project font. Omit this option for a clean picture. `--shot` Render one shot including overlapping images and audio. `--scene` Render a continuous passage of a scene. `--sequence` Render a continuous passage of a sequence. `--range` Specify times in the full cut as seconds, frame numbers such as 50f or timecode HH:MM:SS:FF. The end is exclusive. `--passage` Select a scene or sequence passage, counting from 1. Required for repeated passages. `--scale` Scale a separate preview by a factor above 0 and up to 1. Both dimensions must be whole pixels. Use 0.5 to halve each dimension. `--preview` Write a separate fast review at half scale, CRF 30, ultrafast and AAC 96k by default. `--encode-profile` Choose a named MP4 profile for this invocation. `--crf` Constant quality 0 to 51. Lower is better, zero is lossless H.264. `--video-bitrate` Average video rate in bits/s or k or M. Replaces inherited CRF. `--maxrate` Cap the video rate with a matching buffer size. `--bufsize` VBV buffer in bits or k or M. Requires --maxrate. `--no-vbv` Clear inherited video buffer constraints. `--preset` libx264 speed from ultrafast to veryslow. `--audio-bitrate` AAC bitrate in bits/s or k or M. `--video-codec` MP4 video codec. Currently libx264. `--audio-codec` MP4 audio codec. Currently aac. `--dry-run` Resolve dimensions and settings without encoding or publishing. `--json` Print the effective settings, target, time window and frame count as JSON. `--profile` Choose a mastering profile. Normalization is off by default. `--checks` Choose a named check set. Use none to suppress configured checks. `--only` Run just this quality check. Repeat for more. `--all` Run all quality checks. `--strict` Return an error on failed or unavailable checks. `--advisory` Report findings without failing the operation. `--solo` With --animatic, listen only to this track or group. Repeat to combine selections. `--mute` With --animatic, mute this track or group. Repeat as needed. Muting takes precedence over --solo. `--approved` Render a frozen cut and verify its original media. Incompatible with --animatic. `--cut` Choose a working cut by ID. Defaults to main. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
 **`cineyml subtitles export`** · `--cut` Choose a working cut. Defaults to main. `--approved` Use an approved cut.
 
-**`cineyml storyboard`** · `--shot` Show only this shot, its direction and the surrounding continuity states. `--html` Write a self-contained HTML storyboard with thumbnails to the output directory. `--json` Print the shots as JSON. `--layout` With --html, choose auto (default, responsive), desktop (wide shot index) or mobile (one column with touch navigation). Each layout has its own output file. `--cut` Choose a working cut by ID. Defaults to main.
+**`cineyml storyboard`** · `--shot` Show only this shot, its direction and the surrounding continuity states. `--html` Write a self-contained HTML storyboard with thumbnails to the output directory. `--json` Print the shots as JSON. `--layout` With --html, choose auto (default, responsive), desktop (wide shot index) or mobile (one column with touch navigation). Each layout has its own output file. `--cut` Choose a working cut by ID. Defaults to main. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
 **`cineyml doctor`** · `--json` Print a JSON report with English keys.
 
-**`cineyml validate`** · `--full` Check the size and SHA-256 digest of every registered candidate. `--cut` Choose a working cut by ID. Defaults to main.
+**`cineyml validate`** · `--full` Check the size and SHA-256 digest of every registered candidate. `--cut` Choose a working cut by ID. Defaults to main. `--json` Report validated scene and shot counts in JSON. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
 **`cineyml screenplay list`** · `--json` Print scenes as JSON.
+
+**`cineyml cut approve`** · `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml sheet list`** · `--state` Choose a character state. Default base. `--shot` Use effective scene and shot states. `--cut` Choose the working cut for --shot. Default main. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml sheet show`** · `--state` Choose a character state. Default base. `--view` Choose one declared panel. Requires --sheet on subject show. `--draft` Use the selected draft explicitly. `--revision` Pin a numbered sheet revision. `--shot` Use effective scene and shot states. `--cut` Choose the working cut for --shot. Default main. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml sheet check`** · `--state` Choose a character state. Default base. `--view` Choose one declared panel. Requires --sheet on subject show. `--draft` Use the selected draft explicitly. `--revision` Pin a numbered sheet revision. `--shot` Use effective scene and shot states. `--cut` Choose the working cut for --shot. Default main. `--four` Also require four standard body or face views. `--tolerance` Maximum relative span difference, default 0.05. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml sheet compare`** · `--state` Choose a character state. Default base. `--shot` Use effective scene and shot states. `--cut` Choose the working cut for --shot. Default main. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml sheet export`** · `--state` Choose a character state. Default base. `--view` Choose one declared panel. Requires --sheet on subject show. `--draft` Use the selected draft explicitly. `--revision` Pin a numbered sheet revision. `--shot` Use effective scene and shot states. `--cut` Choose the working cut for --shot. Default main. `--output` New HTML file in the output directory. Default study-SHEET-LAYOUT.html. `--layout` desktop (default) or mobile. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml sheet set`** · `--state` Choose a character state. Default base. `--file` Project YAML mapping or - for stdin. `--view` Patch only this panel. `--dry-run` Validate and print the proposed change without saving. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml sheet select`** · `--state` Choose a character state. Default base. `--revision` Existing revision number. `--dry-run` Validate and print the proposed change without saving. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml sheet approve`** · `--state` Choose a character state. Default base. `--dry-run` Validate and print the proposed change without saving. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml variant list`** · `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml variant add`** · `--width` Even canvas width. `--height` Even canvas height. `--fit` Use cover (default) or contain. `--background` Six RGB hex digits for contain. `--profile` Default encoding profile for this format. `--default` Use this format for unqualified renders. `--dry-run` Validate the diff without saving it. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml variant show`** · `--cut` Choose a cut. Default main. `--resolved` Resolve the full input, provenance and local frame zero. `--draft` Inspect selected previews instead of approved alternatives. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml variant frame`** · `--shot` Target a shot definition. For comparison, give its occurrence ID. `--occurrence` Target only a named occurrence instead of --shot. `--dry-run` Validate the diff without saving it. `--rect` Static oriented rectangle. Default normalized units. `--units` Use pixels or normalized units with --rect. `--focus` Normalized focus pair. Clamped to the image. `--at` Append or update a local point, e.g. 24f. Omit for a static focus. `--zoom` Cover zoom from 1 to 32. `--easing` Arrival interpolation. Default linear. `--alternate` Frame a new revision of the selected alternate. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml variant source`** · `--shot` Target a shot definition. For comparison, give its occurrence ID. `--occurrence` Target only a named occurrence instead of --shot. `--dry-run` Validate the diff without saving it. `--media` Portable media ID. `--asset` Visual asset ID. Defaults to its approved candidate. `--candidate` Specific asset candidate. `--start` Video source offset in seconds. `--policy` Reject short videos (trim) or freeze the last frame (hold). `--audio` Use this take's embedded audio instead of the original video audio. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml variant select`** · `--shot` Target a shot definition. For comparison, give its occurrence ID. `--occurrence` Target only a named occurrence instead of --shot. `--dry-run` Validate the diff without saving it. `--revision` One-based saved take number. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml variant approve`** · `--shot` Target a shot definition. For comparison, give its occurrence ID. `--occurrence` Target only a named occurrence instead of --shot. `--dry-run` Validate the diff without saving it. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml variant reset`** · `--shot` Target a shot definition. For comparison, give its occurrence ID. `--occurrence` Target only a named occurrence instead of --shot. `--dry-run` Validate the diff without saving it. `--inherit-source` Keep saved framing and alternate history. Inherit the parent source. `--original` Use the original shot even if its parent has a replacement. `--remove` Delete the override and its local history. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml variant compare`** · `--cut` Choose a cut. Default main. `--shot` Target a shot definition. For comparison, give its occurrence ID. `--variants` Comma-separated formats. Default all. `--frame` Zero-based local frame. Default 0. `--time` Local time in seconds, instead of --frame. `--guides` Show safe margins over the previews. `--draft` Use selected drafts. `--output` New HTML path under the output directory. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml review`** · `--cut` Choose a working cut. Default main. `--approved` Choose a recorded approval instead of a working cut. `--cuts` Compare equivalent cuts at different rates. Comma-separated, in output order. `--variant` Choose one named format. Default project choice. `--variants` Comma-separated formats, up to four. `--animatic` Read full animatics instead of full films. `--sequence` Limit to a sequence. `--scene` Limit to a scene. `--shot` Limit to a single shot occurrence. `--passage` One-based scene or sequence passage. `--range` Absolute start and exclusive end as seconds, Nf or timecodes. `--samples` first,middle,last (default), a subset or none. Named events alone default to none. `--events` Comma-separated event, cue, cut, transition or all. `--event` Sample only matching event names by default. Repeat to combine. `--offsets` Offsets around markers in frames. Default -1,0,1. Use --offsets=-1,0,1. `--limit` Maximum distinct samples, 1 to 2000. Default 600. `--size` Thumbnail long edge, 64 to 1280. Default 480. `--frames-dir` Write selected unique JPEGs to a new directory under the output folder. `--html` Write a new offline HTML viewer with embedded samples. `--output` New HTML path under the output directory. Default review-CUT-KIND.html. `--layout` Viewer layout, desktop (default) or mobile. `--originals` Include available full sources with crop outlines in HTML. No downloads. `--guides` Start the HTML viewer with safe margins enabled. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+
+**`cineyml cache analysis stats`** · `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml cache analysis clear`** · `--media` Limit removal to one media digest, including aliases. Default all. `--dry-run` List counts without deleting any entries. `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml cache analysis prune`** · `--max-size` Target in bytes, KiB, MiB or GiB. `--dry-run` List counts without deleting any entries. `--json` Print stable JSON instead of the terminal summary.
 
 ### Project and screenplay
 
@@ -1616,7 +1837,7 @@ ruff check src tests tools example
 python -m unittest discover -s tests -v
 ```
 
-The [native SpecRoad project](spec/specroad.json) is the source of truth. The [specification](spec/generated/CineYML.html) and [implementation plan](spec/generated/CineYML-Implementierungsplan.html) are German offline documents. Open them from the source distribution or download them together from the release. The [plan source](spec/spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md) lists acceptance criteria, dependencies and the implementation milestones through 3.1. See the [SpecRoad guide](spec/README.md) and [contributor instructions](AGENTS.md).
+The [native SpecRoad project](spec/specroad.json) is the source of truth. The [specification](spec/generated/CineYML.html) and [implementation plan](spec/generated/CineYML-Implementierungsplan.html) are German offline documents. Open them from the source distribution or download them together from the release. The [plan source](spec/spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md) lists acceptance criteria, dependencies and the implementation milestones through 3.2. See the [SpecRoad guide](spec/README.md) and [contributor instructions](AGENTS.md).
 
 ## Free music tools for the command line
 

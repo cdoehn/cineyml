@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
+from .analysis_cache import measure
 from .project.data import ProjectError
 
 PICTURES = {
@@ -70,6 +71,14 @@ def _inspect(data: dict, header: bytes) -> Media:
     props = {"codec": primary["codec_name"]}
     if video:
         props.update(width=video["width"], height=video["height"])
+        sar = video.get("sample_aspect_ratio", "1:1")
+        rotation = next(
+            (x["rotation"] for x in video.get("side_data_list", []) if "rotation" in x), 0
+        )
+        if rotation:
+            props["rotation"] = rotation
+        if sar not in ("1:1", "N/A", "0:1"):
+            props["sar"] = sar
         if not (video["width"] > 0 and video["height"] > 0):
             raise ValueError
         if fmt in PICTURES:
@@ -123,32 +132,10 @@ def probe(path: Path) -> Media:
         with path.open("rb", buffering=0) as stream:
             header = stream.read(256)
             stream.seek(0)
-            result = subprocess.run(
-                [
-                    "ffprobe",
-                    "-v",
-                    "error",
-                    "-protocol_whitelist",
-                    "fd",
-                    "-read_intervals",
-                    "%+#64",
-                    "-show_entries",
-                    "stream=codec_type,codec_name,duration,duration_ts,time_base,nb_frames,width,height,sample_rate,channels,avg_frame_rate:"
-                    "stream_disposition=attached_pic:format=format_name,duration:format_tags=major_brand:frame=media_type",
-                    "-of",
-                    "json",
-                    "-i",
-                    "fd:",
-                ],
-                stdin=stream,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                timeout=60,
-                check=False,
+            data = measure(
+                stream, "metadata", ["all", "%+#64", "fd"], lambda: _metadata(stream, header)
             )
-        if result.returncode:
-            raise ValueError
-        return _inspect(json.loads(result.stdout), header)
+            return _inspect(data, header)
     except FileNotFoundError as exc:
         raise ProjectError("Missing file or ffprobe.") from exc
     except (
@@ -162,32 +149,73 @@ def probe(path: Path) -> Media:
         raise ProjectError("Unreadable or unsupported image, video or audio.") from exc
 
 
+def _metadata(stream, header):
+    result = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-protocol_whitelist",
+            "fd",
+            "-read_intervals",
+            "%+#64",
+            "-show_entries",
+            "stream=codec_type,codec_name,duration,duration_ts,time_base,nb_frames,width,height,sample_rate,channels,avg_frame_rate,sample_aspect_ratio:stream_side_data=rotation:"
+            "stream_disposition=attached_pic:format=format_name,duration:format_tags=major_brand:frame=media_type",
+            "-of",
+            "json",
+            "-i",
+            "fd:",
+        ],
+        stdin=stream,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        timeout=60,
+        check=False,
+    )
+    if result.returncode:
+        raise ValueError
+    data = json.loads(result.stdout)
+    _inspect(data, header)
+    # Discard all arbitrary metadata before persisting.
+    tags = data["format"].get("tags", {})
+    if tags:
+        data["format"]["tags"] = {
+            "major_brand": "qt" if tags.get("major_brand", "").strip() == "qt" else ""
+        }
+    return data
+
+
 def count_frames(path):
     with path.open("rb") as stream:
-        try:
-            result = subprocess.run(
-                [
-                    "ffprobe",
-                    "-v",
-                    "error",
-                    "-protocol_whitelist",
-                    "fd",
-                    "-select_streams",
-                    "V:0",
-                    "-count_frames",
-                    "-show_entries",
-                    "stream=nb_read_frames",
-                    "-of",
-                    "json",
-                    "-i",
-                    "fd:",
-                ],
-                stdin=stream,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                timeout=120,
-                check=True,
-            )
-            return int(json.loads(result.stdout)["streams"][0]["nb_read_frames"])
-        except (ValueError, KeyError, IndexError, TypeError, subprocess.SubprocessError) as exc:
-            raise ProjectError("Cannot count video frames.") from exc
+        return measure(stream, "count", ["V:0", "all"], lambda: _count(stream))
+
+
+def _count(stream):
+    try:
+        result = subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-protocol_whitelist",
+                "fd",
+                "-select_streams",
+                "V:0",
+                "-count_frames",
+                "-show_entries",
+                "stream=nb_read_frames",
+                "-of",
+                "json",
+                "-i",
+                "fd:",
+            ],
+            stdin=stream,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=120,
+            check=True,
+        )
+        return int(json.loads(result.stdout)["streams"][0]["nb_read_frames"])
+    except (ValueError, KeyError, IndexError, TypeError, subprocess.SubprocessError) as exc:
+        raise ProjectError("Cannot count video frames.") from exc

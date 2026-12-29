@@ -195,6 +195,9 @@ def approve(project):
         clips, notes, _ = resolve_clips(project, "film")
         cut = arrange(project, clips, notes)
         mix(cut)
+        from .variants import check_all
+
+        check_all(project, approve=True)
         state = review(project, cut)
         report = render_report(project, cut, inspect_environment())
         project.check_git()

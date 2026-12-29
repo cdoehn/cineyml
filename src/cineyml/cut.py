@@ -136,6 +136,8 @@ def arrange(project: Project, clips: list[Clip], notes: list[str]) -> Cut:
             if boundary(edge, fps) == (first if "_from_" in image.kind else stop):
                 row["transition"].fail("Fade contains no frames.")
         previous = image
+        if clip.framing and clip.framing["keys"][-1]["frame"] >= stop - first:
+            row.fail("Focus key outside this shot occurrence.")
         last_sample = boundary(end if following else stop / fps, audio_fps)
         placements.append(
             Placement(

@@ -222,6 +222,9 @@ def execute(args):
             if args.approved is not None
             else open_project(args.project, args.cut)
         )
+        from .variants import activate
+
+        activate(project, args.variant)
         report = inspect_output(project, "animatic" if args.animatic else "film")
         if args.json:
             print(json.dumps(report, ensure_ascii=False))
@@ -299,6 +302,12 @@ def register(commands):
         prog="cineyml inspect output",
         syntax="[--cut ID | --approved ID] [--animatic] [--json]",
         description="Verify a full render and its receipt. Print both paths, byte counts and SHA-256 digests.",
+    )
+    output.syntax += " [--variant ID]"
+    output.options.add_argument(
+        "--variant",
+        metavar="ID",
+        help="Verify one named output format. Defaults to the project choice.",
     )
     cut = output.options.add_mutually_exclusive_group()
     cut.add_argument("--cut", metavar="ID", help="Working cut to check. Defaults to main.")

@@ -223,7 +223,7 @@ def expanded(catalog, owner, verify=False, *, prompt=False):
                 dict(r, **position, source_index=i) for r in links(catalog, item, verify=verify)
             )
             continue
-        data = link.fields(("kind", "entry"), ("state", "purpose"))
+        data = link.fields(("kind", "entry"), ("state", "purpose", "sheet", "view", "revision"))
         entries = entries if entries is not None else bible_entries(catalog.project)
         name = link["entry"].text()
         if name not in entries:
@@ -243,6 +243,13 @@ def expanded(catalog, owner, verify=False, *, prompt=False):
                 link.fail(f"Unknown state {key} for {name}.")
             state = entry["states"][key]
             context.update(selected_state=key, state_description=state.value.get("description"))
+        if "sheet" in data:
+            from ..sheets import prompt_refs
+
+            result.extend(dict(r, **context) for r in prompt_refs(catalog, entry, link, verify))
+            continue
+        if "view" in data or "revision" in data:
+            link.fail("A view or revision needs a sheet.")
         start = len(result)
         result.extend(dict(r, **context) for r in links(catalog, entry, bible=True, verify=verify))
         if state is not None:

@@ -25,6 +25,7 @@ class Project:
     frozen: dict | None = None
     inputs: dict[str, str] = field(default_factory=dict)
     bindings: dict[str, str] = field(default_factory=dict)
+    variant: str | None = None
     reporting: bool = False
     review: Field | None = None
     layout: Field | None = None
@@ -120,10 +121,12 @@ def open_project(directory: str | None, cut_id=None, *, frozen=None, proposed=No
     doc = load_yaml(source, "cineyml.yml", exact=True, text=original)
     doc.fields(
         ("cineyml_version", "project", "files", "storage", "render"),
-        ("generation_profile", "cuts", "encoding", "mastering"),
+        ("generation_profile", "cuts", "encoding", "mastering", "variants", "default_variant"),
     )
     if doc["cineyml_version"].text() not in ("1.1", "2.0"):
         doc["cineyml_version"].fail("Expected project format 2.0 or a 1.1 migration source.")
+    if "variants" in doc.value:
+        doc.value["variants"] = load_yaml(source, "cineyml.yml", text=original).value["variants"]
     if "mastering" in doc.value:
         # Keep user decimals in creative tools as JSON-compatible numbers.
         doc.value["mastering"] = load_yaml(source, "cineyml.yml", text=original).value["mastering"]
@@ -228,4 +231,7 @@ def open_project(directory: str | None, cut_id=None, *, frozen=None, proposed=No
     project.proposed = proposed or {}
     project.inputs["cineyml.yml"] = original
     project.metadata.update({Path("cineyml.yml"), source.relative_to(root)})
+    from ..variants import configuration
+
+    configuration(project, outputs)
     return project

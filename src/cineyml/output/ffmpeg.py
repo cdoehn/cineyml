@@ -108,7 +108,7 @@ class Graph:
         if source.path:
             inputs = f"[{self.input(source.path)}:v:0]"
             ops = []
-            indices = item.clip.shot.source.value.get("frame_map")
+            indices = None if item.clip.original else item.clip.shot.source.value.get("frame_map")
             if indices:
                 ops.extend(frame_selection(indices, fps))
             elif source.kind == "video":
@@ -126,11 +126,16 @@ class Graph:
             from .grading import corrections
 
             ops.extend(corrections(self.cut.finish.shots.get(item.clip.shot.id)))
+            if not item.clip.framing:
+                ops.extend(
+                    [
+                        f"scale={w}:{h}:force_original_aspect_ratio=increase:reset_sar=1",
+                        f"crop={w}:{h}:exact=1",
+                        "setsar=1",
+                    ]
+                )
             ops.extend(
                 [
-                    f"scale={w}:{h}:force_original_aspect_ratio=increase:reset_sar=1",
-                    f"crop={w}:{h}:exact=1",
-                    "setsar=1",
                     "format=yuva444p" if item.projection else "format=yuv444p",
                     "tpad=stop_mode=clone:stop=1",
                     f"fps=fps={fps}:eof_action=pass",
@@ -141,6 +146,10 @@ class Graph:
             inputs = ""
             ops = [f"color=c=black:s={w}x{h}:r={fps}", "format=yuv444p"]
         ops.extend([f"trim=end_frame={frames}", f"settb=expr={1 / fps}", "setpts=N"])
+        if item.clip.framing:
+            from .framing import filters
+
+            ops.extend(filters(item.clip.framing, w, h))
         return self.chain(inputs, ops, f"v{index}")
 
     def compose(self):

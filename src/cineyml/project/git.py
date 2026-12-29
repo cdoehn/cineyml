@@ -127,6 +127,12 @@ def _has_media(stream) -> bool:
     if prefix[4:8] in (b"ftyp", b"moov", b"mdat"):
         return True
     stream.seek(0)
+    from ..analysis_cache import measure
+
+    return bool(measure(stream, "git-types", ["all", "pipe"], lambda: _detect(stream)))
+
+
+def _detect(stream):
     try:
         result = subprocess.run(
             [
@@ -150,7 +156,10 @@ def _has_media(stream) -> bool:
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ProjectError("Media validation with ffprobe failed.") from exc
-    return any(s.split(b",", 1)[0] in (b"video", b"audio") for s in result.stdout.splitlines())
+    if any(s.split(b",", 1)[0] in (b"video", b"audio") for s in result.stdout.splitlines()):
+        return True
+    # Ordinary text is unrecognized input. Never store a failed probe as a clearance.
+    return None if result.returncode else False
 
 
 def _index_media(root: Path, folders: set[Path], references: set[Path]):

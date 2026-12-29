@@ -84,14 +84,22 @@ def validate(args):
     if project.review:
         editions.review(project, cut)
     Production(project).validate()
+    from .variants import check_all
+
+    check_all(project, full=args.full)
     if (
         "generation" in project.manifest.value["files"]
         or "runs_dir" in project.manifest.value["files"]
     ):
         Ledger(project).all()
+    project.check_git()
+    if args.json:
+        print(
+            json.dumps(dict(valid=True, scenes=scenes, shots=len(shots), notes=notes), default=str)
+        )
+        return 0
     for note in notes:
         print(note)
-    project.check_git()
     if not shots:
         print("Note – The timeline is empty. Add at least one shot before rendering.")
     title = project.manifest.value["project"]["title"]
@@ -108,6 +116,30 @@ def audio_report(args):
 
 
 def export_film(args):
+    if not args.all_variants:
+        return export_one(args)
+    project = (
+        editions.approved(args.project, args.approved, metadata_only=True)
+        if args.approved
+        else open_project(args.project, args.cut)
+    )
+    names = project.manifest.value.get("variants", {})
+    if not names:
+        raise ProjectError("Define at least one output variant.")
+    results = []
+    for name in names:
+        args.variant = name
+        try:
+            results.append(export_one(args, batch=True))
+        except (ProjectError, OSError) as exc:
+            results.append(
+                dict(variant=name, ok=False, code="VARIANT_RENDER", error=protected(str(exc)))
+            )
+    print(json.dumps(dict(outputs=results), indent=None if args.json else 2, default=str))
+    return int(any(not row["ok"] for row in results))
+
+
+def export_one(args, batch=False):
     details = {}
     override = {
         k: getattr(args, k)
@@ -127,6 +159,7 @@ def export_film(args):
         override["no_vbv"] = True
     target, cut, notes = render(
         preview=args.preview,
+        variant=args.variant,
         controls=args,
         encode_profile=args.encode_profile,
         overrides=override,
@@ -150,6 +183,8 @@ def export_film(args):
         passage=args.passage,
         scale=args.scale,
     )
+    if batch:
+        return dict(**details, ok=True, notes=notes)
     for note in notes:
         print(f"Warning – {note}", file=sys.stderr)
     if args.json:
@@ -457,6 +492,16 @@ def build_parser():
         action="store_true",
         help="Create a separate preview using draft images and temporary audio.",
     )
+    movie.syntax += " [--variant ID | --all-variants]"
+    variants = movie.options.add_mutually_exclusive_group()
+    variants.add_argument(
+        "--variant", metavar="ID", help="Choose a named canvas and framing. Default project choice."
+    )
+    variants.add_argument(
+        "--all-variants",
+        action="store_true",
+        help="Render all declared formats separately. Report partial failures and exit nonzero.",
+    )
     area = movie.options.add_mutually_exclusive_group()
     movie.options.add_argument(
         "--cache",
@@ -655,6 +700,18 @@ def build_parser():
             help=description,
         )
         details.add_argument("id", help=argparse.SUPPRESS)
+    from . import sheet_cli
+
+    sheet_cli.register(commands)
+    from . import variant_cli
+
+    variant_cli.register(commands)
+    from . import review
+
+    review.register(commands)
+    from . import analysis_cache
+
+    analysis_cache.register(commands, parser)
     return parser
 
 
@@ -678,7 +735,12 @@ def delivery_commands(commands):
         help="Create a delivery.",
         description="Export an approved cut to a new directory. Verify picture, sound, files and checksums before releasing the delivery.",
     )
-    create.syntax += " [--review-encode-profile NAME]"
+    create.syntax += " [--variant ID] [--review-encode-profile NAME]"
+    create.options.add_argument(
+        "--variant",
+        metavar="ID",
+        help="Deliver the named canvas in this approval. Default recorded project choice.",
+    )
     create.options.add_argument(
         "--review-encode-profile",
         metavar="NAME",
@@ -770,8 +832,20 @@ def main(argv: list[str] | None = None) -> int:
         ):
             raise ProjectError("Project directory specified twice. Specify it only once.")
         args.project = args.locations[0] if args.locations else getattr(args, "directory", None)
-        return args.handler(args)
+        from .analysis_cache import invoke
+
+        return invoke(args)
     except ProjectError as exc:
+        if args.command in ("sheet", "variant", "review") and getattr(args, "json", False):
+            print(
+                json.dumps(
+                    dict(
+                        error=dict(
+                            code=args.command.upper() + "_ERROR", message=protected(str(exc))
+                        )
+                    )
+                )
+            )
         print(protected(f"Error – {exc}"), file=sys.stderr)
         return 1
     except OSError as exc:

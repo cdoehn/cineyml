@@ -61,6 +61,18 @@ class Bible:
                     entry = project.document(ref) if isinstance(ref.value, str) else ref
                     self._entry(entry)
             base = self._context(doc, base)
+        from .generation.references import bible_entries
+        from .sheets import collect
+
+        entries = bible_entries(project)
+        self.studies = {}
+        for name, entry in entries.items():
+            for state in [None, *entry.value.get("states", {})]:
+                sheets = collect(catalog, entry, state, entries=entries)
+                if sheets:
+                    self.studies[name, state] = sheets
+                    if state:
+                        self.entries[name][state]["character_sheets"] = sheets
         for key, scene in script.scenes.items():
             self.scenes[key] = self._context(scene, base)
 
@@ -107,7 +119,9 @@ class Bible:
         return refs
 
     def _entry(self, entry: Field):
-        entry.fields(("id", "kind", "description"), ("character", "references", "states"))
+        entry.fields(
+            ("id", "kind", "description"), ("character", "references", "states", "character_sheets")
+        )
         name = entry["id"].text()
         kind = entry["kind"].text()
         if kind not in KINDS:
@@ -130,10 +144,10 @@ class Bible:
         if "states" in entry.value:
             for key in _keys(entry["states"]):
                 state = entry["states"][key]
-                state.fields(optional=(*DETAILS, "references"))
+                state.fields(optional=(*DETAILS, "references", "character_sheets"))
                 details = {k: state[k].text() for k in DETAILS if k in state.value}
                 references = self._references(state)
-                if not details and not references:
+                if not details and not references and not state.value.get("character_sheets"):
                     state.fail("A state needs details or references.")
                 states[key] = {
                     **info,
