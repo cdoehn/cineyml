@@ -59,7 +59,7 @@ def _inputs(catalog, run):
     return values
 
 
-def _store(catalog, run, order, output, adapter):
+def _store(catalog, run, order, output, adapter, index):
     if not identifier(output.key):
         raise ProjectError("Invalid result ID.")
     # Die Zuordnung übersteht einen Abbruch zwischen Manifest und Laufdatei.
@@ -78,8 +78,14 @@ def _store(catalog, run, order, output, adapter):
         with NamedTemporaryFile(dir=catalog.project.media, suffix=".tmp") as work:
             work.write(content)
             work.flush()
+            from ..provenance import capture
+
             catalog.add(
-                run["target_asset"], Path(work.name), run_id=run["id"], candidate_id=candidate_id
+                run["target_asset"],
+                Path(work.name),
+                run_id=run["id"],
+                candidate_id=candidate_id,
+                generation=capture(run, index) if catalog.project.portable else None,
             )
     return candidate_id, catalog.candidates[candidate_id].record.value["sha256"]
 
@@ -309,8 +315,9 @@ class Engine:
             if output.key in seen:
                 continue
             seen.add(output.key)
+            slot = index + sum(len(item["results"]) for item in run["orders"][:-1])
             try:
-                cid, digest = _store(catalog, run, order, output, adapter)
+                cid, digest = _store(catalog, run, order, output, adapter, slot)
             except ProjectError, OSError:
                 message = (
                     f"Result {index + 1} could not be fully downloaded, verified or registered."
@@ -321,7 +328,11 @@ class Engine:
                 if cid not in run["candidates"]:
                     run["candidates"].append(cid)
                     order["results"].append(cid)
-                    run["results"].append({"candidate": cid, "sha256": digest})
+                    result = {"candidate": cid, "sha256": digest}
+                    if catalog.project.portable:
+                        # Keep the original output position even if another download failed.
+                        result["result_index"] = slot
+                    run["results"].append(result)
             self.ledger.save(run)
         order["state"] = "completed"
         order["completed_at"] = _now()

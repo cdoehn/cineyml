@@ -1157,7 +1157,12 @@ os.execv(sys.executable,[sys.executable,*argv[1:]])
         save("alt.yml", dict(timeline=[]))
         script = read("screenplay.yml")
         script["characters"] = [dict(id="pilot", name="Aster")]
-        script["screenplay"] = {"title": "Test <script>x()</script>", "logline": "First contact"}
+        script["screenplay"] = {
+            "title": "Test <script>x()</script>",
+            "logline": "First contact",
+            "references": [dict(kind="audio", media=mid) for mid in ("long", "short")]
+            + [dict(kind="file", media="appendix"), dict(kind="video", media="take")],
+        }
         script["scenes"][0].update(
             content=[dict(type="dialogue", character="pilot", id="greeting", text="Who is there?")]
         )
@@ -1208,11 +1213,11 @@ os.execv(sys.executable,[sys.executable,*argv[1:]])
             "Who is there?",
             "frame 3",
             "&lt;script&gt;",
-            "<details><summary>Other versions (1)</summary>",
+            "Referenced · take",
         ):
             self.assertIn(t, page)
         self.assertGreaterEqual(page.count(">View versions</a>"), 2)
-        self.assertRegex(page, r"Other versions \(1\)</summary>.*?data:image/jpeg")
+        self.assertNotIn("Other versions", page)
         for bad in [
             "<video",
             "data:video",

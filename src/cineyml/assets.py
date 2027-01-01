@@ -164,7 +164,9 @@ class Catalog:
     def __init__(self, project: Project):
         self.project = project
         self.manifest = project.document(project.file("assets"))
-        self.manifest.fields(("assets",), ("media",) if project.portable else ())
+        self.manifest.fields(
+            ("assets",), ("media", "media_notes", "media_origins") if project.portable else ()
+        )
         if project.portable:
             from .storage.objects import validate
 
@@ -200,6 +202,11 @@ class Catalog:
                     decision["actor"].text()
                     _timestamp(decision[when])
                     self.get_candidate(name, decision["candidate"])
+
+        if project.portable:
+            from .media_notes import validate as validate_notes
+
+            validate_notes(self)
 
     def registered(self, path: Path):
         if path in self.paths:
@@ -247,7 +254,7 @@ class Catalog:
         self._save()
         return candidate.id
 
-    def add_stored(self, name, mid, data, media, identifier=None, run_id=None):
+    def add_stored(self, name, mid, data, media, identifier=None, run_id=None, generation=None):
         """Attach a verified SSH receipt without downloading another copy."""
         project = self.project
         asset = self.get_asset(name)
@@ -272,6 +279,11 @@ class Catalog:
         )
         if run_id:
             record["run"] = run_id
+        if generation is not None:
+            from .provenance import validate_origins
+
+            self.manifest.value.setdefault("media_origins", {})[mid] = generation
+            validate_origins(self)
         asset.value["candidates"].append(record)
         self._save()
         self.candidates[identifier] = _candidate(project, asset, Field(record, self.manifest.file))
@@ -286,6 +298,7 @@ class Catalog:
         candidate_id=None,
         media_id=None,
         placement=None,
+        generation=None,
     ):
         asset = self.get_asset(name)
         kind = asset["kind"].text()
@@ -306,7 +319,7 @@ class Catalog:
             if mid in project.dictionary and project.dictionary[mid]["sha256"] != data["sha256"]:
                 raise ProjectError("Media ID already bound.")
             Registry(project).send(source, data, **(placement or {}))
-            return self.add_stored(name, mid, data, media, identifier, run_id)
+            return self.add_stored(name, mid, data, media, identifier, run_id, generation)
         reuse = (
             run_id is None
             and source.is_relative_to(project.media)

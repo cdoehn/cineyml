@@ -2,8 +2,8 @@
 <html lang="de-DE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lXp3AggMl4mRsmn+5beH6PJ2H7Wtv4GegRMHV3uqRhk='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="generator" content="SpecRoad 1.2.1 · CineYML">
-<meta name="specroad-model-sha256" content="ffb72494a6e176505d0366375f9b14122b0e0d8ef22f2259ccd5700223422206">
-<title>CineYML 1.0 bis 3.2 – Implementierungsplan · Entwurf</title><style>:root{
+<meta name="specroad-model-sha256" content="2c91d75d0ade4d4a10639191ff344864a20818769c5063b2e96059d929d783e6">
+<title>CineYML 1.0 bis 3.3 – Implementierungsplan · Entwurf</title><style>:root{
   --paper:#fdfdfb;--ink:#172a2c;--text:#2c4144;--sub:#576c6d;--rule:#d8e2df;--sea:#00695e;--pale:#e5f3ed;--aqua:#9de4cf;--orange:#ac5216;
   --mono:"JetBrains Mono","Cascadia Mono",ui-monospace,monospace;--bar:4rem;--width:77rem;
   font:100%/1.6 "Lato","Segoe UI",system-ui,sans-serif;color:var(--text);background:var(--paper);
@@ -204,17 +204,17 @@ nav a{padding:.68rem}
 <header><div class="bar"><a class="brand" href="#anfang">CineYML <span>Implementierungsplan</span></a>
 <a class="spec" href="CineYML.html">Zur Spezifikation ↗</a></div></header>
 <div class="layout"><aside><details id="menue" open>
-<summary data-count="11 Versionen">Inhalt</summary>
-<nav aria-label="Produktversionen"><a href="#p-1-0"><span>1.0</span>Animatic und lokaler Filmschnitt</a><a href="#p-1-1"><span>1.1</span>Medien erzeugen und Kosten kontrollieren</a><a href="#p-1-2"><span>1.2</span>Regie und Vorproduktion</a><a href="#p-1-3"><span>1.3</span>Schnittfassungen und Abnahme</a><a href="#p-2-0"><span>2.0</span>Mehrspurmontage und Tonmischung</a><a href="#p-2-1"><span>2.1</span>Bildgestaltung, Tempo und Sprachen</a><a href="#p-2-2"><span>2.2</span>Lange Filme berechnen und fortsetzen</a><a href="#p-2-3"><span>2.3</span>Master und Schnittübergabe</a><a href="#p-3-0"><span>3.0</span>Portable Medien und Postproduktion</a><a href="#p-3-1"><span>3.1</span>Perspektivische Bildbewegung</a><a href="#p-3-2"><span>3.2</span>Charakterstudien, Ausgabeformate und Bildvergleich</a>
+<summary data-count="12 Versionen">Inhalt</summary>
+<nav aria-label="Produktversionen"><a href="#p-1-0"><span>1.0</span>Animatic und lokaler Filmschnitt</a><a href="#p-1-1"><span>1.1</span>Medien erzeugen und Kosten kontrollieren</a><a href="#p-1-2"><span>1.2</span>Regie und Vorproduktion</a><a href="#p-1-3"><span>1.3</span>Schnittfassungen und Abnahme</a><a href="#p-2-0"><span>2.0</span>Mehrspurmontage und Tonmischung</a><a href="#p-2-1"><span>2.1</span>Bildgestaltung, Tempo und Sprachen</a><a href="#p-2-2"><span>2.2</span>Lange Filme berechnen und fortsetzen</a><a href="#p-2-3"><span>2.3</span>Master und Schnittübergabe</a><a href="#p-3-0"><span>3.0</span>Portable Medien und Postproduktion</a><a href="#p-3-1"><span>3.1</span>Perspektivische Bildbewegung</a><a href="#p-3-2"><span>3.2</span>Charakterstudien, Ausgabeformate und Bildvergleich</a><a href="#p-3-3"><span>3.3</span>Mediennotizen, Herkunft und Lesefassung</a>
 <a class="statuslink" href="#stand"><span>↳</span>Planstand</a></nav></details></aside>
 <main id="plan"><div class="intro">
-<div class="eyebrow">CineYML · 1.0 bis 3.2 <span class="badge">Entwurf</span></div>
+<div class="eyebrow">CineYML · 1.0 bis 3.3 <span class="badge">Entwurf</span></div>
 <h1>Implementierungsplan</h1>
 <p>Zuerst entsteht ein lokal nutzbarer Filmschnitt. Die Bahnhofsszene begleitet die Entwicklung vom leeren Projekt über das Storyboard bis zur fertigen MP4. Spätere Versionen verwenden denselben Film als Vergleich und erweitern ihn bis zur Übergabe an die Postproduktion.</p>
-<div class="totals"><span><b>96</b> Schritte</span><span><b>4</b> davon optional</span>
-<span><b>201</b> Anforderungen</span><span><b>97</b> Prüffälle</span></div>
-<div class="meter"><progress value="92" max="92" aria-label="Fortschritt"></progress>
-92 von 92 regulären Schritten erledigt</div></div>
+<div class="totals"><span><b>101</b> Schritte</span><span><b>4</b> davon optional</span>
+<span><b>206</b> Anforderungen</span><span><b>102</b> Prüffälle</span></div>
+<div class="meter"><progress value="97" max="97" aria-label="Fortschritt"></progress>
+97 von 97 regulären Schritten erledigt</div></div>
 <div id="weg"><h2>Zwischenstände für 1.0</h2>
 <ol><li><a href="#p-1-0-04" title="Medien auch vor dem ersten Git-Commit ausschließen">1.0-04</a> <span>Ein neues Filmprojekt lässt sich anlegen, prüfen und ohne Medien versionieren.</span></li><li><a href="#p-1-0-09" title="Auswahl, Freigabe und Integrität absichern">1.0-09</a> <span>Das Team kann Material importieren, sichten und mit nachvollziehbaren Entscheidungen freigeben.</span></li><li><a href="#p-1-0-10" title="Das Storyboard mit den wirksamen Quellen anzeigen">1.0-10</a> <span>Der Schnitt ist als Text prüfbar, auch bevor alle Bilder fertig sind.</span></li><li><a href="#p-1-0-12" title="Den ersten lokalen Film sicher als MP4 ausgeben">1.0-12</a> <span>Erste abspielbare MP4 aus lokalen Quellen mit harten Schnitten und stiller Tonspur.</span></li><li><a href="#p-1-0-15" title="Die Bahnhofsszene als Animatic und Film ausgeben">1.0-15</a> <span>Der erste vollständige Animatic kann mit extern erstellten Bildern über Codex oder von Hand geschnitten werden.</span></li><li><a href="#p-1-0-17" title="Den ersten Film offline abnehmen">1.0-17</a> <span>Abnahme 1.0</span></li></ol>
 <details class="example"><summary>Arbeitsweise und Abnahme</summary>
@@ -1130,11 +1130,60 @@ nav a{padding:.68rem}
         <p class="modules">Vorgesehene Bereiche · <code>review · output.review · help</code></p>
         <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-23-08" title="Bilder offline vergleichen und weitergeben">CY-23.08</a></div>
         <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-97" title="Bilder offline vergleichen und weitergeben prüfen">AK-97</a></div>
+        </article><a class="toplink" href="#anfang">Zur Übersicht ↑</a></section><section id="p-3-3"><div class="opening">
+        <h2><span>3.3</span>Mediennotizen, Herkunft und Lesefassung</h2><p>Die fünf Aufgaben zu GitHub #17 in Reihenfolge bearbeiten. Auf Blade mit synthetischen Testquellen prüfen und nach grüner CI auf dev denselben Stand auf main prüfen. Anschließend die Pakete und die signierte Ubuntu-Ausgabe prüfen.</p>
+        <p class="goal"><strong>Versionsziel</strong> AK-98 bis AK-102, bisherige Regressionen, strikte Prüfung mit SpecRoad 1.2.1, installierte englische Hilfe, README und beide Lesefassungen abgleichen.</p>
+        <p class="modules">5 von 5 regulären Schritten erledigt · 0 optional</p></div>
+        <article class="entry must" id="p-3-3-01" data-terms="Beobachtungen genau im Original verorten Beobachtungen genau im Original verorten prüfen">
+        <div class="entryline"><a href="#p-3-3-01">3.3-01</a>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
+        <h3>Beobachtungen genau im Original verorten</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-3-2-08" title="Bilder offline vergleichen und weitergeben">3.2-08</a></div>
+        <p>Notizen an tragbare Medienkennungen binden. Zeitbasis, Geltungsbereich und Querverweise vor dem Schreiben prüfen.</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Bildfehler, positive Notiz, gesamte Tonspur und zwei Klicks zwischen Bildern am selben Video vor dem Schnitt anlegen. Zweimal verwenden, kürzen und Auswahl wechseln. Positionen und Kennungen bleiben erhalten. Stumme Quelle, Grenzen, Dokument, Alias und Verweiszyklus prüfen.</li></ul></div><p class="note">GitHub #17 · W umfasst den genannten Nutzpfad. R behandelt die aufgeführten Grenzen und Fehler. C wiederholt beide Prüfungen samt Regressionen.</p><p class="note">src/cineyml/media_notes.py und src/cineyml/assets.py · tests/test_media_notes.py prüft Quellbilder, Tonmarken, halboffene Bereiche, ungültige Zuordnungen und unabhängige Notizen trotz gleicher Bytes.</p>
+        <p class="modules">Vorgesehene Bereiche · <code>media_notes · project.loader · storage.objects</code></p>
+        <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-24-01" title="Beobachtungen genau im Original verorten">CY-24.01</a></div>
+        <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-98" title="Beobachtungen genau im Original verorten prüfen">AK-98</a></div>
+        </article><article class="entry must" id="p-3-3-02" data-terms="Notizen offline verwalten und finden Notizen offline verwalten und finden prüfen">
+        <div class="entryline"><a href="#p-3-3-02">3.3-02</a>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
+        <h3>Notizen offline verwalten und finden</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-3-3-01" title="Beobachtungen genau im Original verorten">3.3-01</a></div>
+        <p>Offline lesen, filtern und bearbeiten. Probelauf und Fehlbedienung mit der installierten CLI prüfen.</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Notizen per CLI aus Datei und Standardeingabe einspielen. Suche, Statuswechsel, Rückverweise und Entfernen prüfen. Bei Probelauf und ungültiger Änderung bleibt der Bestand bytegleich. Ohne Medienserver lesbar.</li></ul></div><p class="note">GitHub #17 · W umfasst den genannten Nutzpfad. R behandelt die aufgeführten Grenzen und Fehler. C wiederholt beide Prüfungen samt Regressionen.</p><p class="note">src/cineyml/media_cli.py und src/cineyml/storage/cli.py · tests/test_media_notes.py prüft Änderungen, Probeläufe, Filter, Querverweise und Rückwärtssuche ohne Medienabruf.</p>
+        <p class="modules">Vorgesehene Bereiche · <code>media_cli · storage.cli · help</code></p>
+        <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-24-02" title="Notizen offline verwalten und finden">CY-24.02</a></div>
+        <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-99" title="Notizen offline verwalten und finden prüfen">AK-99</a></div>
+        </article><article class="entry must" id="p-3-3-03" data-terms="Tatsächliche Erzeugung je Ergebnis dokumentieren Tatsächliche Erzeugung je Ergebnis dokumentieren prüfen">
+        <div class="entryline"><a href="#p-3-3-03">3.3-03</a>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
+        <h3>Tatsächliche Erzeugung je Ergebnis dokumentieren</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-3-3-02" title="Notizen offline verwalten und finden">3.3-02</a></div>
+        <p>Tatsächliche Eingaben bei der Erzeugung festhalten. Externe Aufnahmen nachtragen und unveränderte Eingaben wiederverwenden.</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Verwaltete und manuelle Herkunft mit mehreren Eingaben prüfen. Auswahl, aktive Blattrevision und Prompt nachträglich ändern. Alte Eingaben bleiben eindeutig und als Entwurf abrufbar. Mehrere Ergebnisse, unvollständige Angaben, gesperrte Daten und fehlende Quellen prüfen.</li></ul></div><p class="note">GitHub #17 · W umfasst den genannten Nutzpfad. R behandelt die aufgeführten Grenzen und Fehler. C wiederholt beide Prüfungen samt Regressionen.</p><p class="note">src/cineyml/provenance.py, src/cineyml/generation/engine.py und src/cineyml/generation/model.py · tests/test_media_notes.py prüft die Sicherung zweier Ergebnisse, die Rekonstruktion aus dem Lauf, spätere Änderungen und die Trennung von Vorschlag und Eingabe.</p>
+        <p class="modules">Vorgesehene Bereiche · <code>provenance · generation.engine · generation.ledger</code></p>
+        <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-24-03" title="Tatsächliche Erzeugung je Ergebnis dokumentieren">CY-24.03</a></div>
+        <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-100" title="Tatsächliche Erzeugung je Ergebnis dokumentieren prüfen">AK-100</a></div>
+        </article><article class="entry must" id="p-3-3-04" data-terms="Lesefassung auf verwendete Quellen begrenzen Lesefassung auf verwendete Quellen begrenzen prüfen">
+        <div class="entryline"><a href="#p-3-3-04">3.3-04</a>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
+        <h3>Lesefassung auf verwendete Quellen begrenzen</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-3-3-03" title="Tatsächliche Erzeugung je Ergebnis dokumentieren">3.3-03</a></div>
+        <p>Sichtbare Medien vor der ersten Vorschau bestimmen. Verweise, Ausschnitte, Zeitmarken und Medienzahlen je Fassung prüfen.</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Auswahl, verwendete Freigabe, ältere referenzierte Aufnahme und hundert ungenutzte Kandidaten vergleichen. Keine Abrufe oder versteckten Daten für ausgeschlossene Medien. Gleiche Inhalte, verschiedene Frames, fehlende Vorschau, direkte und indirekte Eingaben, zyklische Notizen, Einzel- und Gesamtschnitt mit und ohne Ton prüfen.</li></ul></div><p class="note">GitHub #17 · W umfasst den genannten Nutzpfad. R behandelt die aufgeführten Grenzen und Fehler. C wiederholt beide Prüfungen samt Regressionen.</p><p class="note">src/cineyml/output/concept_scope.py, src/cineyml/output/concept.py und src/cineyml/output/studies.py · tests/test_media_notes.py prüft die identische Größe und den identischen Inhalt trotz hundert ungenutzter Kandidaten. tests/test_portable.py und tests/test_studies.py prüfen die Medienvorschauen und die verwendeten Studien.</p>
+        <p class="modules">Vorgesehene Bereiche · <code>output.concept · output.studies</code></p>
+        <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-24-04" title="Lesefassung auf verwendete Quellen begrenzen">CY-24.04</a></div>
+        <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-101" title="Lesefassung auf verwendete Quellen begrenzen prüfen">AK-101</a></div>
+        </article><article class="entry must" id="p-3-3-05" data-terms="Notizen und Herkunft mit dem Film erhalten Notizen und Herkunft mit dem Film erhalten prüfen">
+        <div class="entryline"><a href="#p-3-3-05">3.3-05</a>
+        <span class="force">Arbeitsschritt</span><span class="status">Erledigt</span></div>
+        <h3>Notizen und Herkunft mit dem Film erhalten</h3><div class="trace"><span>Voraussetzungen</span> <a href="#p-3-3-04" title="Lesefassung auf verwendete Quellen begrenzen">3.3-04</a></div>
+        <p>Alle Dateien mit Notizen und Belegen wiederherstellen. Hilfe, Beispiele, beide Lesefassungen und vollständige Regressionen auf Blade prüfen.</p>
+        <div class="checks"><strong>Prüfung</strong><ul><li>Paket erstellen, prüfen und wieder einlesen. Alle Medien, Notizen und Eingaben einschließlich ausgeschlossener Varianten vergleichen. Installierte CLI außerhalb des Quellbaums, Hilfe und Beispiele sowie frühere Projekte und beide Lesefassungen prüfen.</li></ul></div><p class="note">GitHub #17 · W umfasst den genannten Nutzpfad. R behandelt die aufgeführten Grenzen und Fehler. C wiederholt beide Prüfungen samt Regressionen.</p><p class="note">src/cineyml/help.py und README.md · tests/test_help_pages.py prüft englische Beispiele und Optionen. tests/test_media_notes.py vergleicht die Notizen und Verweise vor und nach dem Paketimport. Die Browserprobe umfasst alle drei Lesemodi in zwei Fensterbreiten.</p>
+        <p class="modules">Vorgesehene Bereiche · <code>storage.package · help · README</code></p>
+        <div class="trace"><span>Anforderungen</span> <a href="CineYML.html#cy-24-05" title="Notizen und Herkunft mit dem Film erhalten">CY-24.05</a></div>
+        <div class="trace"><span>Prüffälle</span> <a href="CineYML.html#ak-102" title="Notizen und Herkunft mit dem Film erhalten prüfen">AK-102</a></div>
         </article><a class="toplink" href="#anfang">Zur Übersicht ↑</a></section>
 <footer id="stand"><h2>Planstand</h2>
 <p>Der Fortschritt stammt aus dem SpecRoad-Projekt. Die Kennungen öffnen die zugehörigen Regeln und Prüffälle in der <a href="CineYML.html">Produktspezifikation</a>.</p>
 <dl><dt>Quelle · SpecRoad 1.2.1</dt><dd>spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md</dd>
-<dt>Plan · SHA-256</dt><dd>ac1e1d65875a3b802248ca28a6a4b5c6bb298b5028e3742876f48658103770d8</dd><dt>Modell · SHA-256</dt><dd>ffb72494a6e176505d0366375f9b14122b0e0d8ef22f2259ccd5700223422206</dd></dl>
+<dt>Plan · SHA-256</dt><dd>1e32ee9f9bfb9ba53bc11949094b5d7034c4b98c8f9562395418d0956bfd5243</dd><dt>Modell · SHA-256</dt><dd>2c91d75d0ade4d4a10639191ff344864a20818769c5063b2e96059d929d783e6</dd></dl>
 <a class="toplink" href="#anfang">Zur Übersicht ↑</a></footer>
 </main></div><script>(() => {
   const menu = document.getElementById('menue');

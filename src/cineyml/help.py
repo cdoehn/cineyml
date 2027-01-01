@@ -78,10 +78,12 @@ NOTES = {
     "inspect homography": "Coordinates are normalized to the canvas. The matrix maps source to destination before screen overlays. Use a static corners or pose mapping, or animate one form using local keyframes. The project stays unchanged.",
     "edit get": "Use edit get shot ID --json to read motion, shake and homography. Use inspect homography --shot ID --frame N to evaluate the projected corners.",
     "edit set": "Omitted fields stay intact. Lists are replaced in full. Use null to remove a field. For perspective, pipe a YAML homography mapping with corners, pose or keyframes into edit set shot ID --file - --dry-run. Omit --dry-run to save.",
-    "concept": "All working cuts and all screenplay scenes are included by default. Only still images and short, manually played audio excerpts are embedded. Alternative candidates can be expanded. This file contains private material.",
+    "concept": "All working cuts and all screenplay scenes are included by default. Only still images and short, manually played audio excerpts are embedded. Use --cut to restrict the edit. Only current selections, used sources and explicit references carry previews and source notes. The private HTML includes prompts. Keep a project package for all alternatives.",
     "init": "Register at least one writable target first with server setup HOST. This creates a format 2.0 project with its own Git repository.",
     "server": "Set up passwordless OpenSSH and verify the host key first. Connection details stay in the private user configuration. Use localhost for a library on this machine.",
     "volume": "Use --mount for removable disks. The registered directory identity is checked before access. Allow room for staging and a reserve.",
+    "media note": "Source positions belong to the original. Add a YAML mapping with text, optional scope (whole, picture, audio) and one of frame, frames, timestamp, timestamps or range. Frames start at zero. Times are seconds. Ranges exclude the end. Use references for purposeful links and origin: true for an attached generation record. JSON reads work offline. Changes update only the assets manifest.",
+    "media origin": "Use --file with a YAML mapping of known fields such as prompt, negative_text, effective_text, provider, model, settings and ordered inputs with media IDs. Omit unknown values, secrets, URLs and paths. Alternatively recover the exact result with --run. Recorded history is protected. A draft prints editable JSON. No job is submitted.",
     "media": "Media IDs name immutable originals. Imports verify SHA-256. Export writes an independent copy. Use --dry-run before bulk transfers.",
     "package": "Source archives contain the project's private footage and documents in clear text. Keep them outside the project. Verify an archive before transferring it.",
     "migrate": "Back up the film first. Inspect --dry-run before --apply. Keep the private migration journal and the original files until recovery is complete.",
@@ -247,9 +249,11 @@ def page(parser, *, stream=None):
         first, *rest = wrap(meaning, width - 3)
         lines.append(paint("literal", f"{code}  ") + first)
         lines.extend("   " + line for line in rest)
-    if key in NOTES or group in NOTES:
-        section("Notes")
-        paragraph(NOTES[key] if key in NOTES else NOTES[group])
+    for prefix in (key, key.rpartition(" ")[0], group):
+        if prefix in NOTES:
+            section("Notes")
+            paragraph(NOTES[prefix])
+            break
     section("Examples")
     # Beispiele bleiben auch auf schmalen Terminals als eine Zeile kopierbar.
     if subs:

@@ -294,6 +294,8 @@ class Production:
             prompt.pop("references", None)
             prompt["prompt_id"] = prompt.pop("id")
             request["prompt_snapshot"] = prompt
+            if self.project.portable and prompt.get("subjects"):
+                request["original_prompt"] = prompt["text"]
         if op == "speech.generate":
             content = data.get("content", {})
             alias = data.get("voice")

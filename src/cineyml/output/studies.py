@@ -19,7 +19,7 @@ STYLE = """<style>.study{break-before:page;padding:1rem;margin:auto;max-width:85
 .study .panels{display:grid;grid-template-columns:1fr 1fr}.study input:checked+img{min-width:0}}</style>"""
 
 
-def render(project, sheet):
+def render(project, sheet, *, preview=None):
     title = " · ".join(
         str(x)
         for x in [
@@ -45,6 +45,14 @@ def render(project, sheet):
                     and row.get("requires_crop")
                 ):
                     raise ProjectError("Add a panel rect to isolate this composite view.")
+                if preview:
+                    html += preview(
+                        src["media"],
+                        rect=v.get("rect"),
+                        study=True,
+                        label=key + " · " + src["media"],
+                    )
+                    continue
                 try:
                     b64 = extract(cached(project, src["media"]), rect=v.get("rect"), study=True)
                     image = f'<label><input type="checkbox" aria-label="Zoom {escape(key)}"><img alt="{escape(key)}" src="data:image/jpeg;base64,{b64}"></label>'

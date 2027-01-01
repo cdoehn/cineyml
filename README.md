@@ -1,6 +1,6 @@
 # ![CineYML](docs/branding/cineyml-lichtband.jpg)
 
-[![Version 3.2.0](https://img.shields.io/badge/Release-3.2.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v3.2.0)
+[![Version 3.3.0](https://img.shields.io/badge/Release-3.3.0-176253)](https://github.com/cdoehn/cineyml/releases/tag/v3.3.0)
 [![Checks on main](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=main&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Amain)
 [![Checks on dev](https://github.com/cdoehn/cineyml/actions/workflows/development.yml/badge.svg?branch=dev&event=push)](https://github.com/cdoehn/cineyml/actions/workflows/development.yml?query=branch%3Adev)
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](pyproject.toml)
@@ -12,7 +12,7 @@
 
 Tell your agent, “Move the close-up before the wide shot and keep the original audio.” The agent edits the YAML project and runs the CLI. CineYML checks the cut and renders it locally with FFmpeg. Use another agent or edit and run everything yourself. CineYML never starts an agent or calls ChatGPT image generation.
 
-**New in 3.2.0** · [Frame a single edit for landscape and portrait](#one-edit-in-several-formats), [compare actual rendered frames](#review-the-rendered-film), [manage character sheets](#character-sheets) and [reuse verified media measurements](#repeat-media-analysis). Format 2.0 stays compatible. Existing [perspective transforms](#perspective-for-stills-and-video) run on the chosen canvas.
+**New in 3.3.0** · [Annotate original media](#source-notes-and-generation-records), [recover a take’s prompt and inputs](#recover-the-inputs-behind-a-take) and [export a smaller reading copy](#read-the-film-offline). The new metadata is optional in format 2.0.
 
 Store media by content on SSH servers, restore complete source archives, use account-independent film subjects with Kling Elements, animate Blender, POV-Ray and Csound with shared keyframes, compare picture and sound events, and control effects, checks and preview encoding. See [every command and subcommand](#all-commands-at-a-glance).
 
@@ -57,7 +57,7 @@ The supported environment is Ubuntu 26.04 LTS with its Python 3.14.x and FFmpeg 
 ```bash
 sudo apt update
 sudo apt install openssh-client git python3.14-venv ffmpeg
-git clone --branch v3.2.0 --depth 1 https://github.com/cdoehn/cineyml.git
+git clone --branch v3.3.0 --depth 1 https://github.com/cdoehn/cineyml.git
 cd cineyml
 /usr/bin/python3.14 -m venv .venv
 source .venv/bin/activate
@@ -66,15 +66,15 @@ cineyml --version
 cineyml doctor
 ```
 
-In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v3.2.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
+In a new shell, reactivate the environment with `source .venv/bin/activate` from the repository root. To install just the CLI, download the wheel and `SHA256SUMS` from the [release](https://github.com/cdoehn/cineyml/releases/tag/v3.3.0) into an empty folder. With a Python 3.14 environment active, verify and install it.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
-python -m pip install ./cineyml-3.2.0-py3-none-any.whl
+python -m pip install ./cineyml-3.3.0-py3-none-any.whl
 cineyml doctor --json
 ```
 
-The source distribution `cineyml-3.2.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
+The source distribution `cineyml-3.3.0.tar.gz` also includes recipes, tests and the SpecRoad project. The Python package depends on `ruamel.yaml`. Once installed, the editor works offline. Optional media generation has separate dependencies.
 
 ## Your first media library
 
@@ -161,6 +161,81 @@ The archive contains unencrypted source material. Review its inventory before sh
 
 See [Film subjects and Kling Elements](#film-subjects-and-kling-elements) to reuse a character or setting across shots and keep account IDs private.
 
+## Source notes and generation records
+
+A click at 1.235 seconds belongs to the original recording. A cut comment belongs to an occurrence in the edit. Use `media note` for the first and [review the rendered film](#review-the-rendered-film) for the second. Source notes follow the media ID through trims, repeated uses and new approvals. Even two IDs with identical bytes have separate notes.
+
+In a format 2.0 project, these commands read and write the Git-tracked asset manifest (normally `assets/manifest.yml`). The optional maps `media_notes` and `media_origins` are keyed by media ID. Your media servers keep the original bytes. You can edit the text offline. Existing projects need no conversion. Run the following in a project with an imported video called `arrival`, at least four seconds long with sound, and an image called `wardrobe`.
+
+```bash
+cineyml media note add arrival click --file - <<'YAML'
+text: Check the two clicks in the original soundtrack.
+scope: audio
+timestamps: [1.235, 3.712]
+category: sound
+priority: high
+tags: [cleanup]
+YAML
+cineyml media note add arrival strap --file - <<'YAML'
+text: Keep the bag on this shoulder.
+scope: picture
+frame: 2
+references:
+  - {kind: image, media: wardrobe, purpose: Match the bag position}
+YAML
+cineyml media note list --media arrival --frame 2
+cineyml media note search --scope audio --time 1.235 --status open --tag cleanup --text click --json
+cineyml media note show arrival strap --json
+cineyml media note backlinks wardrobe
+echo 'author: Editor' | cineyml media note update arrival click --file -
+cineyml media note resolve arrival click
+cineyml media note reopen arrival click
+cineyml media note remove arrival strap --dry-run
+```
+
+Choose a unique note ID per source. Only `text` is required in the mapping. Scope defaults to `whole`. A `picture` note needs an image or video. An `audio` note can cover a recording or a video's soundtrack. Omit the position to cover the full source, including arbitrary files. Use at most one position field.
+
+| Position | Meaning on the original |
+|---|---|
+| `frame: 2` or `frames: [2, 8]` | Zero-based video frames |
+| `timestamp: 1.235` or `timestamps: [1.235, 3.712]` | Source seconds, independent of the edit frame rate |
+| `range: {start: 1.2, end: 2.5}` | Seconds, including the start and excluding the end |
+| `range: {unit: frames, start: 2, end: 8}` | Source frames 2 through 7 |
+
+Updates preserve unspecified fields. A new position replaces the previous position. Set an optional field to YAML `null` to clear it. Use [references](#reference-material-across-story-levels) to compare sources. Give each a purpose. `backlinks` follows a single hop. `list`, `search` and `backlinks` combine filters, including `--category` and `--priority`. Position queries include full-source notes on eligible timed media. Choose `--time` or `--frame` per query. Status defaults to `open`.
+
+### Recover the inputs behind a take
+
+CineYML records each managed result separately, with its zero-based result index, original prompt, negative prompt, effective text when known, model, settings and ordered inputs. Changing the live prompt or approval later leaves this snapshot intact. Keep review links and proposed references separate from actual inputs.
+
+For an external result, save known fields in a project file such as `origin.yml`. Use `inputs: []` for a known empty list. Omit unknown fields. Each input can carry a role or purpose, a frame or timecode, start and end seconds, a normalized crop (`rect: [x, y, width, height]`), a sheet, a revision and a view. CineYML fills known checksums from the dictionary. Avoid secrets, URLs and machine paths.
+
+```yaml
+provider: local-studio
+model: sky
+version: "1"
+prompt: The traveller enters the station in the rain.
+negative_text: Crowds
+settings: {seed: 47, width: 1920, height: 1080}
+inputs:
+  - {media: wardrobe, role: reference_image, purpose: Bag and coat}
+```
+
+```bash
+cineyml media origin attach arrival --file origin.yml --dry-run
+cineyml media origin attach arrival --file origin.yml
+echo 'origin: true' | cineyml media note update arrival strap --file -
+cineyml media origin show arrival --json
+cineyml media origin inputs arrival --json
+cineyml media origin results wardrobe
+cineyml media origin draft arrival --json > new-draft.json
+```
+
+For a past managed job, use `cineyml media origin attach MEDIA --run RUN_ID` in place of `--file`. This checks the saved run against the actual candidate and digest. Only manual records can be replaced with `--replace`. Inspect `partial`, `unknown`, `missing_media` and `unverified_inputs` before reuse. A draft is editable input data without the old run identity. None of these commands submits a generation request or spends credits. Repeating a model request cannot guarantee identical output.
+
+All note and origin commands support `--json`. Add `--dry-run` to preview a write. Use `--file -` for standard input. Duplicate IDs, unknown note targets, invalid source ranges and incompatible scopes fail with exit 1 and leave the manifest unchanged. A missing historical input remains visible as a gap in the record.
+
+
 ## Read the film offline
 
 Export a concept while the film is still in development. The reading copy includes the film idea, acts, sequences, **all screenplay scenes**, action, dialogue and beats. Its edit section lists shots in playback order, with timecodes and durations where available. A scene can have no shot yet. Click a scene still to jump to the edit. The film bible groups people, locations, costumes, vehicles and props with their states. Prompts, assets, production notes and sound references show how the material fits together.
@@ -182,11 +257,13 @@ Choose a reading layout for each export. The three default filenames let you kee
 | `--layout desktop` | `concept-desktop.html` | On wide screens, a section index stays beside the film and related images sit together. The page also fits a narrow window. |
 | `--layout mobile` | `concept-mobile.html` | A single column with large touch targets, including in landscape orientation and on larger screens. |
 
-Copy just the chosen HTML file to your phone and open it in a browser. Layout changes keep the same scenes, links, images, sound excerpts and expandable drafts. They do not reduce file size. Use `--no-audio` for a smaller copy. Override the destination with `--output`. Add `--dry-run --json` to see `layout` and `target` without fetching media or creating a file.
+Copy just the chosen HTML file to your phone and open it in a browser. Layout changes keep the same scenes, links, images, sound excerpts and source notes. Use `--no-audio` for a smaller copy. Override the destination with `--output`. Add `--dry-run --json` to see the layout, target path and counts for `media` and `notes` without fetching media or creating a file.
 
-Open `output/concept.html` in a browser. The single file works offline. Videos appear as stills, including explicit source frames where selected. Audio controls play embedded excerpts on demand. A short source ends at its natural length. Longer recordings stop after five seconds by default. Choose a cap from 1 through 10 seconds with `--audio-seconds`, or omit all audio with `--no-audio`. Use `--cut` to focus the edit on one working cut. The screenplay and library remain project-wide. The default includes every working cut. Existing destinations are protected. Choose a fresh name inside the output folder for a new revision.
+Open `output/concept.html` in a browser. The single file works offline. Videos appear as stills, including explicit source frames where selected. Audio controls play embedded excerpts on demand. A short source ends at its natural length. Longer recordings stop after five seconds by default. Choose a cap from 1 through 10 seconds with `--audio-seconds`, or omit all audio with `--no-audio`. Use `--cut` to focus the edit on one working cut. Shared screenplay and bible references remain in scope. The default includes every working cut. Existing destinations are protected. Choose a fresh name inside the output folder for a new revision.
 
-The approved candidate appears first. If there is no approval, an explicit selection appears as a draft. Follow **View versions** from a shot or an asset reference in the bible, then expand **Other versions** to inspect alternative candidates. Their previews are embedded even while collapsed. Treat the HTML as **private material**. The report lists any unavailable previews. Arbitrary attachments are described by name and type. The export never creates a new generation task, embeds video, publishes a master or changes approvals. The [source archive](#archive-and-restore-a-film) is the separate backup for reproducing a film.
+The reader includes current selections, sources used in the chosen cuts, explicit references and one level of actual generation inputs. If a selected draft differs from the take in the cut, both are labelled. Source notes and original generation details appear with the relevant media. Repeated previews share the same data. An excluded note target appears only as its ID and purpose. Unused alternatives and superseded sheet revisions contribute no hidden previews or notes.
+
+Treat the HTML as **private material**. The report lists any unavailable previews. Arbitrary attachments are described by name and type. The export never creates a new generation task, embeds video, publishes a master or changes approvals. The [source archive](#archive-and-restore-a-film) is the separate backup for reproducing a film.
 
 
 ## Character sheets
@@ -470,7 +547,7 @@ Each row is a separate example. Replace paths and IDs with values from your proj
 | `cineyml volume list studio` | List a server's registered volumes. |
 | `cineyml volume doctor studio/home` | Check volume identity, mount and free space. |
 | `cineyml volume scan studio/home --dry-run` | List remote import files and optionally refresh the private index. |
-| `cineyml media --help` | Import and export original bytes by portable media ID. |
+| `cineyml media --help` | Manage original media, source notes and generation records by ID. |
 | `cineyml media placement --help` | Control private write priority independently from the film. |
 | `cineyml media placement show --json` | Show effective read and write orders. |
 | `cineyml media placement set studio/home` | Prefer writable volumes in order, then use remaining eligible targets. |
@@ -609,6 +686,22 @@ Each row is a separate example. Replace paths and IDs with values from your proj
 | `cineyml cache analysis stats --json` | Show private entry count and bytes. |
 | `cineyml cache analysis clear --media take --dry-run` | Delete analysis entries only. |
 | `cineyml cache analysis prune --max-size 16MiB --dry-run` | Remove oldest entries down to a byte limit. |
+| `cineyml media note --help` | Review original media independently of the cut. Works offline. |
+| `cineyml media note list --media arrival` | List matching source notes. With no filters, show all notes. |
+| `cineyml media note search --text click --scope audio` | Search note text and metadata together. |
+| `cineyml media note backlinks arrival` | Find notes that directly reference the specified medium. |
+| `cineyml media note add arrival click --file note.yml` | Create a note with text. Scope defaults to whole, status to open. |
+| `cineyml media note show arrival click` | Show one note with resolved source links and any attached origin. |
+| `cineyml media note update arrival click --file note.yml` | Patch one note. Use null to clear optional fields. |
+| `cineyml media note resolve arrival click` | Mark the note resolved. Keep its text and links. |
+| `cineyml media note reopen arrival click` | Restore open status. Keep its text and links. |
+| `cineyml media note remove arrival click` | Delete only this note. Originals and generation history stay intact. |
+| `cineyml media origin --help` | Inspect or attach generation inputs. Never submits a job. |
+| `cineyml media origin attach arrival --file origin.yml --dry-run` | Attach a manual record or recover the matching result from a saved run. |
+| `cineyml media origin show arrival --json` | Show the saved prompt, settings, ordered inputs and missing information. |
+| `cineyml media origin inputs arrival --json` | List the recorded source inputs and their current dictionary status. |
+| `cineyml media origin results arrival --json` | Find all results that used this input directly. |
+| `cineyml media origin draft arrival --json` | Print a reusable copy of the input settings without run identity or submission. |
 
 ### Options by command
 
@@ -720,7 +813,7 @@ Use global options before the command. Put each command’s own options after it
 
 **`cineyml check run`** · `--cut` Choose a working cut. Default main. `--shot` Select a shot in the working cut. `--profile` Choose a mastering profile from cineyml.yml. `--delivery` Use a delivery folder relative to the project. `--file` Existing output file relative to the project. `--media` Measure one managed original. `--range` Measure only this half-open interval in seconds. Whole-file checks do not apply. `--scene` Measure a scene in an existing delivery, using its saved edit. `--passage` Select a repeated scene in playback order, starting at 1. `--track` Check a delivered sound track instead of the master. `--group` Check a delivered sound group instead of the master. `--refresh` Recompute selected decode measurements without using cached results. `--dry-run` Preview without publishing changes. `--json` Print stable JSON instead of the terminal summary. `--checks` Choose a named check set. Use none to suppress configured checks. `--only` Run just this quality check. Repeat for more. `--all` Run all quality checks. `--strict` Return an error on failed or unavailable checks. `--advisory` Report findings without failing the operation. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
-**`cineyml concept export`** · `--html` Export a standalone HTML document. This is the default format. `--layout` Choose auto (default, responsive), desktop (side navigation on wide screens) or mobile (one column with touch controls at any width). `--cut` Limit the editing section to one working cut. Default all working cuts. `--output` New HTML file in the output folder. Defaults by layout are concept.html, concept-desktop.html and concept-mobile.html. `--audio-seconds` Maximum seconds per snippet, from 1 to 10. Default 5. `--no-audio` Omit every sound excerpt and retain the written sound notes. `--dry-run` List the scope without loading media or writing a file. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
+**`cineyml concept export`** · `--html` Export a standalone HTML document. This is the default format. `--layout` Choose auto (default, responsive), desktop (side navigation on wide screens) or mobile (one column with touch controls at any width). `--cut` Limit the edit and its media to one cut. Default all cuts. Story references remain shared. `--output` New HTML file in the output folder. Defaults by layout are concept.html, concept-desktop.html and concept-mobile.html. `--audio-seconds` Maximum seconds per snippet, from 1 to 10. Default 5. `--no-audio` Omit every sound excerpt and retain the written sound notes. `--dry-run` List the scope without loading media or writing a file. `--json` Print stable JSON instead of the terminal summary. `--analysis-cache` Reuse verified facts (auto), renew them (refresh) or bypass disk (off). `--cache-stats` Print probe counts to stderr or wrap JSON in result and analysis_cache.
 
 **`cineyml encoding list`** · `--json` Print stable JSON instead of the terminal summary.
 
@@ -853,6 +946,34 @@ Use global options before the command. Put each command’s own options after it
 **`cineyml cache analysis clear`** · `--media` Limit removal to one media digest, including aliases. Default all. `--dry-run` List counts without deleting any entries. `--json` Print stable JSON instead of the terminal summary.
 
 **`cineyml cache analysis prune`** · `--max-size` Target in bytes, KiB, MiB or GiB. `--dry-run` List counts without deleting any entries. `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media note list`** · `--media` Restrict to notes on this source. `--scope` Exact scope (whole, picture or audio). Default all. `--frame` Zero-based source frame. Includes full-source notes. Excludes --time. `--time` Exact source seconds. Includes full-source notes. Excludes --frame. `--category` Exact category. `--status` Filter open or resolved notes. `--priority` Exact priority. `--tag` Match one tag. `--text` Case-insensitive substring in note text. `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media note search`** · `--media` Restrict to notes on this source. `--scope` Exact scope (whole, picture or audio). Default all. `--frame` Zero-based source frame. Includes full-source notes. Excludes --time. `--time` Exact source seconds. Includes full-source notes. Excludes --frame. `--category` Exact category. `--status` Filter open or resolved notes. `--priority` Exact priority. `--tag` Match one tag. `--text` Case-insensitive substring in note text. `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media note backlinks`** · `--media` Restrict to notes on this source. `--scope` Exact scope (whole, picture or audio). Default all. `--frame` Zero-based source frame. Includes full-source notes. Excludes --time. `--time` Exact source seconds. Includes full-source notes. Excludes --frame. `--category` Exact category. `--status` Filter open or resolved notes. `--priority` Exact priority. `--tag` Match one tag. `--text` Case-insensitive substring in note text. `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media note add`** · `--file` Read a UTF-8 YAML mapping from a project file or - for stdin. `--dry-run` Validate and print the proposed change without saving. `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media note show`** · `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media note update`** · `--file` Read a UTF-8 YAML mapping from a project file or - for stdin. `--dry-run` Validate and print the proposed change without saving. `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media note resolve`** · `--dry-run` Validate and print the proposed change without saving. `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media note reopen`** · `--dry-run` Validate and print the proposed change without saving. `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media note remove`** · `--dry-run` Validate and print the proposed change without saving. `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media origin attach`** · `--file` Read a UTF-8 YAML mapping from a project file or - for stdin. `--run` Use an existing project run. Choose exactly one of --run and --file. `--replace` Replace an existing manual record only. `--dry-run` Validate and print the proposed change without saving. `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media origin show`** · `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media origin inputs`** · `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media origin results`** · `--json` Print stable JSON instead of the terminal summary.
+
+**`cineyml media origin draft`** · `--json` Print stable JSON instead of the terminal summary.
 
 ### Project and screenplay
 
@@ -1837,7 +1958,7 @@ ruff check src tests tools example
 python -m unittest discover -s tests -v
 ```
 
-The [native SpecRoad project](spec/specroad.json) is the source of truth. The [specification](spec/generated/CineYML.html) and [implementation plan](spec/generated/CineYML-Implementierungsplan.html) are German offline documents. Open them from the source distribution or download them together from the release. The [plan source](spec/spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md) lists acceptance criteria, dependencies and the implementation milestones through 3.2. See the [SpecRoad guide](spec/README.md) and [contributor instructions](AGENTS.md).
+The [native SpecRoad project](spec/specroad.json) is the source of truth. The [specification](spec/generated/CineYML.html) and [implementation plan](spec/generated/CineYML-Implementierungsplan.html) are German offline documents. Open them from the source distribution or download them together from the release. The [plan source](spec/spec/implementation-plans/SR-IPLAN-5T0GDQNMT2P47DQMRC8V8W6BEH.md) lists acceptance criteria, dependencies and the implementation milestones through 3.3. See the [SpecRoad guide](spec/README.md) and [contributor instructions](AGENTS.md).
 
 ## Free music tools for the command line
 

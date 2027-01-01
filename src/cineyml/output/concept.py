@@ -5,6 +5,7 @@ import hashlib
 import io
 import os
 import wave
+from fractions import Fraction
 from html import escape
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -13,15 +14,16 @@ from ..assets import Catalog
 from ..commands import emit, group, leaf
 from ..cut import arrange
 from ..generation.adapters import protected
-from ..generation.references import bible_entries, expanded
+from ..generation.references import expanded, links
 from ..project.data import Field, ProjectError, sync_directory
 from ..project.loader import open_project
 from ..project.paths import resolve
+from ..provenance import describe
 from ..screenplay import read_screenplay, scene_title
-from ..sources import resolve_clips
 from ..storage.objects import cached
-from ..timecode import code
+from ..timecode import code, frames
 from . import HTML_SUFFIXES
+from .concept_scope import Scope
 from .ffmpeg import _command
 
 STYLE = """
@@ -109,7 +111,10 @@ def register(commands):
                 "or mobile (one column with touch controls at any width).",
                 dict(choices=tuple(HTML_SUFFIXES), default="auto"),
             ),
-            ("--cut ID", "Limit the editing section to one working cut. Default all working cuts."),
+            (
+                "--cut ID",
+                "Limit the edit and its media to one cut. Default all cuts. Story references remain shared.",
+            ),
             (
                 "--output FILE",
                 "New HTML file in the output folder. Defaults by layout are concept.html, "
@@ -238,11 +243,13 @@ def extract(path, *, seconds=0, frame=0, start=0, rect=None, study=False):
 
 
 class Reader:
-    def __init__(self, project, seconds):
+    def __init__(self, project, seconds, cuts, single):
         self.project = project
         self.catalog = Catalog(project)
         self.seconds = seconds
-        self.entries = bible_entries(project)
+        self.scope = Scope(self.catalog, cuts, single=single)
+        self.entries = self.scope.entries
+        self.styles = []
         self.posters = {}
         self.missing = set()
         self.shots = {}
@@ -251,44 +258,60 @@ class Reader:
         self.pictures = {}
         self.images = self.sounds = 0
 
-    def preview(self, mid, *, frame=0, start=0, sound=False, label=None, alternative=False):
+    def preview(self, mid, *, frame=0, start=0, sound=False, label=None, rect=None, study=False):
         if not mid:
             return '<p class="empty">No source selected.</p>'
+        if mid not in self.scope.roles:
+            raise ProjectError("Preview outside the concept scope.")
         item = self.project.dictionary[mid]
         kind = item["kind"]
         sound = sound or kind == "audio"
         caption = text(label or mid)
         if sound and not self.seconds or kind == "file":
             return f"<p>{caption} · {text(kind)}</p>"
-        key = (item["sha256"], sound, frame, start)
-        if key in self.pictures and not alternative:
+        key = (item["sha256"], sound, frame, start, tuple(rect or ()), study)
+        if key in self.pictures:
             return f"<figure>{self.pictures[key]}<figcaption>{caption}</figcaption></figure>"
-        if not alternative and key in self.posters:
+        if key in self.posters:
             return (
                 '<div class="links">' + link(label or mid, "preview", self.posters[key]) + "</div>"
             )
         index = len(self.posters)
-        if not alternative:
-            self.posters[key] = index
-        ident = "" if alternative else f' id="{anchor("preview", index)}"'
+        self.posters[key] = index
+        ident = f' id="{anchor("preview", index)}"'
         try:
             path = cached(self.project, mid)
-            raw = extract(path, seconds=self.seconds if sound else 0, frame=frame, start=start)
+            raw = extract(
+                path,
+                seconds=self.seconds if sound else 0,
+                frame=frame,
+                start=start,
+                rect=rect,
+                study=study,
+            )
             if sound:
                 self.sounds += 1
                 tag = f'<audio controls preload="none" aria-label="{caption}" src="data:audio/wav;base64,{raw}"></audio>'
             else:
                 self.images += 1
-                tag = f'<img loading="lazy" alt="{caption}" src="data:image/jpeg;base64,{raw}">'
-                if not alternative:
-                    self.pictures[key] = tag
+                # Reuse image data in the cover, scenes, edit and media cards without scripts.
+                self.styles.append(f'img.p{index}{{content:url("data:image/jpeg;base64,{raw}")}}')
+                tag = f'<img class="p{index}" alt="{caption}">'
+                self.pictures[key] = tag
         except ProjectError, OSError:
             self.missing.add(mid)
             tag = '<span class="empty">Preview unavailable</span>'
         return f"<figure{ident}>{tag}<figcaption>{caption}</figcaption></figure>"
 
     def versions(self, asset):
-        if asset and len(self.catalog.assets[asset].value["candidates"]) > 1:
+        if (
+            asset
+            and sum(
+                c["media"] in self.scope.roles
+                for c in self.catalog.assets[asset].value["candidates"]
+            )
+            > 1
+        ):
             return "<p><small>" + link("View versions", "asset", asset) + "</small></p>"
         return ""
 
@@ -308,7 +331,7 @@ class Reader:
             if "media" in r:
                 frame = r.get("source_frame", r.get("frame", 0))
                 label = f"{title} · frame {frame}" if r["kind"] == "frame" else title
-                target += self.preview(r["media"], frame=frame, label=label)
+                target += self.preview(r["media"], frame=frame, label=label, rect=r.get("rect"))
                 target += self.versions(r.get("asset"))
             elif r.get("group_purpose"):
                 target += " · " + text(r["group_purpose"])
@@ -321,9 +344,7 @@ class Reader:
             labels.append(link(f"{name} · {value}", "entry", name))
         return '<div class="links">' + "".join(labels) + "</div>" if labels else ""
 
-    def cut(self, project):
-        project.metadata_only = True
-        clips, notes, _ = resolve_clips(project, "storyboard")
+    def cut(self, project, clips, notes):
         placements = {}
         if clips and all(c.duration is not None for c in clips):
             try:
@@ -354,6 +375,8 @@ class Reader:
                         False,
                         row.get("frame_map", [0])[0],
                         c.source_start,
+                        (),
+                        False,
                     )
                 )
                 if image:
@@ -472,29 +495,13 @@ class Reader:
             body += facts(doc.value, ("entries", "states")) + self.states(doc.value)
         for name, entry in self.entries.items():
             row = entry.value
-            from ..sheets import collect
             from .studies import STYLE, render
 
             info = facts(
                 row, ("id", "kind", "states", "references", "character_sheets")
             ) + self.refs(entry)
-            for origin in [None, *row.get("states", {})]:
-                for study in collect(
-                    self.catalog, entry, origin, history=True, entries=self.entries
-                ):
-                    if study["state"] != origin:
-                        continue
-                    draft = collect(
-                        self.catalog,
-                        entry,
-                        origin,
-                        draft=True,
-                        only=study["id"],
-                        entries=self.entries,
-                    )[0]
-                    if draft["views"] != study["views"] and draft["revision"] == study["revision"]:
-                        study["asset_draft"] = draft
-                    info += STYLE + render(self.project, study)
+            for study in self.scope.studies[name]:
+                info += STYLE + render(self.project, study, preview=self.preview)
             if "states" in row:
                 info += '<div class="grid">'
                 for key in row["states"]:
@@ -539,60 +546,103 @@ class Reader:
             )
         return body
 
-    def library(self):
+    def record_links(self, rows):
+        lines = []
+        for item in rows:
+            mid = item["media"]
+            label = link(mid, "media", mid) if mid in self.scope.roles else text(mid)
+            purpose = item.get("purpose") or item.get("role")
+            if purpose:
+                label += " · " + text(purpose)
+            if mid not in self.scope.roles:
+                lines.append("<li>" + label + "</li>")
+                continue
+            source = self.project.dictionary[mid]
+            frame = item.get("source_frame", item.get("frame"))
+            if frame is None and "timecode" in item and source.get("frame_rate"):
+                frame = frames(Field(item["timecode"], "Origin"), Fraction(source["frame_rate"]))
+            rect = item.get("rect")
+            if isinstance(rect, dict):
+                rect = [rect[k] for k in ("x", "y", "width", "height")]
+            if frame is not None or rect:
+                label += self.preview(mid, frame=frame or 0, rect=rect, label=mid)
+            label += facts(
+                item,
+                (
+                    "media",
+                    "role",
+                    "purpose",
+                    "source_index",
+                    "availability",
+                    "approved",
+                    "source_frame",
+                ),
+            )
+            lines.append("<li>" + label + "</li>")
+        return "<ol>" + "".join(lines) + "</ol>" if lines else ""
+
+    def annotations(self, mid):
         body = ""
-        assigned = set()
+        origin = self.scope.origins.get(mid)
+        if origin:
+            status = describe(origin, self.project.dictionary)
+            label = (
+                "Generation · " + origin["source"] + (" · incomplete" if status["partial"] else "")
+            )
+            body += drawer(
+                label, facts(origin, ("inputs",)) + self.record_links(origin.get("inputs", []))
+            )
+        for note in self.scope.notes.get(mid, []):
+            heading = " · ".join(
+                [note["id"], note.get("scope", "whole"), note.get("status", "open")]
+            )
+            info = f"<p>{text(note['text'])}</p>"
+            info += facts(note, ("id", "scope", "status", "text", "references"))
+            info += self.record_links(links(self.catalog, Field(note, "Media note")))
+            body += f'<div class="beat"><small>Source · {text(heading)}</small>{info}</div>'
+        return body
+
+    def library(self):
+        assets = []
         for name, asset in self.catalog.assets.items():
             row = asset.value
             approved = row.get("approval", {}).get("candidate")
             selected = row.get("selection", {}).get("candidate")
-            primary = approved or selected
-            front = ""
-            others = []
+            choices = []
             for item in row["candidates"]:
                 mid = item["media"]
-                assigned.add(mid)
+                if mid not in self.scope.roles:
+                    continue
                 cid = item["id"]
                 label = (
                     "Approved"
                     if cid == approved
                     else "Selected draft"
                     if cid == selected
-                    else "Candidate"
+                    else "Referenced"
                 )
-                preview = self.preview(mid, label=f"{label} · {mid}", alternative=cid != primary)
-                card = f"<div><small>{text(label)}</small><p>{text(cid)}</p>{preview}</div>"
-                if cid == primary:
-                    front = card
-                else:
-                    others.append(card)
-            info = f"<p>{text(row['description'])}</p>" + front
-            if others:
-                info += drawer(
-                    f"Other versions ({len(others)})",
-                    '<div class="grid">' + "".join(others) + "</div>",
-                )
-            if not row["candidates"]:
-                info += '<p class="empty">Awaiting material</p>'
-            body += panel(row["kind"], name, info, "asset", name)
+                choices.append((cid != approved, link(f"{label} · {mid} · {cid}", "media", mid)))
+            if choices:
+                content = "<p>" + text(row["description"]) + "</p>"
+                content += '<div class="links">' + "".join(v for _, v in sorted(choices)) + "</div>"
+                assets.append(panel(row["kind"], name, content, "asset", name))
         sources = []
-        for mid, item in self.project.dictionary.items():
-            if mid in assigned:
-                continue
-            kind = item["kind"]
+        for mid, roles in self.scope.roles.items():
+            item = self.project.dictionary[mid]
             content = self.preview(mid)
-            if kind == "file":
-                content = f"<p>{text(item['mime_type'])} · {item['size_bytes']:,} bytes</p>"
-            sources.append(panel(kind, mid, content))
-        if sources:
-            body += '<div class="grid">' + "".join(sources) + "</div>"
-        return body
+            if item["kind"] == "file":
+                content = f"<p>{text(item.get('name', mid))} · {text(item['mime_type'])} · {item['size_bytes']:,} bytes</p>"
+            title = " · ".join([item["kind"], *sorted(roles)])
+            sources.append(panel(title, mid, content + self.annotations(mid), "media", mid))
+        return "".join(assets) + (
+            '<div class="grid">' + "".join(sources) + "</div>" if sources else ""
+        )
 
-    def page(self, script, cuts, layout):
+    def page(self, script, layout):
         project = self.project
         title = script.film.value.get("title", project.manifest.value["project"]["title"])
         logline = script.film.value.get("logline", "")
-        edit = "".join(self.cut(open_project(str(project.root), key)) for key in cuts)
+        edit = "".join(self.cut(*cut) for cut in self.scope.cuts)
         intro, scenes = self.story(script)
         groups = [
             ("idea", "Film", intro),
@@ -614,6 +664,8 @@ class Reader:
                 count(len(self.shots), "shot"),
                 count(len(self.entries), "bible entry", "bible entries"),
                 count(self.images, "still"),
+                count(len(self.scope.roles), "source"),
+                count(self.scope.note_count, "note"),
                 count(self.sounds, "sound excerpt"),
             )
         )
@@ -624,7 +676,7 @@ class Reader:
 <html lang="en" data-layout="{layout}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>{text(title)} · Film concept</title><style>{STYLE}</style>
+<title>{text(title)} · Film concept</title><style>{STYLE}{"".join(self.styles)}</style>
 <style media="{screen}">{PHONE}</style></head>
 <body id="top"><header><div{header}><div><small>CineYML / Film concept</small><h1>{text(title)}</h1>
 <p>{text(logline)}</p><div class="stats">{stats}</div></div>{hero}</div></header>
@@ -654,18 +706,20 @@ def execute(args):
         raise ProjectError("Concept already exists. Choose another --output file.")
     script = read_screenplay(project)
     cuts = [args.cut] if args.cut else ["main", *project.manifest.value.get("cuts", {})]
-    reader = Reader(project, seconds)
+    reader = Reader(project, seconds, cuts, args.cut is not None)
     result = dict(
         target=output,
         layout=args.layout,
         scenes=len(script.scenes),
+        media=len(reader.scope.roles),
+        notes=reader.scope.note_count,
         cuts=cuts,
         entries=len(reader.entries),
         audio_seconds=seconds,
         dry_run=args.dry_run,
     )
     if not args.dry_run:
-        html = reader.page(script, cuts, args.layout)
+        html = reader.page(script, args.layout)
         target.parent.mkdir(parents=True, exist_ok=True)
         project.check_git()
         with NamedTemporaryFile(dir=target.parent) as tmp:

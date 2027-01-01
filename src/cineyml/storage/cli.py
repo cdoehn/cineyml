@@ -22,7 +22,12 @@ def register(commands):
     vol = group(
         commands, "volume", "Register or inspect remote directories, including removable storage."
     )
-    med = group(commands, "media", "Import and export original bytes by portable media ID.")
+    med = group(
+        commands, "media", "Manage original media, source notes and generation records by ID."
+    )
+    from .. import media_cli
+
+    media_cli.register(med)
     place = group(med, "placement", "Control private write priority independently from the film.")
     source = group(med, "source", "Collect existing Kling results. No generation orders.")
     host = ("host", "HOST", "Trusted SSH host or alias from your personal SSH configuration.")

@@ -1,4 +1,17 @@
-# Die Abnahme von CineYML 3.2 wiederholen
+# Die Abnahme von CineYML 3.3 wiederholen
+
+## Mediennotizen und Herkunft in 3.3
+
+Im isolierten Testbaum nach Installation des Pakets ausführen.
+
+```bash
+PYTHONPATH=tests python -m unittest -v test_media_notes test_help_pages test_portable.Portable.test_concept_is_offline_bounded_and_includes_unscheduled_scenes test_studies
+```
+
+- AK-98/99 prüfen Zeitpunkte zwischen Bildern, Ton- und Bildbereiche, Rückverweise, Fehlermeldungen, Änderung der Montage und Offline-Betrieb.
+- AK-100 prüft einen simulierten Auftrag mit zwei Ergebnissen, nachträglich geänderte Auswahl und Prompts, Wiederherstellung aus dem Lauf sowie manuelle und unvollständige Angaben. Keine kostenpflichtige Schnittstelle ist erforderlich.
+- AK-101 vergleicht die HTML-Bytes mit und ohne hundert zusätzliche Kandidaten. Direkte Eingaben, zyklische Notizen, Einzel- und Gesamtschnitt, unterschiedliche Layouts und fehlende Medien getrennt prüfen.
+- AK-102 vergleicht das wieder eingelesene Quellenpaket, die README und die Hilfe des installierten Programms.
 
 ## Studien, Formate und Sichtung in 3.2
 
